@@ -1,0 +1,20 @@
+# Ledgerline: notes for AI agents and contributors
+
+Read `.claude/context/ledgerline.md` (settled decisions + API contract) and `docs/research-ingestion.md`
+(why the parser looks the way it does) before changing code.
+
+## Commands
+- `npm install` at the root: npm workspaces `shared`, `server`, `client`
+- `npm run dev`: API on :4000 (`MONGODB_URI=memory` = throwaway in-memory Mongo) + web on :5173
+- `npm test`: server Vitest suite (parsers, OCR, API with in-memory Mongo)
+- `npm run typecheck`: both packages; `npm run build -w client`
+
+## Rules of this codebase
+- The server runs TypeScript directly on Node 24 (type stripping). Use erasable-only TS: no enums, no
+  parameter properties, and add `.ts` extensions on relative imports. `tsc` only type-checks.
+- Money is integer paise. The API takes rupees on input (manual entry, budgets) and returns paise.
+- Months and dates are IST (`+05:30`).
+- Never store raw email text or images: only parsed fields plus a sha256 hash.
+- New bank/app format: add a fixture row in `server/test/parsers.test.ts` first, then a pattern in `extract.ts`.
+- Validation with Zod inside route handlers. Throw `HttpError`; the central error handler formats responses.
+- Commits: small, per feature, no AI co-author trailers.

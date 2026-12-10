@@ -50,3 +50,7 @@ payment arriving as an email and a screenshot is stored once, matched on the 12-
 - Server core + 19 passing tests (auth, imports, UTR merge incl. concurrent race, isolation, CSV, IST month summary, budgets, recurring).
 
 - Built the React Passbook client with account access, monthly overview, transaction editing and CSV export, three import modes with eight sample alerts, and category budgets. Added keyboard-accessible sheets, light and night-ink themes, and a mobile navigation bar. The sample parser and dependency lock checks passed. The full build and live API smoke remain unverified in the restricted environment.
+- Merged feat/client into main. Audit (live, in browser): register validation, sample import (8/8), re-import -> all
+  "Already imported", GPay-style PNG upload -> OCR -> "Merged" with the HDFC email by UTR, overview totals checked by hand,
+  category edit (PATCH sends only changed fields), budget over-limit, light/dark, 375px mobile (no overflow).
+  Fixed: react-router 7.13 -> 7.18 (security advisories). Typecheck, build, 53 tests green.
