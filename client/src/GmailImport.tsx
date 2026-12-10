@@ -6,6 +6,7 @@ import {
   errorMessage, finishGmailConnect, useConnectGmail, useDisconnectGmail, useGmail, useSyncGmail,
 } from './api';
 import { dateTimeLabel } from './format';
+import { haptic } from './haptics';
 import { Loading } from './ui';
 
 // Query parameters Google appends when it redirects back to /import.
@@ -99,7 +100,7 @@ export function GmailImport({ onSynced }: { onSynced: (sync: GmailSyncResult) =>
             className="button button-primary"
             type="button"
             disabled={busy}
-            onClick={() => { start(); connect.mutate(); }}
+            onClick={() => { haptic(); start(); connect.mutate(undefined, { onError: () => haptic('error') }); }}
           >
             Connect Gmail <ArrowRight size={16} aria-hidden="true" />
           </button>
@@ -127,8 +128,17 @@ export function GmailImport({ onSynced }: { onSynced: (sync: GmailSyncResult) =>
           type="button"
           disabled={busy}
           onClick={() => {
+            haptic();
             start();
-            sync.mutate(undefined, { onSuccess: (result) => { setLastSync(result); onSynced(result); } });
+            sync.mutate(undefined, {
+              onSuccess: (result) => {
+                const failed = result.results.filter(({ outcome }) => outcome === 'failed').length;
+                haptic(failed && failed === result.results.length ? 'error' : failed ? 'warn' : 'success');
+                setLastSync(result);
+                onSynced(result);
+              },
+              onError: () => haptic('error'),
+            });
           }}
         >
           <RefreshCw size={16} aria-hidden="true" /> Sync now
@@ -137,7 +147,7 @@ export function GmailImport({ onSynced }: { onSynced: (sync: GmailSyncResult) =>
           className="button button-quiet"
           type="button"
           disabled={busy}
-          onClick={() => { start(); disconnect.mutate(undefined, { onSuccess: () => setLastSync(null) }); }}
+          onClick={() => { haptic(); start(); disconnect.mutate(undefined, { onSuccess: () => setLastSync(null) }); }}
         >
           Disconnect
         </button>

@@ -3,16 +3,21 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="description" content="A personal passbook for your bank alerts and UPI payments." />
-    <meta name="color-scheme" content="light dark" />
+    <meta name="description" content="Your bank alerts and UPI payments, sorted into one ledger." />
+    <meta name="color-scheme" content="dark light" />
+    <meta name="theme-color" content="#0b0814" media="(prefers-color-scheme: dark)" />
+    <meta name="theme-color" content="#f4f2fa" media="(prefers-color-scheme: light)" />
     <link rel="icon" type="image/svg+xml" href="/ledgerline.svg" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400..700&amp;family=Newsreader:opsz,wght@6..72,400..600&amp;display=swap" rel="stylesheet" />
+    <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400..700&amp;family=Unbounded:wght@400..700&amp;display=swap" rel="stylesheet" />
     <script>
       try {
         const theme = localStorage.getItem('ledgerline-theme');
-        if (theme === 'light' || theme === 'dark') document.documentElement.dataset.theme = theme;
+        if (theme === 'light' || theme === 'dark') {
+          document.documentElement.dataset.theme = theme;
+          document.querySelectorAll('meta[name="theme-color"]').forEach((meta) => meta.setAttribute('content', theme === 'dark' ? '#0b0814' : '#f4f2fa'));
+        }
       } catch {}
     </script>
     <title>Ledgerline</title>
