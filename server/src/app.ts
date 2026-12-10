@@ -5,16 +5,31 @@ import type { Env } from './config/env.ts';
 import { errorHandler, HttpError } from './lib/errors.ts';
 import { requireAuth } from './middleware/auth.ts';
 import { authRouter } from './routes/auth.ts';
+import { gmailRouter } from './routes/gmail.ts';
+import type { GmailConfig } from './services/gmail.ts';
 import { importsRouter } from './routes/imports.ts';
 import { insightsRouter } from './routes/insights.ts';
 import { rulesRouter } from './routes/rules.ts';
 import { transactionsRouter } from './routes/transactions.ts';
 
-export function createApp(env: Pick<Env, 'JWT_SECRET' | 'CLIENT_ORIGIN' | 'NODE_ENV'>) {
+type AppEnv = Pick<Env, 'JWT_SECRET' | 'CLIENT_ORIGIN' | 'NODE_ENV'> &
+  Partial<Pick<Env, 'GOOGLE_CLIENT_ID' | 'GOOGLE_CLIENT_SECRET' | 'GMAIL_TOKEN_KEY'>>;
+
+export function createApp(env: AppEnv) {
   const app = express();
+  const origins = env.CLIENT_ORIGIN.split(',').map((o) => o.trim());
+  const gmail: GmailConfig | null =
+    env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET && env.GMAIL_TOKEN_KEY
+      ? {
+          clientId: env.GOOGLE_CLIENT_ID,
+          clientSecret: env.GOOGLE_CLIENT_SECRET,
+          tokenKey: Buffer.from(env.GMAIL_TOKEN_KEY, 'base64'),
+          redirectUri: `${origins[0]}/import`, // must be listed in the Google OAuth client
+        }
+      : null;
   app.set('trust proxy', 1); // behind Render's proxy: rate limiting needs the real client IP
   app.use(helmet());
-  app.use(cors({ origin: env.CLIENT_ORIGIN.split(',').map((o) => o.trim()) }));
+  app.use(cors({ origin: origins }));
   app.use(express.json({ limit: '100kb' }));
 
   app.get('/api/health', (_req, res) => {
@@ -26,6 +41,7 @@ export function createApp(env: Pick<Env, 'JWT_SECRET' | 'CLIENT_ORIGIN' | 'NODE_
   app.use('/api/transactions', auth, transactionsRouter());
   app.use('/api/imports', auth, importsRouter());
   app.use('/api/rules', auth, rulesRouter());
+  app.use('/api/gmail', auth, gmailRouter(gmail, env.JWT_SECRET));
   app.use('/api', auth, insightsRouter());
 
   app.use((_req, _res) => {

@@ -12,6 +12,7 @@ export interface SourceText {
   sender: string;
   sentAt: Date | null;
   hash: string;
+  subject?: string;
 }
 
 const sha256 = (data: string | Buffer) => createHash('sha256').update(data).digest('hex');
@@ -30,6 +31,7 @@ export async function fromEml(file: Buffer): Promise<SourceText> {
     sender: mail.from?.text ?? '',
     sentAt: mail.date ?? null,
     hash: sha256(normalize(body).toLowerCase()), // body only: re-forwarded copies get new subjects
+    subject: mail.subject,
   };
 }
 
