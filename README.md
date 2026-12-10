@@ -132,16 +132,19 @@ In short:
 - The JWT is kept in `localStorage` (simpler cross-site hosting; an httpOnly cookie would be safer against XSS).
 
 ## Screenshots
-The "Passbook" design language: serif figures, warm paper, hairline ledger rules, and a "night ink" dark theme.
+Dark-first fintech design: electric lime on violet-black with a light variant, a floating dock instead of a
+sidebar, and glossy 3D art for every spending category (generated with Codex, shipped as WebP). Motion comes from
+the `motion` package and switches off under reduced-motion; taps, saves and imports give haptic feedback on
+Android and iOS 18+. Design notes: [docs/research-redesign.md](docs/research-redesign.md).
 
 | | |
 |---|---|
 | ![Sign in, dark theme](docs/screenshots/sign-in-dark.jpg) | ![Monthly overview, dark theme](docs/screenshots/overview-dark.jpg) |
-| **Sign in:** a sample ledger explains the product at a glance | **Overview:** spent vs received, daily spend, categories |
-| ![Transactions, light theme](docs/screenshots/transactions-light.jpg) | ![Screenshot merged with an email by UPI reference](docs/screenshots/import-merged.jpg) |
-| **Transactions:** grouped by day; Swiggy shows two sources (email + screenshot) | **Import:** a GPay screenshot merged with the bank email for the same payment |
-| ![Budgets](docs/screenshots/budgets-light.jpg) | ![Mobile overview](docs/screenshots/mobile-overview.jpg) |
-| **Budgets:** warning at 80%, over limit at 100% | **Mobile:** bottom tab bar at 375px |
+| **Sign in:** floating 3D hero with sample entries | **Overview:** count-up total, peak day in lime, category cards |
+| ![Ledger, light theme](docs/screenshots/transactions-light.jpg) | ![Import result with success art](docs/screenshots/import-success.jpg) |
+| **Ledger:** grouped by day, category art on every row | **Import:** paste, .eml or screenshots; results animate in |
+| ![Budgets, light theme](docs/screenshots/budgets-light.jpg) | ![Mobile overview](docs/screenshots/mobile-overview.jpg) |
+| **Budgets:** near limit at 80%, over limit at 100% | **Mobile:** the dock and sheets adapt at 375px |
 
 ## AI development experience: Code0
 
