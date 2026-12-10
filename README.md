@@ -1,9 +1,9 @@
 # Ledgerline
 
 **A spend ledger that builds itself from your bank alerts.**
-Forward or paste the transaction alert emails your bank already sends you (HDFC, ICICI, SBI, Axis, Kotak,
-IDFC FIRST), or drop in UPI payment screenshots (GPay, PhonePe, Paytm). Ledgerline reads them, categorises
-each payment, and shows where your money went this month. Nothing to link, and no bank login.
+Connect Gmail, or paste the transaction alert emails your bank already sends you (HDFC, ICICI, SBI, Axis,
+Kotak, IDFC FIRST), or drop in UPI payment screenshots (GPay, PhonePe, Paytm). Ledgerline reads them,
+categorises each payment, and shows where your money went this month. No bank login.
 
 > **Live demo:** https://ledgerline-web-delta.vercel.app · **API:** https://ledgerline-api-zz3c.onrender.com/api/health
 > Create an account, then **Import → Try sample alerts**. The API is on Render's free tier, so the first request after idle can take ~30–50s.
@@ -17,6 +17,9 @@ payment. An email and a screenshot of the same payment become **one** transactio
 
 ## Features
 - **Import alerts:** paste one or many alert emails (separated by `---`) or upload `.eml` files.
+- **Gmail linking:** connect Gmail (read-only) and press **Sync now** to pull bank alerts straight from the inbox.
+  The first sync looks back 90 days, each sync handles up to 200 emails and the next one resumes where it stopped.
+  Gmail messages go through the same pipeline as `.eml` uploads, so an email you already uploaded is not counted twice.
 - **Import UPI screenshots:** OCR with Tesseract, preprocessed with sharp.
 - **No double counting:**
   - re-imports of the same email or image are skipped (content hash);
@@ -46,15 +49,16 @@ payment. An email and a screenshot of the same payment become **one** transactio
 ## Architecture
 ```
 client/ (React) ──HTTP/JSON──▶ server/ (Express)
-                                 ├─ routes/        auth · transactions · imports · insights (validation with Zod)
+                                 ├─ routes/        auth · transactions · imports · gmail · insights (validation with Zod)
                                  ├─ parsers/
                                  │   ├─ sources.ts  paste / .eml / screenshot ──▶ plain text + sha256
                                  │   └─ extract.ts  text ──▶ { amount, direction, mode, merchant, date, bank, last4, utr }
                                  ├─ services/
                                  │   ├─ ingest.ts      duplicate? ─▶ merge by UTR? ─▶ create
                                  │   ├─ categorize.ts  user's learned rule ─▶ keyword table
+                                 │   ├─ gmail.ts       OAuth, sealed refresh token, oldest-first capped sync
                                  │   └─ insights.ts    month summary ($facet aggregation), recurring detection
-                                 └─ models/        User · Transaction · Budget · MerchantRule
+                                 └─ models/        User · Transaction · Budget · MerchantRule · GmailLink
 shared/  constants + API types used by both client and server
 ```
 
@@ -94,9 +98,14 @@ Import the same alerts again to see them skipped as *Already imported*.
 
 To use a real database, set `MONGODB_URI` in `server/.env` to a MongoDB Atlas connection string.
 
+**Gmail linking** is optional. It needs a Google Cloud OAuth client (one-time setup, steps in
+[docs/research-gmail.md](docs/research-gmail.md#google-cloud-setup-owner-does-this-once)) and three values in `server/.env`:
+`GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` and `GMAIL_TOKEN_KEY` (32 random bytes, base64). Without them the Gmail tab
+says linking isn't set up. The OAuth redirect URI is `<CLIENT_ORIGIN>/import`.
+
 ### Test
 ```bash
-npm test               # 53 tests: parsers (25 real bank/app formats), OCR, API, de-duplication, insights
+npm test               # 67 tests: parsers (real bank/app formats), OCR, API, de-duplication, insights, Gmail (Google faked at fetch)
 npm run typecheck
 ```
 
@@ -110,6 +119,10 @@ npm run typecheck
 | PATCH / DELETE | `/api/transactions/:id` | Edit (category edits teach the merchant rule) / delete |
 | GET | `/api/transactions/export.csv?month=` | CSV export |
 | POST | `/api/imports/text` · `/emails` · `/screenshots` | Import pasted alerts / `.eml` files / images |
+| GET | `/api/gmail` | Gmail link status `{ configured, connected, email, lastSyncedAt }` |
+| POST | `/api/gmail/connect` · `/callback` | Get Google's consent URL / finish with `{ code, state }` |
+| POST | `/api/gmail/sync` | Import new bank alerts → `{ results, remaining }` |
+| DELETE | `/api/gmail` | Disconnect: revoke at Google, keep transactions |
 | GET | `/api/rules` | Learned merchant → category rules, newest first |
 | DELETE | `/api/rules/:merchantKey` | Forget one rule (future imports only; 404 if there is none) |
 | GET | `/api/summary?month=` | Month overview with budget status |
@@ -119,7 +132,8 @@ npm run typecheck
 ## Deployment
 - **Database:** MongoDB Atlas free M0 cluster. Allow access from anywhere (`0.0.0.0/0`), since Render's IPs aren't fixed.
 - **API:** Render → New → Blueprint → this repo. The service is defined in [render.yaml](render.yaml). Set `MONGODB_URI` and
-  `CLIENT_ORIGIN`; `JWT_SECRET` is generated.
+  `CLIENT_ORIGIN`; `JWT_SECRET` is generated. For Gmail linking also set `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`
+  and `GMAIL_TOKEN_KEY`, and add `https://<vercel-domain>/import` as a redirect URI on the Google OAuth client.
 - **Client:** Vercel project at the repo root. [vercel.json](vercel.json) builds only the `client` workspace (so the `shared` package resolves) and adds the SPA rewrite. Set `VITE_API_URL=<Render URL>` for Production.
 
 ## Testing and known limitations
@@ -130,6 +144,9 @@ In short:
 - Foreign-currency card spends are rejected.
 - The Render free tier sleeps, so the first request after idle takes ~30s.
 - The JWT is kept in `localStorage` (simpler cross-site hosting; an httpOnly cookie would be safer against XSS).
+- Gmail linking runs in Google's **Testing** mode: only test users added in Google Cloud can connect, Google shows an
+  "unverified app" screen, and access expires after 7 days (the app then asks you to connect again). Opening it to
+  everyone needs Google's verification and a security assessment for the restricted `gmail.readonly` scope.
 
 ## Screenshots
 The "Passbook" design language: serif figures, warm paper, hairline ledger rules, and a "night ink" dark theme.

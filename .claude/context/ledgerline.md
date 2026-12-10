@@ -18,7 +18,9 @@ payment arriving as an email and a screenshot is stored once, matched on the 12-
 - Shared vocabulary/types live in `shared/index.ts` (`@ledgerline/shared`) — client imports them too.
 - Hosting: MongoDB Atlas + Render (API) + Vercel (client). Local dev: `MONGODB_URI=memory`.
 - Tests: Vitest + Supertest + mongodb-memory-server. No E2E.
-- Gmail OAuth import: deferred until core works.
+- Gmail import (2026-12-11): server-side OAuth with an encrypted refresh token, Google Testing mode, manual
+  "Sync now", 90-day first lookback, 200 emails per sync, bank-sender + keyword query, counts + failed list in the UI,
+  disconnect revokes and keeps transactions. Details: docs/research-gmail.md.
 - Code0 (Frigga's VS Code extension) tasks are left for the user to do themselves — do NOT write the README's
   Code0 section as if it happened.
 - Commits: small, per feature, NO AI co-author trailer.
@@ -31,6 +33,10 @@ payment arriving as an email and a screenshot is stored once, matched on the 12-
 - PATCH /transactions/:id {amount?, merchant?, category?, occurredAt?, note?, applyToMerchant?} -> {transaction}
   (category change also saves a MerchantRule so future imports learn it)
 - DELETE /transactions/:id -> 204
+- GET /gmail -> GmailStatus {configured, connected, email, lastSyncedAt}
+- POST /gmail/connect -> {url}; POST /gmail/callback {code, state} -> GmailStatus (state subject must be the caller)
+- POST /gmail/sync -> {results: ImportResult[], remaining}; 409 when not connected / already syncing / access expired
+- DELETE /gmail -> 204 (revokes at Google, keeps transactions)
 - GET /rules -> {rules: [{merchantKey, category, updatedAt}]} (newest first)
 - DELETE /rules/:merchantKey -> 204, 404 if no such rule (key is normalised, past transactions keep their category)
 - POST /imports/text {text} (several alerts separated by a `---` line) -> {results: ImportResult[]}
@@ -59,3 +65,8 @@ payment arriving as an email and a screenshot is stored once, matched on the 12-
 - Deployed: web https://ledgerline-web-delta.vercel.app (Vercel, root vercel.json builds the client workspace,
   VITE_API_URL set for Production), API https://ledgerline-api-zz3c.onrender.com (Render blueprint, Atlas M0 Mumbai,
   IP access 0.0.0.0/0). Live checks: health, CORS for the Vercel origin, validation, 401s, helmet headers.
+- Gmail linking on feat/gmail: research doc, API (7 tests, Google faked at fetch), Gmail tab on Import. Browser check
+  with fake Google credentials: consent URL params, access-denied and forged-state redirects, connected view, sync
+  receipt (counts + failed only, stubbed response), expired-access fallback, 375px fit. Fixed: code exchange started
+  as a useMutation from a mount effect hung under StrictMode, now a plain call. 67 tests, typecheck, build green.
+  Not verified: a real Google consent + sync (needs the owner's OAuth client).
