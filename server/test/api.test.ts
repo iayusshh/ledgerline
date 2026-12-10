@@ -121,6 +121,15 @@ describe('imports and de-duplication', () => {
     const res = await request(app).post('/api/imports/screenshots').set(h).attach('files', Buffer.from('hello'), 'notes.txt');
     expect(res.body.results[0]).toMatchObject({ outcome: 'failed', message: 'Use a PNG, JPEG or WebP image' });
   });
+
+  it('rejects HEIC photos with advice instead of a vague OCR failure', async () => {
+    const h = await signUp();
+    const res = await request(app).post('/api/imports/screenshots').set(h).attach('files', Buffer.from('ftypheic'), 'photo.heic');
+    expect(res.body.results[0]).toMatchObject({
+      outcome: 'failed',
+      message: 'HEIC is not supported. Send a PNG or JPEG screenshot instead',
+    });
+  });
 });
 
 describe('transactions', () => {

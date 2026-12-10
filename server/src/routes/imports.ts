@@ -15,7 +15,10 @@ const pasted = z.object({
   text: z.string().trim().min(10, 'Paste at least one full alert').max(50_000),
 });
 
-const IMAGE_TYPES = new Set(['image/png', 'image/jpeg', 'image/webp', 'image/heic']);
+const IMAGE_TYPES = new Set(['image/png', 'image/jpeg', 'image/webp']);
+// sharp's prebuilt binary can't decode HEVC, so a HEIC camera photo would only fail inside OCR.
+const HEIC_MESSAGE = 'HEIC is not supported. Send a PNG or JPEG screenshot instead';
+const isHeic = (f: Express.Multer.File) => /^image\/hei[cf]$/i.test(f.mimetype) || /\.hei[cf]$/i.test(f.originalname);
 
 export function importsRouter(): Router {
   const router = Router();
@@ -50,6 +53,10 @@ export function importsRouter(): Router {
     if (files.length === 0) throw new HttpError(400, 'Attach one or more screenshots');
     const results: ImportResult[] = [];
     for (const f of files) {
+      if (isHeic(f)) {
+        results.push({ name: f.originalname, outcome: 'failed', message: HEIC_MESSAGE });
+        continue;
+      }
       if (!IMAGE_TYPES.has(f.mimetype)) {
         results.push({ name: f.originalname, outcome: 'failed', message: 'Use a PNG, JPEG or WebP image' });
         continue;
