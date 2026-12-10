@@ -1,0 +1,11 @@
+{
+  "name": "ledgerline",
+  "private": true,
+  "workspaces": ["shared", "server", "client"],
+  "engines": { "node": ">=24" },
+  "scripts": {
+    "dev": "npm run dev -w server & npm run dev -w client",
+    "test": "npm test -w server",
+    "typecheck": "npm run typecheck -w server && npm run typecheck -w client"
+  }
+}

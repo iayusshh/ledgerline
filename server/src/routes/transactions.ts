@@ -1,0 +1,152 @@
+import { Router } from 'express';
+import { z } from 'zod';
+import { CATEGORIES, MODES, MODE_LABELS } from '@ledgerline/shared';
+import { HttpError } from '../lib/errors.ts';
+import { MerchantRule } from '../models/merchantRule.ts';
+import { Transaction, toDTO } from '../models/transaction.ts';
+import { merchantKey } from '../parsers/extract.ts';
+import { categorize } from '../services/categorize.ts';
+import { monthRange } from '../services/insights.ts';
+
+export const MONTH = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, 'Use YYYY-MM');
+const rupees = z.number().positive().max(10_000_000).transform((r) => Math.round(r * 100)); // client sends ₹, we store paise
+
+const listQuery = z.object({
+  month: MONTH.optional(),
+  category: z.enum(CATEGORIES).optional(),
+  mode: z.enum(MODES).optional(),
+  direction: z.enum(['debit', 'credit']).optional(),
+  q: z.string().trim().max(60).optional(),
+  review: z.enum(['true']).optional(),
+});
+
+const manualEntry = z.object({
+  amount: rupees,
+  direction: z.enum(['debit', 'credit']),
+  mode: z.enum(MODES).default('cash'),
+  merchant: z.string().trim().min(1).max(120),
+  category: z.enum(CATEGORIES).optional(),
+  occurredAt: z.coerce.date().refine((d) => d.getTime() <= Date.now() + 86_400_000, 'Date is in the future'),
+  note: z.string().trim().max(500).default(''),
+});
+
+const edit = z
+  .object({
+    amount: rupees,
+    merchant: z.string().trim().min(1).max(120),
+    category: z.enum(CATEGORIES),
+    occurredAt: z.coerce.date(),
+    note: z.string().trim().max(500),
+    applyToMerchant: z.boolean(), // also recategorise past + future payments to this merchant
+  })
+  .partial()
+  .refine((v) => Object.keys(v).length > 0, 'Nothing to update');
+
+const escapeRegex = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+function buildFilter(userId: string, q: z.infer<typeof listQuery>) {
+  const filter: Record<string, unknown> = { userId };
+  if (q.month) {
+    const [start, end] = monthRange(q.month);
+    filter.occurredAt = { $gte: start, $lt: end };
+  }
+  if (q.category) filter.category = q.category;
+  if (q.mode) filter.mode = q.mode;
+  if (q.direction) filter.direction = q.direction;
+  if (q.review) filter.needsReview = true;
+  if (q.q) filter.merchant = { $regex: escapeRegex(q.q), $options: 'i' };
+  return filter;
+}
+
+const csvCell = (v: string | number) => {
+  const s = String(v);
+  return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+};
+
+export function transactionsRouter(): Router {
+  const router = Router();
+
+  router.get('/', async (req, res) => {
+    const q = listQuery.parse(req.query);
+    const rows = await Transaction.find(buildFilter(req.userId, q)).sort({ occurredAt: -1 }).limit(500);
+    res.json({ transactions: rows.map(toDTO) });
+  });
+
+  router.get('/export.csv', async (req, res) => {
+    const q = listQuery.parse(req.query);
+    const rows = await Transaction.find(buildFilter(req.userId, q)).sort({ occurredAt: 1 }).lean();
+    const header = ['Date', 'Merchant', 'Category', 'Mode', 'Direction', 'Amount (INR)', 'Bank', 'Account', 'UPI Ref', 'Note'];
+    const lines = rows.map((t) =>
+      [
+        t.occurredAt.toISOString(),
+        t.merchant,
+        t.category,
+        MODE_LABELS[t.mode],
+        t.direction,
+        (t.amountPaise / 100).toFixed(2),
+        t.bank ?? '',
+        t.accountLast4 ?? '',
+        t.utr ?? '',
+        t.note,
+      ]
+        .map(csvCell)
+        .join(','),
+    );
+    res.attachment(`ledgerline-${q.month ?? 'all'}.csv`).type('text/csv').send([header.join(','), ...lines].join('\n'));
+  });
+
+  router.post('/', async (req, res) => {
+    const body = manualEntry.parse(req.body);
+    const key = merchantKey(body.merchant);
+    const created = await Transaction.create({
+      userId: req.userId,
+      amountPaise: body.amount,
+      direction: body.direction,
+      mode: body.mode,
+      merchant: body.merchant,
+      merchantKey: key,
+      category: body.category ?? (await categorize(req.userId, key, body.merchant, body.direction, body.mode)),
+      occurredAt: body.occurredAt,
+      note: body.note,
+      sources: [{ kind: 'manual' }],
+    });
+    res.status(201).json({ transaction: toDTO(created) });
+  });
+
+  router.patch('/:id', async (req, res) => {
+    const body = edit.parse(req.body);
+    const t = await Transaction.findOne({ _id: req.params.id, userId: req.userId });
+    if (!t) throw new HttpError(404, 'Transaction not found');
+
+    if (body.amount !== undefined) t.amountPaise = body.amount;
+    if (body.merchant !== undefined) {
+      t.merchant = body.merchant;
+      t.merchantKey = merchantKey(body.merchant);
+    }
+    if (body.occurredAt !== undefined) t.occurredAt = body.occurredAt;
+    if (body.note !== undefined) t.note = body.note;
+    if (body.category !== undefined) {
+      t.category = body.category;
+      // Learn from the correction so the next import from this merchant is categorised right.
+      await MerchantRule.updateOne(
+        { userId: req.userId, merchantKey: t.merchantKey },
+        { category: body.category },
+        { upsert: true },
+      );
+      if (body.applyToMerchant) {
+        await Transaction.updateMany({ userId: req.userId, merchantKey: t.merchantKey }, { category: body.category });
+      }
+    }
+    t.needsReview = false; // the user has looked at it
+    await t.save();
+    res.json({ transaction: toDTO(t) });
+  });
+
+  router.delete('/:id', async (req, res) => {
+    const result = await Transaction.deleteOne({ _id: req.params.id, userId: req.userId });
+    if (result.deletedCount === 0) throw new HttpError(404, 'Transaction not found');
+    res.status(204).end();
+  });
+
+  return router;
+}
