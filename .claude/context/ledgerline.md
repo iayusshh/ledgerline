@@ -54,3 +54,6 @@ payment arriving as an email and a screenshot is stored once, matched on the 12-
   "Already imported", GPay-style PNG upload -> OCR -> "Merged" with the HDFC email by UTR, overview totals checked by hand,
   category edit (PATCH sends only changed fields), budget over-limit, light/dark, 375px mobile (no overflow).
   Fixed: react-router 7.13 -> 7.18 (security advisories). Typecheck, build, 53 tests green.
+- Deployed: web https://ledgerline-web-delta.vercel.app (Vercel, root vercel.json builds the client workspace,
+  VITE_API_URL set for Production), API https://ledgerline-api-zz3c.onrender.com (Render blueprint, Atlas M0 Mumbai,
+  IP access 0.0.0.0/0). Live checks: health, CORS for the Vercel origin, validation, 401s, helmet headers.
