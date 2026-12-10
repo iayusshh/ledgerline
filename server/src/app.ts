@@ -1,0 +1,34 @@
+import cors from 'cors';
+import express from 'express';
+import helmet from 'helmet';
+import type { Env } from './config/env.ts';
+import { errorHandler, HttpError } from './lib/errors.ts';
+import { requireAuth } from './middleware/auth.ts';
+import { authRouter } from './routes/auth.ts';
+import { importsRouter } from './routes/imports.ts';
+import { insightsRouter } from './routes/insights.ts';
+import { transactionsRouter } from './routes/transactions.ts';
+
+export function createApp(env: Pick<Env, 'JWT_SECRET' | 'CLIENT_ORIGIN' | 'NODE_ENV'>) {
+  const app = express();
+  app.set('trust proxy', 1); // behind Render's proxy: rate limiting needs the real client IP
+  app.use(helmet());
+  app.use(cors({ origin: env.CLIENT_ORIGIN.split(',').map((o) => o.trim()) }));
+  app.use(express.json({ limit: '100kb' }));
+
+  app.get('/api/health', (_req, res) => {
+    res.json({ ok: true });
+  });
+
+  const auth = requireAuth(env.JWT_SECRET);
+  app.use('/api/auth', authRouter(env.JWT_SECRET, env.NODE_ENV !== 'test'));
+  app.use('/api/transactions', auth, transactionsRouter());
+  app.use('/api/imports', auth, importsRouter());
+  app.use('/api', auth, insightsRouter());
+
+  app.use((_req, _res) => {
+    throw new HttpError(404, 'Not found');
+  });
+  app.use(errorHandler);
+  return app;
+}

@@ -1,0 +1,50 @@
+# Ledgerline — shared build context
+
+Read this before touching the repo. Append to "Log" when you finish a chunk.
+
+## What it is
+MERN take-home for Frigga Cloud (software dev intern). A personal spend ledger that builds itself from
+Indian bank alert emails (paste or .eml upload) and UPI payment screenshots (Tesseract OCR). The same UPI
+payment arriving as an email and a screenshot is stored once, matched on the 12-digit UPI reference (UTR).
+
+## Decisions (settled with the user — do not relitigate)
+- TypeScript everywhere. Server runs .ts directly on Node 24 (type stripping): no build step. `tsc` only typechecks.
+  => server code must be erasable-only TS: no enums, no parameter properties, no namespaces with values.
+  Relative imports use `.ts` extensions.
+- Express 5 (async errors reach the error handler automatically), Mongoose 9, Zod 4, JWT (Bearer header), bcryptjs.
+- Money is integer paise everywhere. API accepts rupees on input (manual entry, budgets), returns paise.
+- Privacy: only parsed fields + a sha256 of the source are stored. Raw email text and images are never stored.
+- Months are Indian calendar months (IST, +05:30).
+- Shared vocabulary/types live in `shared/index.ts` (`@ledgerline/shared`) — client imports them too.
+- Hosting: MongoDB Atlas + Render (API) + Vercel (client). Local dev: `MONGODB_URI=memory`.
+- Tests: Vitest + Supertest + mongodb-memory-server. No E2E.
+- Gmail OAuth import: deferred until core works.
+- Code0 (Frigga's VS Code extension) tasks are left for the user to do themselves — do NOT write the README's
+  Code0 section as if it happened.
+- Commits: small, per feature, NO AI co-author trailer.
+
+## API (all under /api, JSON errors are `{ error, details? }`)
+- POST /auth/register {name,email,password} -> {token,user}; POST /auth/login; GET /auth/me
+- GET /transactions?month=YYYY-MM&category&mode&direction&q&review=true -> {transactions: TransactionDTO[]}
+- GET /transactions/export.csv?month=... (CSV download)
+- POST /transactions {amount(₹), direction, mode?, merchant, category?, occurredAt, note?} -> 201 {transaction}
+- PATCH /transactions/:id {amount?, merchant?, category?, occurredAt?, note?, applyToMerchant?} -> {transaction}
+  (category change also saves a MerchantRule so future imports learn it)
+- DELETE /transactions/:id -> 204
+- POST /imports/text {text} (several alerts separated by a `---` line) -> {results: ImportResult[]}
+- POST /imports/emails multipart `files` (.eml) -> {results}
+- POST /imports/screenshots multipart `files` (png/jpeg/webp) -> {results}
+  ImportResult.outcome: created | merged (UTR match) | duplicate (same source hash) | failed (with message)
+- GET /summary?month=YYYY-MM -> MonthSummary (spent, received, previous month, byCategory, byMode, daily, budgets with ok/warn/over)
+- GET /recurring -> {recurring: RecurringItem[]}
+- GET /budgets; PUT /budgets {category, limit(₹)} (upsert); DELETE /budgets/:category
+
+## Layout
+- server/src/parsers/extract.ts — pure field extractors + parseAlert()
+- server/src/parsers/sources.ts — paste / .eml (mailparser) / screenshot (sharp + tesseract.js) -> text + hash
+- server/src/services/ingest.ts — duplicate / merge / create pipeline
+- server/src/services/insights.ts — month summary ($facet), detectRecurring (pure)
+- server/src/services/categorize.ts — user MerchantRule first, then keyword table
+
+## Log
+- Server core + 19 passing tests (auth, imports, UTR merge incl. concurrent race, isolation, CSV, IST month summary, budgets, recurring).

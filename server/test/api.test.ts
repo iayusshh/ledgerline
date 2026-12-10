@@ -1,0 +1,182 @@
+import { MongoMemoryServer } from 'mongodb-memory-server';
+import mongoose from 'mongoose';
+import request from 'supertest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { createApp } from '../src/app.ts';
+
+const app = createApp({ JWT_SECRET: 'x'.repeat(32), CLIENT_ORIGIN: 'http://localhost:5173', NODE_ENV: 'test' });
+let mem: MongoMemoryServer;
+
+beforeAll(async () => {
+  mem = await MongoMemoryServer.create();
+  await mongoose.connect(mem.getUri('test'));
+  await mongoose.connection.syncIndexes(); // the UTR unique index must exist before the race tests
+});
+afterAll(async () => {
+  await mongoose.disconnect();
+  await mem.stop();
+});
+beforeEach(async () => {
+  await Promise.all(Object.values(mongoose.connection.collections).map((c) => c.deleteMany({})));
+});
+
+async function signUp(email = 'asha@example.com') {
+  const res = await request(app).post('/api/auth/register').send({ name: 'Asha', email, password: 'correct-horse' });
+  expect(res.status).toBe(201);
+  return { Authorization: `Bearer ${res.body.token}` };
+}
+
+const HDFC_UPI =
+  'Dear Customer, Rs.412.00 has been debited from account **1234 to VPA swiggy@icici SWIGGY on 10-12-26. ' +
+  'Your UPI transaction reference number is 434512345678. If you did not authorize this transaction, please report it. HDFC Bank';
+const GPAY_RECEIPT = 'Paid to\nSwiggy\nswiggy@icici\n₹412\nCompleted\n10 Dec 2026, 8:32 pm\nUPI transaction ID\n434512345678\nFrom: HDFC Bank 1234';
+
+describe('auth', () => {
+  it('registers, logs in and returns the profile', async () => {
+    await signUp();
+    const login = await request(app).post('/api/auth/login').send({ email: 'ASHA@example.com', password: 'correct-horse' });
+    expect(login.status).toBe(200);
+    const me = await request(app).get('/api/auth/me').set('Authorization', `Bearer ${login.body.token}`);
+    expect(me.body.user).toMatchObject({ name: 'Asha', email: 'asha@example.com' });
+    expect(me.body.user.passwordHash).toBeUndefined();
+  });
+
+  it('rejects bad input, duplicates and wrong passwords', async () => {
+    const weak = await request(app).post('/api/auth/register').send({ name: 'A', email: 'not-an-email', password: '123' });
+    expect(weak.status).toBe(400);
+    expect(weak.body.details.map((d: { path: string }) => d.path)).toEqual(['email', 'password']);
+
+    await signUp();
+    expect((await request(app).post('/api/auth/register').send({ name: 'A', email: 'asha@example.com', password: 'whatever1' })).status).toBe(409);
+    const wrong = await request(app).post('/api/auth/login').send({ email: 'asha@example.com', password: 'wrong-pass' });
+    expect(wrong.status).toBe(401);
+    expect(wrong.body.error).toBe('Incorrect email or password');
+  });
+
+  it('blocks protected routes without a valid token', async () => {
+    expect((await request(app).get('/api/transactions')).status).toBe(401);
+    expect((await request(app).get('/api/transactions').set('Authorization', 'Bearer nope')).status).toBe(401);
+  });
+});
+
+describe('imports and de-duplication', () => {
+  it('creates a transaction from a pasted bank alert', async () => {
+    const h = await signUp();
+    const res = await request(app).post('/api/imports/text').set(h).send({ text: HDFC_UPI });
+    expect(res.body.results[0]).toMatchObject({
+      outcome: 'created',
+      transaction: { amountPaise: 41200, direction: 'debit', mode: 'upi', merchant: 'Swiggy', category: 'Food', bank: 'HDFC Bank', utr: '434512345678' },
+    });
+  });
+
+  it('skips the exact same alert imported twice', async () => {
+    const h = await signUp();
+    await request(app).post('/api/imports/text').set(h).send({ text: HDFC_UPI });
+    const again = await request(app).post('/api/imports/text').set(h).send({ text: HDFC_UPI });
+    expect(again.body.results[0].outcome).toBe('duplicate');
+    expect((await request(app).get('/api/transactions').set(h)).body.transactions).toHaveLength(1);
+  });
+
+  it('merges an email and a UPI receipt for the same payment via the UTR', async () => {
+    const h = await signUp();
+    await request(app).post('/api/imports/text').set(h).send({ text: HDFC_UPI });
+    const res = await request(app).post('/api/imports/text').set(h).send({ text: GPAY_RECEIPT });
+    expect(res.body.results[0].outcome).toBe('merged');
+    const list = (await request(app).get('/api/transactions').set(h)).body.transactions;
+    expect(list).toHaveLength(1);
+  });
+
+  it('keeps one row when the same UTR is imported concurrently', async () => {
+    const h = await signUp();
+    await Promise.all([
+      request(app).post('/api/imports/text').set(h).send({ text: HDFC_UPI }),
+      request(app).post('/api/imports/text').set(h).send({ text: GPAY_RECEIPT }),
+    ]);
+    expect((await request(app).get('/api/transactions').set(h)).body.transactions).toHaveLength(1);
+  });
+
+  it('does not merge across users', async () => {
+    const a = await signUp('a@example.com');
+    const b = await signUp('b@example.com');
+    await request(app).post('/api/imports/text').set(a).send({ text: HDFC_UPI });
+    const res = await request(app).post('/api/imports/text').set(b).send({ text: HDFC_UPI });
+    expect(res.body.results[0].outcome).toBe('created');
+  });
+
+  it('reports non-transaction text as failed instead of saving it', async () => {
+    const h = await signUp();
+    const res = await request(app).post('/api/imports/text').set(h).send({ text: 'Your OTP for login is 482913. Do not share it with anyone.' });
+    expect(res.body.results[0].outcome).toBe('failed');
+  });
+
+  it('splits several pasted alerts separated by dashes', async () => {
+    const h = await signUp();
+    const card = 'Thank you for using your HDFC Bank Credit Card ending 9876 for Rs 2,199.00 at AMAZON on 09-12-2026 14:32:11.';
+    const res = await request(app).post('/api/imports/text').set(h).send({ text: `${HDFC_UPI}\n---\n${card}` });
+    expect(res.body.results.map((r: { outcome: string }) => r.outcome)).toEqual(['created', 'created']);
+  });
+
+  it('rejects uploads with the wrong file type', async () => {
+    const h = await signUp();
+    const res = await request(app).post('/api/imports/screenshots').set(h).attach('files', Buffer.from('hello'), 'notes.txt');
+    expect(res.body.results[0]).toMatchObject({ outcome: 'failed', message: 'Use a PNG, JPEG or WebP image' });
+  });
+});
+
+describe('transactions', () => {
+  it('validates manual entries', async () => {
+    const h = await signUp();
+    const bad = await request(app).post('/api/transactions').set(h).send({ amount: -5, direction: 'sideways', merchant: '' });
+    expect(bad.status).toBe(400);
+    const ok = await request(app).post('/api/transactions').set(h).send({ amount: 250.5, direction: 'debit', merchant: 'Chai stall', occurredAt: '2026-12-05' });
+    expect(ok.status).toBe(201);
+    expect(ok.body.transaction).toMatchObject({ amountPaise: 25050, mode: 'cash', sources: ['manual'] });
+  });
+
+  it('learns a category correction for the next import from that merchant', async () => {
+    const h = await signUp();
+    const created = await request(app).post('/api/transactions').set(h).send({ amount: 300, direction: 'debit', merchant: 'Ramesh Tiffin', occurredAt: '2026-12-01' });
+    expect(created.body.transaction.category).toBe('Other');
+    await request(app).patch(`/api/transactions/${created.body.transaction.id}`).set(h).send({ category: 'Food' });
+    const next = await request(app).post('/api/transactions').set(h).send({ amount: 280, direction: 'debit', merchant: 'RAMESH TIFFIN', occurredAt: '2026-12-02' });
+    expect(next.body.transaction.category).toBe('Food');
+  });
+
+  it("returns 404 for another user's transaction and 400 for a malformed id", async () => {
+    const a = await signUp('a@example.com');
+    const b = await signUp('b@example.com');
+    const t = await request(app).post('/api/transactions').set(a).send({ amount: 10, direction: 'debit', merchant: 'X', occurredAt: '2026-12-01' });
+    expect((await request(app).delete(`/api/transactions/${t.body.transaction.id}`).set(b)).status).toBe(404);
+    expect((await request(app).delete('/api/transactions/not-an-id').set(a)).status).toBe(400);
+  });
+
+  it('exports a month as CSV with escaped fields', async () => {
+    const h = await signUp();
+    await request(app).post('/api/transactions').set(h).send({ amount: 99, direction: 'debit', merchant: 'Tea, "special"', occurredAt: '2026-12-03' });
+    const res = await request(app).get('/api/transactions/export.csv?month=2026-12').set(h);
+    expect(res.headers['content-type']).toContain('text/csv');
+    expect(res.text.split('\n')[1]).toContain('"Tea, ""special"""');
+  });
+});
+
+describe('budgets and summary', () => {
+  it('totals the month by IST calendar and flags budgets at 80% and 100%', async () => {
+    const h = await signUp();
+    await request(app).put('/api/budgets').set(h).send({ category: 'Food', limit: 500 });
+    await request(app).put('/api/budgets').set(h).send({ category: 'Shopping', limit: 1000 });
+    const add = (amount: number, merchant: string, occurredAt: string, direction = 'debit') =>
+      request(app).post('/api/transactions').set(h).send({ amount, direction, merchant, occurredAt });
+    await add(450, 'Swiggy', '2026-12-01T00:10:00+05:30'); // just inside December in IST (still Nov 30 in UTC)
+    await add(1200, 'Amazon', '2026-12-04');
+    await add(50000, 'Salary', '2026-12-01', 'credit');
+    await add(999, 'Swiggy', '2026-11-30T23:50:00+05:30'); // November
+
+    const s = (await request(app).get('/api/summary?month=2026-12').set(h)).body;
+    expect(s).toMatchObject({ spentPaise: 165000, receivedPaise: 5000000, previousSpentPaise: 99900 });
+    expect(s.budgets).toEqual([
+      { category: 'Food', limitPaise: 50000, spentPaise: 45000, status: 'warn' },
+      { category: 'Shopping', limitPaise: 100000, spentPaise: 120000, status: 'over' },
+    ]);
+    expect(s.daily[0]).toEqual({ day: '2026-12-01', paise: 45000 });
+  });
+});
