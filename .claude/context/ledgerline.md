@@ -48,3 +48,5 @@ payment arriving as an email and a screenshot is stored once, matched on the 12-
 
 ## Log
 - Server core + 19 passing tests (auth, imports, UTR merge incl. concurrent race, isolation, CSV, IST month summary, budgets, recurring).
+
+- Built the React Passbook client with account access, monthly overview, transaction editing and CSV export, three import modes with eight sample alerts, and category budgets. Added keyboard-accessible sheets, light and night-ink themes, and a mobile navigation bar. The sample parser and dependency lock checks passed. The full build and live API smoke remain unverified in the restricted environment.
