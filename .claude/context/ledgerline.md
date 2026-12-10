@@ -31,6 +31,8 @@ payment arriving as an email and a screenshot is stored once, matched on the 12-
 - PATCH /transactions/:id {amount?, merchant?, category?, occurredAt?, note?, applyToMerchant?} -> {transaction}
   (category change also saves a MerchantRule so future imports learn it)
 - DELETE /transactions/:id -> 204
+- GET /rules -> {rules: [{merchantKey, category, updatedAt}]} (newest first)
+- DELETE /rules/:merchantKey -> 204, 404 if no such rule (key is normalised, past transactions keep their category)
 - POST /imports/text {text} (several alerts separated by a `---` line) -> {results: ImportResult[]}
 - POST /imports/emails multipart `files` (.eml) -> {results}
 - POST /imports/screenshots multipart `files` (png/jpeg/webp) -> {results}
