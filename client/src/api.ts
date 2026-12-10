@@ -1,0 +1,244 @@
+import { QueryClient, useMutation, useQuery } from '@tanstack/react-query';
+import { useSyncExternalStore } from 'react';
+import type {
+  Category, Direction, ImportResult, Mode, MonthSummary, RecurringItem, TransactionDTO, UserDTO,
+} from '@ledgerline/shared';
+
+const apiBase = (import.meta.env.VITE_API_URL || 'http://localhost:4000').replace(/\/+$/, '');
+const tokenKey = 'ledgerline-token';
+
+type Session = { token: string; user: UserDTO };
+type FieldError = { path: string; message: string };
+
+export class ApiError extends Error {
+  constructor(
+    public status: number,
+    message: string,
+    public details: FieldError[],
+  ) {
+    super(message);
+    this.name = 'ApiError';
+  }
+}
+
+export const queryClient = new QueryClient({
+  defaultOptions: {
+    queries: {
+      staleTime: 30_000,
+      retry: (count, error) => count < 1 && (!(error instanceof ApiError) || error.status >= 500),
+    },
+  },
+});
+
+function readToken() {
+  try { return localStorage.getItem(tokenKey); }
+  catch { return null; }
+}
+
+let token = readToken();
+const listeners = new Set<() => void>();
+
+function subscribe(listener: () => void) {
+  listeners.add(listener);
+  return () => { listeners.delete(listener); };
+}
+
+function changeToken(next: string | null) {
+  if (token === next) return;
+  token = next;
+  queryClient.clear();
+  listeners.forEach((listener) => listener());
+}
+
+window.addEventListener('storage', (event) => {
+  if (event.key === tokenKey || event.key === null) changeToken(readToken());
+});
+
+export function useSessionToken() {
+  return useSyncExternalStore(subscribe, () => token);
+}
+
+export function setSession(session: Session | null) {
+  try {
+    if (session) localStorage.setItem(tokenKey, session.token);
+    else localStorage.removeItem(tokenKey);
+  } catch { /* The session can still run in memory. */ }
+
+  changeToken(session?.token ?? null);
+  if (session) queryClient.setQueryData(['me'], session.user);
+}
+
+export function errorMessage(error: unknown) {
+  if (error instanceof ApiError) {
+    return error.details.find((detail) => detail.path === '')?.message ??
+      error.details[0]?.message ?? error.message;
+  }
+  return 'Could not reach Ledgerline. Check your connection and try again.';
+}
+
+type ApiOptions = Omit<RequestInit, 'body'> & {
+  body?: object;
+  download?: boolean;
+  public?: boolean;
+};
+
+async function api<T>(path: string, options: ApiOptions = {}): Promise<T> {
+  const { body, download, public: publicCall, ...init } = options;
+  const headers = new Headers(init.headers);
+  const requestToken = publicCall ? null : token;
+  if (requestToken) headers.set('Authorization', `Bearer ${requestToken}`);
+  if (body && !(body instanceof FormData)) headers.set('Content-Type', 'application/json');
+
+  const response = await fetch(`${apiBase}/api${path}`, {
+    ...init,
+    headers,
+    body: body instanceof FormData ? body : JSON.stringify(body),
+  });
+
+  if (response.status === 401 && !publicCall && requestToken === token) setSession(null);
+  if (!response.ok) {
+    const payload: { error?: string; details?: FieldError[] } | null = await response.json().catch(() => null);
+    throw new ApiError(response.status, payload?.error ?? `Request failed (${response.status})`, payload?.details ?? []);
+  }
+  if (download) return await response.blob() as T;
+  if (response.status === 204) return undefined as T;
+  return response.json() as Promise<T>;
+}
+
+export function useMe() {
+  const sessionToken = useSessionToken();
+  return useQuery({
+    queryKey: ['me'],
+    enabled: Boolean(sessionToken),
+    queryFn: async ({ signal }) => (await api<{ user: UserDTO }>('/auth/me', { signal })).user,
+  });
+}
+
+export function useAuthenticate() {
+  return useMutation({
+    mutationFn: ({ name, email, password }: { name?: string; email: string; password: string }) =>
+      api<Session>(name === undefined ? '/auth/login' : '/auth/register', {
+        method: 'POST',
+        public: true,
+        body: name === undefined ? { email, password } : { name, email, password },
+      }),
+  });
+}
+
+type TransactionFilters = {
+  month: string;
+  category?: Category;
+  mode?: Mode;
+  direction?: Direction;
+  q?: string;
+  review?: boolean;
+};
+
+export function useTransactions({ month, category, mode, direction, q, review }: TransactionFilters) {
+  const params = new URLSearchParams({ month });
+  if (category) params.set('category', category);
+  if (mode) params.set('mode', mode);
+  if (direction) params.set('direction', direction);
+  if (q?.trim()) params.set('q', q.trim());
+  if (review) params.set('review', 'true');
+  return useQuery({
+    queryKey: ['transactions', params.toString()],
+    queryFn: async ({ signal }) => (await api<{ transactions: TransactionDTO[] }>(`/transactions?${params}`, { signal })).transactions,
+  });
+}
+
+export function useSummary(month: string) {
+  return useQuery({
+    queryKey: ['summary', month],
+    queryFn: ({ signal }) => api<MonthSummary>(`/summary?${new URLSearchParams({ month })}`, { signal }),
+  });
+}
+
+export function useRecurring() {
+  return useQuery({
+    queryKey: ['recurring'],
+    queryFn: async ({ signal }) => (await api<{ recurring: RecurringItem[] }>('/recurring', { signal })).recurring,
+  });
+}
+
+function invalidateLedger() {
+  return Promise.all([
+    queryClient.invalidateQueries({ queryKey: ['transactions'] }),
+    queryClient.invalidateQueries({ queryKey: ['summary'] }),
+    queryClient.invalidateQueries({ queryKey: ['recurring'] }),
+  ]);
+}
+
+type TransactionEdit = {
+  amount?: number;
+  merchant?: string;
+  category?: Category;
+  occurredAt?: string;
+  note?: string;
+  applyToMerchant?: boolean;
+};
+type TransactionCreate = TransactionEdit & {
+  amount: number;
+  merchant: string;
+  occurredAt: string;
+  direction: Direction;
+  mode?: Mode;
+};
+
+export function useSaveTransaction() {
+  return useMutation({
+    mutationFn: (entry: { id: string; body: TransactionEdit } | { id?: undefined; body: TransactionCreate }) =>
+      api<{ transaction: TransactionDTO }>(entry.id ? `/transactions/${entry.id}` : '/transactions', {
+        method: entry.id ? 'PATCH' : 'POST',
+        body: entry.body,
+      }),
+    onSuccess: invalidateLedger,
+  });
+}
+
+export function useDeleteTransaction() {
+  return useMutation({
+    mutationFn: (id: string) => api<void>(`/transactions/${id}`, { method: 'DELETE' }),
+    onSuccess: invalidateLedger,
+  });
+}
+
+export function exportTransactions(month: string) {
+  return api<Blob>(`/transactions/export.csv?${new URLSearchParams({ month })}`, { download: true });
+}
+
+type ImportInput = { kind: 'text'; text: string } | { kind: 'emails' | 'screenshots'; files: File[] };
+
+export function useImport() {
+  return useMutation({
+    mutationFn: async (input: ImportInput) => {
+      if (input.kind === 'text') {
+        const { results } = await api<{ results: ImportResult[] }>('/imports/text', {
+          method: 'POST', body: { text: input.text },
+        });
+        return results;
+      }
+      const body = new FormData();
+      for (const file of input.files) body.append('files', file);
+      return (await api<{ results: ImportResult[] }>(`/imports/${input.kind}`, { method: 'POST', body })).results;
+    },
+    onSuccess: invalidateLedger,
+  });
+}
+
+const invalidateBudgets = () => queryClient.invalidateQueries({ queryKey: ['summary'] });
+
+export function useSaveBudget() {
+  return useMutation({
+    mutationFn: (body: { category: Category; limit: number }) =>
+      api<{ budget: { category: Category; limitPaise: number } }>('/budgets', { method: 'PUT', body }),
+    onSuccess: invalidateBudgets,
+  });
+}
+
+export function useDeleteBudget() {
+  return useMutation({
+    mutationFn: (category: Category) => api<void>(`/budgets/${encodeURIComponent(category)}`, { method: 'DELETE' }),
+    onSuccess: invalidateBudgets,
+  });
+}
