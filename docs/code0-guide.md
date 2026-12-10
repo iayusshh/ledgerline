@@ -148,3 +148,4 @@ For each task:
 - **What I verified independently:** checked both validation chains myself before approving; ran `npx vitest run`
   (60 passed, up from 59). Claude Code reviewed the branch diff (5 files, +30 −4) before it was fast-forwarded into `main`.
 - **Outcome:** commits `15dc03a` (shared helper) and `2287d08` (budget validation test) on `main`.
+- **Screenshot:** `docs/screenshots/code0-6.png` (the approved plan, "Approved by Ayush Anand", tasks 2/2)
