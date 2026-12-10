@@ -1,4 +1,5 @@
-import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import { useReducedMotion } from 'motion/react';
+import { Bar, BarChart, CartesianGrid, Cell, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import type { MonthSummary } from '@ledgerline/shared';
 import { dateLabel, money } from './format';
 
@@ -20,6 +21,8 @@ export function DailySpend({ month, daily }: Pick<MonthSummary, 'month' | 'daily
   });
   const ticks = [1, 7, 14, 21, dayCount].map((day) => days[day - 1].day);
   const formatDate = (day: string) => dateLabel(`${day}T00:00:00+05:30`);
+  const peak = Math.max(...days.map(({ paise }) => paise));
+  const reduce = useReducedMotion();
 
   return (
     <section className="overview-spend" aria-labelledby="overview-daily">
@@ -33,14 +36,20 @@ export function DailySpend({ month, daily }: Pick<MonthSummary, 'month' | 'daily
                 accessibilityLayer
                 margin={{ top: 11, right: 4, bottom: 0, left: 0 }}
               >
-                <CartesianGrid vertical={false} stroke="var(--rule)" />
+                <defs>
+                  <linearGradient id="daily-bar" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stopColor="var(--violet)" />
+                    <stop offset="100%" stopColor="var(--violet)" stopOpacity={0.35} />
+                  </linearGradient>
+                </defs>
+                <CartesianGrid vertical={false} stroke="var(--line)" strokeDasharray="3 6" />
                 <XAxis
                   dataKey="day"
                   ticks={ticks}
                   tickFormatter={(day: string) => String(Number(day.slice(-2)))}
                   tick={{ fill: 'var(--muted)', fontSize: 11 }}
                   tickLine={false}
-                  axisLine={{ stroke: 'var(--rule)' }}
+                  axisLine={false}
                   tickMargin={9}
                 />
                 <YAxis
@@ -56,17 +65,22 @@ export function DailySpend({ month, daily }: Pick<MonthSummary, 'month' | 'daily
                   isAnimationActive={false}
                   labelFormatter={(day: unknown) => typeof day === 'string' ? formatDate(day) : ''}
                   formatter={(paise: unknown) => typeof paise === 'number' ? money(paise) : '—'}
-                  cursor={{ fill: 'var(--accent-wash)' }}
+                  cursor={{ fill: 'var(--accent-soft)', radius: 8 }}
                   contentStyle={{
                     background: 'var(--surface)',
-                    border: '1px solid var(--rule)',
-                    borderRadius: 8,
+                    border: '1px solid var(--line)',
+                    borderRadius: 14,
+                    boxShadow: 'var(--shadow)',
                     color: 'var(--ink)',
                     fontSize: 13,
                   }}
                   itemStyle={{ color: 'var(--ink)' }}
                 />
-                <Bar dataKey="paise" name="Spent" fill="var(--accent)" radius={[3, 3, 0, 0]} maxBarSize={17} isAnimationActive={false} />
+                <Bar dataKey="paise" name="Spent" radius={[6, 6, 6, 6]} maxBarSize={14} isAnimationActive={!reduce} animationDuration={900} animationEasing="ease-out">
+                  {days.map(({ day, paise }) => (
+                    <Cell key={day} fill={paise === peak && peak > 0 ? 'var(--lime)' : 'url(#daily-bar)'} />
+                  ))}
+                </Bar>
               </BarChart>
             </ResponsiveContainer>
           </div>

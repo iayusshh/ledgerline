@@ -1,11 +1,13 @@
 import { ChevronRight, Download, Image, Mail, PencilLine, Plus, Search } from 'lucide-react';
+import { AnimatePresence, motion } from 'motion/react';
 import { useDeferredValue, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { CATEGORIES, MODES, MODE_LABELS } from '@ledgerline/shared';
 import type { SourceKind, TransactionDTO } from '@ledgerline/shared';
 import { errorMessage, exportTransactions, useTransactions } from './api';
 import { dateLabel, dayKey, money, monthLabel } from './format';
-import { Loading, MonthControl, PageHeading, Status, useMonth } from './ui';
+import { haptic } from './haptics';
+import { CategoryArt, Loading, MonthControl, PageHeading, rise, Status, useMonth } from './ui';
 import { TransactionSheet } from './TransactionSheet';
 import './transactions.css';
 
@@ -18,43 +20,47 @@ const sources = {
 const filterKeys = ['q', 'category', 'mode', 'direction', 'review'] as const;
 type FilterKey = (typeof filterKeys)[number];
 
-function EntryRow({ entry, onEdit }: { entry: TransactionDTO; onEdit: () => void }) {
+function EntryRow({ entry, index, onEdit }: { entry: TransactionDTO; index: number; onEdit: () => void }) {
   const credit = entry.direction === 'credit';
 
   return (
-    <li>
-      <button type="button" className="transaction-row" onClick={onEdit}>
-        <span className="transaction-merchant">
-          <span>{entry.merchant}</span>
-          {entry.needsReview && (
-            <span className="transaction-review">
-              <span className="transaction-review-dot" aria-hidden="true" />
-              <span>Needs review</span>
-            </span>
-          )}
-        </span>
-        <span className="transaction-category">{entry.category}</span>
-        <span className="transaction-mode">
-          <span className="chip" data-mode={entry.mode}>{MODE_LABELS[entry.mode]}</span>
-        </span>
-        <span className="transaction-sources">
-          {entry.sources.map((source) => {
-            const { icon: Icon, label } = sources[source];
-            return (
-              <span key={source} role="img" aria-label={label} title={label}>
-                <Icon size={14} strokeWidth={1.6} aria-hidden="true" />
+    <motion.li layout="position" {...rise(index)} exit={{ opacity: 0, x: -12, transition: { duration: 0.15 } }}>
+      <button type="button" className="transaction-row" onClick={() => { haptic(); onEdit(); }}>
+        <CategoryArt category={entry.category} size={46} />
+        <span className="transaction-main">
+          <span className="transaction-merchant">
+            {entry.merchant}
+            {entry.needsReview && (
+              <span className="transaction-review">
+                <span className="transaction-review-dot" aria-hidden="true" />
+                Needs review
               </span>
-            );
-          })}
+            )}
+          </span>
+          <span className="transaction-meta">
+            <span>{entry.category}</span>
+            <span aria-hidden="true">·</span>
+            <span>{MODE_LABELS[entry.mode]}</span>
+            <span className="transaction-sources">
+              {entry.sources.map((source) => {
+                const { icon: Icon, label } = sources[source];
+                return (
+                  <span key={source} role="img" aria-label={label} title={label}>
+                    <Icon size={13} strokeWidth={1.8} aria-hidden="true" />
+                  </span>
+                );
+              })}
+            </span>
+          </span>
         </span>
         <span className={credit ? 'transaction-amount amount transaction-credit' : 'transaction-amount amount'}>
           <span aria-hidden="true">{credit ? '+' : '−'}</span>
           <span className="sr-only">{credit ? 'Credit ' : 'Debit '}</span>
           {money(entry.amountPaise)}
         </span>
-        <ChevronRight className="transaction-chevron" size={15} aria-hidden="true" />
+        <ChevronRight className="transaction-chevron" size={16} aria-hidden="true" />
       </button>
-    </li>
+    </motion.li>
   );
 }
 
@@ -72,25 +78,22 @@ function TransactionList({
     if (group) group.push(entry);
     else groups.set(day, [entry]);
   }
+  let position = 0;
 
   return (
     <div className="transaction-list">
-      <div className="transaction-columns transaction-grid" aria-hidden="true">
-        <span>Merchant</span>
-        <span>Category</span>
-        <span>Payment mode</span>
-        <span>Source</span>
-        <span>Amount</span>
-      </div>
       {[...groups].map(([day, items]) => (
-        <section key={day} className="transaction-day" aria-labelledby={`entries-${day}`}>
+        <section key={day} className="transaction-day card" aria-labelledby={`entries-${day}`}>
           <h2 id={`entries-${day}`}>
             <time dateTime={day}>{dateLabel(day)}</time>
+            <span className="amount"><span className="sr-only">Spent </span>{money(items.reduce((total, { direction, amountPaise }) => total + (direction === 'debit' ? amountPaise : 0), 0))}</span>
           </h2>
           <ul className="ledger-list">
-            {items.map((entry) => (
-              <EntryRow key={entry.id} entry={entry} onEdit={() => onEdit(entry)} />
-            ))}
+            <AnimatePresence initial={false}>
+              {items.map((entry) => (
+                <EntryRow key={entry.id} index={position++} entry={entry} onEdit={() => onEdit(entry)} />
+              ))}
+            </AnimatePresence>
           </ul>
         </section>
       ))}
@@ -150,9 +153,9 @@ export function Transactions() {
   return (
     <>
       <PageHeading
-        title="Transactions"
+        title="Ledger"
         actions={
-          <button type="button" className="button button-primary" onClick={() => setEditor({})}>
+          <button type="button" className="button button-primary" onClick={() => { haptic(); setEditor({}); }}>
             <Plus size={16} aria-hidden="true" />
             Add manually
           </button>
@@ -206,8 +209,14 @@ export function Transactions() {
             <option value="credit">Credits</option>
           </select>
         </label>
-        <label className="transaction-filter-review">
-          <input type="checkbox" checked={review} onChange={(event) => setFilter('review', event.currentTarget.checked ? 'true' : '')} />
+        <label className="transaction-filter-review" data-on={review || undefined}>
+          <input
+            type="checkbox"
+            className="sr-only"
+            checked={review}
+            onChange={(event) => { haptic(); setFilter('review', event.currentTarget.checked ? 'true' : ''); }}
+          />
+          <span className="transaction-review-dot" aria-hidden="true" />
           Needs review
         </label>
       </div>
@@ -235,8 +244,9 @@ export function Transactions() {
           </>
         ) : (
           <Status
-            title={filtered ? 'No matching transactions' : 'This page of your ledger is empty'}
-            description={filtered ? 'Try a different search or clear the filters.' : `Add a payment or import bank alerts for ${monthLabel(month)}.`}
+            art={filtered ? undefined : 'empty-ledger'}
+            title={filtered ? 'No matching transactions' : `Nothing recorded for ${monthLabel(month)}`}
+            description={filtered ? 'Try a different search or clear the filters.' : 'Add a payment by hand, or import bank alerts and screenshots.'}
             action={filtered ? (
               <button type="button" className="button" onClick={clearFilters}>Clear filters</button>
             ) : (

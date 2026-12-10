@@ -1,38 +1,46 @@
 import { useRef, useEffect, useState, type FormEvent } from 'react';
 import { ArrowRight } from 'lucide-react';
+import { motion } from 'motion/react';
+import { haptic } from './haptics';
 import { ApiError, errorMessage, setSession, useAuthenticate } from './api';
 import { money } from './format';
 import { Brand, Field, ThemeToggle } from './ui';
 import './auth.css';
 
 const specimen = [
-  { day: '08 Dec', merchant: 'Swiggy', category: 'Food', paise: -41200 },
-  { day: '07 Dec', merchant: 'Amazon', category: 'Shopping', paise: -219900 },
-  { day: '01 Dec', merchant: 'Acme Technologies', category: 'Income', paise: 8500000 },
+  { merchant: 'Swiggy', detail: 'Food · UPI', paise: -41200, art: 'food' },
+  { merchant: 'Acme Technologies', detail: 'Income · NEFT', paise: 8500000, art: 'income' },
+  { merchant: 'Amazon', detail: 'Merged email + screenshot', paise: -219900, art: 'shopping' },
 ];
 
-function PassbookSpecimen() {
+function HeroArt() {
   return (
-    <div className="passbook-specimen" aria-hidden="true">
-      <div className="specimen-masthead">
-        <span>December 2026</span>
-        <span>Sample ledger</span>
+    <div className="auth-art" aria-hidden="true">
+      <img className="auth-ribbons only-dark" src="/art/bg-ribbons-dark.webp" alt="" />
+      <img className="auth-ribbons only-light" src="/art/bg-ribbons-light.webp" alt="" />
+      <div className="auth-hero">
+        <motion.img
+          src="/art/auth-hero.webp"
+          alt=""
+          initial={{ opacity: 0, scale: 0.9, y: 30 }}
+          animate={{ opacity: 1, scale: 1, y: 0 }}
+          transition={{ type: 'spring', stiffness: 120, damping: 18 }}
+        />
       </div>
-      <div className="specimen-total">
-        <span>Spent this month</span>
-        <span className="amount">{money(261100)}</span>
-      </div>
-      <div className="specimen-transactions">
-        {specimen.map(({ day, merchant, category, paise }) => (
-          <div className="specimen-entry" key={merchant}>
-            <span className="specimen-date">{day}</span>
-            <span className="specimen-merchant">{merchant}<small>{category}</small></span>
-            <span className={paise > 0 ? 'amount specimen-credit' : 'amount'}>
-              {paise > 0 ? '+' : '−'}{money(Math.abs(paise))}
-            </span>
-          </div>
-        ))}
-      </div>
+      {specimen.map(({ merchant, detail, paise, art }, index) => (
+        <div className={`auth-float auth-float-${index}`} key={merchant}>
+          <motion.div
+            className="auth-float-card"
+            initial={{ opacity: 0, y: 24, scale: 0.92 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            transition={{ type: 'spring', stiffness: 200, damping: 20, delay: 0.35 + index * 0.12 }}
+          >
+            <img src={`/art/${art}.webp`} alt="" width={40} height={40} />
+            <span><strong>{merchant}</strong><small>{detail}</small></span>
+            <span className={paise > 0 ? 'amount auth-credit' : 'amount'}>{paise > 0 ? '+' : '−'}{money(Math.abs(paise))}</span>
+          </motion.div>
+        </div>
+      ))}
     </div>
   );
 }
@@ -67,7 +75,11 @@ export function Auth() {
     const name = String(values.get('name') ?? '').trim();
     const email = String(values.get('email') ?? '').trim().toLowerCase();
     const password = String(values.get('password') ?? '');
-    auth.mutate(registering ? { name, email, password } : { email, password }, { onSuccess: setSession });
+    haptic();
+    auth.mutate(registering ? { name, email, password } : { email, password }, {
+      onSuccess: (session) => { haptic('success'); setSession(session); },
+      onError: () => haptic('error'),
+    });
   }
 
   const nameError = fieldError('name');
@@ -83,14 +95,24 @@ export function Auth() {
       </header>
       <main className="auth-layout" id="main-content">
         <section className="auth-intro" aria-labelledby="auth-pitch">
-          <div className="auth-editorial">
-            <h1 id="auth-pitch">Your spending,<br />in good order.</h1>
-            <p>Turn bank alerts and UPI screenshots into a personal spending ledger.</p>
-          </div>
-          <PassbookSpecimen />
+          <motion.div
+            className="auth-editorial"
+            initial={{ opacity: 0, y: 16 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.6, ease: [0.16, 1, 0.3, 1] }}
+          >
+            <h1 id="auth-pitch">Every payment, <em>one ledger.</em></h1>
+            <p>Ledgerline reads Indian bank alert emails and UPI screenshots, then files each payment by category. A payment that arrives both ways is stored once.</p>
+          </motion.div>
+          <HeroArt />
         </section>
         <section className="auth-account" aria-labelledby="auth-title">
-          <div className="auth-account-inner">
+          <motion.div
+            className="auth-account-inner card"
+            initial={{ opacity: 0, y: 24 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ type: 'spring', stiffness: 200, damping: 24, delay: 0.1 }}
+          >
             <h2 id="auth-title">{action}</h2>
             <form
               ref={form}
@@ -133,6 +155,7 @@ export function Auth() {
                 type="button"
                 disabled={auth.isPending}
                 onClick={() => {
+                  haptic();
                   auth.reset();
                   setRegistering((previous) => !previous);
                 }}
@@ -140,7 +163,7 @@ export function Auth() {
                 {registering ? 'Sign in' : 'Create account'}
               </button>
             </p>
-          </div>
+          </motion.div>
         </section>
       </main>
     </div>
