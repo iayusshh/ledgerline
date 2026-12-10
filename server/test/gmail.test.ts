@@ -1,0 +1,178 @@
+import { MongoMemoryServer } from 'mongodb-memory-server';
+import mongoose from 'mongoose';
+import request from 'supertest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { createApp } from '../src/app.ts';
+import { GmailLink } from '../src/models/gmailLink.ts';
+import { Transaction } from '../src/models/transaction.ts';
+
+// Google is faked at the fetch boundary: token endpoint, Gmail profile/list/get and revoke.
+const base = { JWT_SECRET: 'x'.repeat(32), CLIENT_ORIGIN: 'http://localhost:5173', NODE_ENV: 'test' as const };
+const app = createApp({
+  ...base,
+  GOOGLE_CLIENT_ID: 'client-id',
+  GOOGLE_CLIENT_SECRET: 'client-secret',
+  GMAIL_TOKEN_KEY: Buffer.alloc(32, 7).toString('base64'),
+});
+const unconfigured = createApp(base);
+
+const eml = (subject: string, date: string, body: string) =>
+  `From: HDFC Bank InstaAlerts <alerts@hdfcbank.net>\r\nTo: asha@gmail.com\r\nSubject: ${subject}\r\n` +
+  `Date: ${date}\r\nContent-Type: text/plain; charset=utf-8\r\n\r\n${body}\r\n`;
+const UPI_ALERT = eml(
+  'You have done a UPI txn. Check details!',
+  'Thu, 10 Dec 2026 20:33:00 +0530',
+  'Dear Customer, Rs.412.00 has been debited from account **1234 to VPA swiggy@icici SWIGGY on 10-12-26. ' +
+    'Your UPI transaction reference number is 434512345678. HDFC Bank',
+);
+const OTP_MAIL = eml('OTP for your transaction', 'Fri, 11 Dec 2026 09:00:00 +0530', 'Your OTP is 123456. Do not share it.');
+const MESSAGES: Record<string, { raw: string; internalDate: string }> = {
+  m1: { raw: Buffer.from(UPI_ALERT).toString('base64url'), internalDate: String(Date.parse('2026-12-10T15:03:00Z')) },
+  m2: { raw: Buffer.from(OTP_MAIL).toString('base64url'), internalDate: String(Date.parse('2026-12-11T03:30:00Z')) },
+};
+
+let google: { refreshFails: boolean; queries: string[]; revoked: string[] };
+const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
+
+const fakeFetch = vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
+  const url = new URL(String(input));
+  const form = new URLSearchParams(typeof init?.body === 'string' ? init.body : String(init?.body ?? ''));
+  if (url.href === 'https://oauth2.googleapis.com/token') {
+    if (form.get('grant_type') === 'authorization_code') {
+      return form.get('code') === 'good-code' ? json(200, { access_token: 'at', refresh_token: 'rt-secret' }) : json(400, { error: 'invalid_grant' });
+    }
+    return google.refreshFails ? json(400, { error: 'invalid_grant' }) : json(200, { access_token: 'at' });
+  }
+  if (url.href.startsWith('https://oauth2.googleapis.com/revoke')) {
+    google.revoked.push(form.get('token') ?? '');
+    return json(200, {});
+  }
+  const path = url.pathname.replace('/gmail/v1/users/me', '');
+  if (path === '/profile') return json(200, { emailAddress: 'asha@gmail.com' });
+  if (path === '/messages') {
+    google.queries.push(url.searchParams.get('q') ?? '');
+    return json(200, { messages: [{ id: 'm2' }, { id: 'm1' }] }); // Gmail lists newest first
+  }
+  const message = MESSAGES[path.replace('/messages/', '')];
+  return message ? json(200, message) : json(404, { error: { code: 404 } });
+});
+
+let mem: MongoMemoryServer;
+beforeAll(async () => {
+  mem = await MongoMemoryServer.create();
+  await mongoose.connect(mem.getUri('gmail'));
+  await mongoose.connection.syncIndexes();
+  vi.stubGlobal('fetch', fakeFetch);
+});
+afterAll(async () => {
+  vi.unstubAllGlobals();
+  await mongoose.disconnect();
+  await mem.stop();
+});
+beforeEach(async () => {
+  google = { refreshFails: false, queries: [], revoked: [] };
+  await Promise.all(Object.values(mongoose.connection.collections).map((c) => c.deleteMany({})));
+});
+
+async function signUp(email = 'asha@example.com') {
+  const res = await request(app).post('/api/auth/register').send({ name: 'Asha', email, password: 'correct-horse' });
+  return { Authorization: `Bearer ${res.body.token}` };
+}
+
+async function connectGmail(h: Record<string, string>) {
+  const start = await request(app).post('/api/gmail/connect').set(h);
+  const consent = new URL(start.body.url);
+  const res = await request(app)
+    .post('/api/gmail/callback')
+    .set(h)
+    .send({ code: 'good-code', state: consent.searchParams.get('state') });
+  return { consent, res };
+}
+
+describe('gmail linking', () => {
+  it('reports when the server has no Google credentials', async () => {
+    const res = await request(unconfigured).post('/api/auth/register').send({ name: 'A', email: 'a@example.com', password: 'correct-horse' });
+    const h = { Authorization: `Bearer ${res.body.token}` };
+    expect((await request(unconfigured).get('/api/gmail').set(h)).body).toEqual({
+      configured: false, connected: false, email: null, lastSyncedAt: null,
+    });
+    expect((await request(unconfigured).post('/api/gmail/connect').set(h)).status).toBe(503);
+  });
+
+  it('connects with an offline read-only grant and stores the refresh token encrypted', async () => {
+    const h = await signUp();
+    const { consent, res } = await connectGmail(h);
+    expect(consent.origin + consent.pathname).toBe('https://accounts.google.com/o/oauth2/v2/auth');
+    expect(consent.searchParams.get('scope')).toBe('https://www.googleapis.com/auth/gmail.readonly');
+    expect(consent.searchParams.get('access_type')).toBe('offline');
+    expect(consent.searchParams.get('redirect_uri')).toBe('http://localhost:5173/import');
+    expect(res.body).toMatchObject({ configured: true, connected: true, email: 'asha@gmail.com' });
+
+    const link = await GmailLink.findOne().lean();
+    expect(link?.refreshToken).not.toContain('rt-secret');
+  });
+
+  it("refuses a sign-in started by another account, and an expired or reused code", async () => {
+    const asha = await signUp();
+    const ravi = await signUp('ravi@example.com');
+    const state = new URL((await request(app).post('/api/gmail/connect').set(ravi)).body.url).searchParams.get('state');
+    expect((await request(app).post('/api/gmail/callback').set(asha).send({ code: 'good-code', state })).status).toBe(403);
+    expect((await request(app).post('/api/gmail/callback').set(asha).send({ code: 'good-code', state: 'forged' })).status).toBe(400);
+
+    const own = new URL((await request(app).post('/api/gmail/connect').set(asha)).body.url).searchParams.get('state');
+    expect((await request(app).post('/api/gmail/callback').set(asha).send({ code: 'used-code', state: own })).status).toBe(400);
+    expect(await GmailLink.countDocuments()).toBe(0);
+  });
+
+  it('syncs bank alerts oldest first, then resumes from the newest one it saw', async () => {
+    const h = await signUp();
+    await connectGmail(h);
+
+    const first = await request(app).post('/api/gmail/sync').set(h);
+    expect(first.status).toBe(200);
+    expect(first.body.remaining).toBe(0);
+    expect(first.body.results.map((r: { outcome: string }) => r.outcome)).toEqual(['created', 'failed']);
+    expect(first.body.results[0]).toMatchObject({
+      name: 'You have done a UPI txn. Check details!',
+      transaction: { amountPaise: 41200, merchant: 'Swiggy', bank: 'HDFC Bank', utr: '434512345678', sources: ['email'] },
+    });
+    expect(google.queries[0]).toMatch(/^from:\(hdfcbank\.net OR .*\) \{debited .*\} smaller:1M after:\d+$/);
+    const firstAfter = Number(google.queries[0].match(/after:(\d+)/)![1]);
+    expect(Date.now() / 1000 - firstAfter).toBeGreaterThan(89 * 86_400);
+
+    const second = await request(app).post('/api/gmail/sync').set(h);
+    expect(google.queries[1]).toContain(`after:${Math.floor(Number(MESSAGES.m2.internalDate) / 1000)}`);
+    expect(second.body.results[0].outcome).toBe('duplicate');
+    expect((await request(app).get('/api/gmail').set(h)).body.lastSyncedAt).not.toBeNull();
+  });
+
+  it('treats an uploaded .eml and the same email from Gmail as one import', async () => {
+    const h = await signUp();
+    await request(app).post('/api/imports/emails').set(h).attach('files', Buffer.from(UPI_ALERT), 'alert.eml');
+    await connectGmail(h);
+    const sync = await request(app).post('/api/gmail/sync').set(h);
+    expect(sync.body.results[0].outcome).toBe('duplicate');
+    expect(await Transaction.countDocuments()).toBe(1);
+  });
+
+  it('drops the link and asks to reconnect when Google rejects the refresh token', async () => {
+    const h = await signUp();
+    await connectGmail(h);
+    google.refreshFails = true;
+    const res = await request(app).post('/api/gmail/sync').set(h);
+    expect(res.status).toBe(409);
+    expect(res.body.error).toBe('Gmail access has expired. Connect Gmail again.');
+    expect((await request(app).get('/api/gmail').set(h)).body.connected).toBe(false);
+  });
+
+  it('disconnects by revoking the token and keeps imported transactions', async () => {
+    const h = await signUp();
+    await connectGmail(h);
+    await request(app).post('/api/gmail/sync').set(h);
+    expect((await request(app).delete('/api/gmail').set(h)).status).toBe(204);
+    expect(google.revoked).toEqual(['rt-secret']);
+    expect(await GmailLink.countDocuments()).toBe(0);
+    expect(await Transaction.countDocuments()).toBe(1);
+    expect((await request(app).post('/api/gmail/sync').set(h)).status).toBe(409);
+  });
+});

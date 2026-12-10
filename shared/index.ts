@@ -99,3 +99,15 @@ export interface UserDTO {
   name: string;
   email: string;
 }
+
+export interface GmailStatus {
+  configured: boolean; // the server has Google credentials
+  connected: boolean;
+  email: string | null;
+  lastSyncedAt: string | null; // ISO
+}
+
+export interface GmailSyncResult {
+  results: ImportResult[];
+  remaining: number; // matching emails left for the next sync (each sync is capped)
+}
