@@ -247,4 +247,12 @@ describe('budgets and summary', () => {
     ]);
     expect(s.daily[0]).toEqual({ day: '2026-12-01', paise: 45000 });
   });
+
+  it('refuses a budget limit of zero or less', async () => {
+    const h = await signUp();
+    for (const limit of [0, -100]) {
+      expect((await request(app).put('/api/budgets').set(h).send({ category: 'Food', limit })).status).toBe(400);
+    }
+    expect((await request(app).get('/api/budgets').set(h)).body.budgets).toEqual([]);
+  });
 });
