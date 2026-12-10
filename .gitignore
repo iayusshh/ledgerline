@@ -8,3 +8,5 @@ coverage
 *.log
 .vercel
 .wt
+# Tesseract downloads its language data at runtime
+*.traineddata
