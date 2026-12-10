@@ -4,11 +4,13 @@ import {
   ArrowRight, Check, CircleAlert, Copy, FileText, GitMerge, Image,
   Inbox, LoaderCircle, Mail, Upload, X,
 } from 'lucide-react';
+import { AnimatePresence, motion } from 'motion/react';
 import type { ImportOutcome, ImportResult } from '@ledgerline/shared';
 import { errorMessage, useImport } from './api';
 import { dayKey, money } from './format';
 import { SAMPLE_ALERTS } from './sample-alerts';
-import { PageHeading, useMonth } from './ui';
+import { haptic } from './haptics';
+import { PageHeading, rise, spring, useMonth } from './ui';
 import './import.css';
 
 const modes = [
@@ -83,7 +85,10 @@ function UploadField({
   function drop(event: DragEvent<HTMLDivElement>) {
     event.preventDefault();
     setDragging(false);
-    if (!pending) addFiles(Array.from(event.dataTransfer.files));
+    if (!pending) {
+      haptic();
+      addFiles(Array.from(event.dataTransfer.files));
+    }
   }
 
   return (
@@ -104,8 +109,16 @@ function UploadField({
         }}
         onDrop={drop}
       >
-        <Upload size={22} aria-hidden="true" />
-        <span>Drop files here or choose files to upload.</span>
+        <motion.img
+          className="import-drop-art"
+          src="/art/import-drop.webp"
+          alt=""
+          width={150}
+          height={150}
+          animate={{ y: dragging ? -10 : 0, scale: dragging ? 1.08 : 1, rotate: dragging ? -4 : 0 }}
+          transition={spring}
+        />
+        <span className="import-drop-copy"><Upload size={17} aria-hidden="true" /> Drop files here or choose files to upload.</span>
         <input
           id="import-files"
           type="file"
@@ -126,8 +139,8 @@ function UploadField({
       </div>
       {files.length > 0 && (
         <ul className="import-files" aria-label="Attached files">
-          {files.map((file) => (
-            <li key={fileKey(file)}>
+          {files.map((file, index) => (
+            <motion.li key={fileKey(file)} {...rise(index)}>
               <FileText size={15} aria-hidden="true" />
               <span>{file.name}</span>
               <button
@@ -142,7 +155,7 @@ function UploadField({
               >
                 <X size={16} aria-hidden="true" />
               </button>
-            </li>
+            </motion.li>
           ))}
         </ul>
       )}
@@ -159,9 +172,10 @@ function ImportReceipt({ results, month }: { results: ImportResult[]; month: str
   const firstTransaction = results.find((result) => result.transaction)?.transaction;
   const ledgerMonth = firstTransaction ? dayKey(firstTransaction.occurredAt).slice(0, 7) : month;
   const processed = results.filter((result) => result.outcome !== 'failed').length;
+  const created = results.filter((result) => result.outcome === 'created' || result.outcome === 'merged').length;
 
   return (
-    <section className="import-receipt" aria-labelledby="import-receipt-title">
+    <section className="import-receipt card" aria-labelledby="import-receipt-title">
       <h2 className="panel-title" id="import-receipt-title">Import results</h2>
       <p className="sr-only" role="status">
         {results.length > 0 &&
@@ -170,16 +184,28 @@ function ImportReceipt({ results, month }: { results: ImportResult[]; month: str
       {results.length === 0 ? (
         <div className="import-receipt-empty">
           <Inbox size={24} aria-hidden="true" />
-          <p>New entries, matches, and alerts that need attention will appear here.</p>
+          <p>New entries, matches and anything that needs a second look show up here.</p>
         </div>
       ) : (
         <>
-          <p className="import-receipt-count">{processed} of {results.length} processed</p>
+          {created > 0 && (
+            <motion.img
+              className="import-success-art"
+              src="/art/import-success.webp"
+              alt=""
+              width={140}
+              height={140}
+              initial={{ scale: 0.3, rotate: -20, opacity: 0 }}
+              animate={{ scale: 1, rotate: 0, opacity: 1 }}
+              transition={{ type: 'spring', stiffness: 260, damping: 14 }}
+            />
+          )}
+          <p className="import-receipt-count"><strong className="amount">{processed}</strong> of {results.length} processed</p>
           <ul className="import-results">
             {results.map(({ name, outcome, message, transaction }, index) => {
               const { label, icon: OutcomeIcon } = outcomes[outcome];
               return (
-                <li key={`${index}-${name}`}>
+                <motion.li key={`${index}-${name}`} {...rise(index + 2)}>
                   <span className={`import-outcome import-outcome-${outcome}`}>
                     <OutcomeIcon size={14} aria-hidden="true" />{label}
                   </span>
@@ -196,7 +222,7 @@ function ImportReceipt({ results, month }: { results: ImportResult[]; month: str
                     <p>Matched the same UPI reference and added this source to the existing entry.</p>
                   )}
                   {message && outcome === 'failed' && <p>{message}</p>}
-                </li>
+                </motion.li>
               );
             })}
           </ul>
@@ -224,12 +250,16 @@ export function Import() {
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const payload = mode === 'text' ? { kind: mode, text: text.trim() } : { kind: mode, files: queued[mode] };
+    haptic();
     upload.mutate(payload, {
       onSuccess: (entries) => {
+        const failed = entries.filter(({ outcome }) => outcome === 'failed').length;
+        haptic(failed === entries.length ? 'error' : failed ? 'warn' : 'success');
         setResults(entries);
         if (mode !== 'text') setQueued((previous) => ({ ...previous, [mode]: [] }));
         setFileError('');
       },
+      onError: () => haptic('error'),
     });
   }
 
@@ -243,13 +273,15 @@ export function Import() {
       <fieldset className="import-modes" disabled={pending}>
         <legend className="sr-only">Import method</legend>
         {modes.map(({ id, label, icon: ModeIcon }) => (
-          <label className="import-mode" key={id}>
+          <label className="import-mode" key={id} data-active={mode === id || undefined}>
+            {mode === id && <motion.span layoutId="import-mode-pill" className="import-mode-pill" transition={spring} />}
             <input
               className="sr-only"
               type="radio"
               name="method"
               checked={mode === id}
               onChange={() => {
+                haptic();
                 setMode(id);
                 setFileError('');
                 clearRequestError();
@@ -260,7 +292,16 @@ export function Import() {
         ))}
       </fieldset>
       <div className="import-layout">
-        <form className="import-form" onSubmit={submit}>
+        <form className="import-form card" onSubmit={submit}>
+          <AnimatePresence mode="wait" initial={false}>
+          <motion.div
+            key={mode}
+            className="import-pane"
+            initial={{ opacity: 0, x: 16 }}
+            animate={{ opacity: 1, x: 0 }}
+            exit={{ opacity: 0, x: -16, transition: { duration: 0.12 } }}
+            transition={spring}
+          >
           {mode === 'text' ? (
             <>
               <div className="import-paste-title">
@@ -270,6 +311,7 @@ export function Import() {
                   type="button"
                   disabled={pending}
                   onClick={() => {
+                    haptic();
                     setText(SAMPLE_ALERTS);
                     clearRequestError();
                   }}
@@ -306,6 +348,8 @@ export function Import() {
               onError={setFileError}
             />
           )}
+          </motion.div>
+          </AnimatePresence>
           {fileError && <p className="inline-error" role="alert">{fileError}</p>}
           {upload.error && <p className="inline-error" role="alert">{errorMessage(upload.error)}</p>}
           <div className="import-submit-row">
