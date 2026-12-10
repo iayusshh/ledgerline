@@ -30,7 +30,7 @@
   user-select: none;
   transition: background 180ms ease, color 180ms ease, border-color 180ms ease;
 }
-.transaction-filter-review[data-on] { background: var(--violet); border-color: var(--violet); color: #fff; }
+.transaction-filter-review[data-on] { background: var(--violet); border-color: var(--violet); color: light-dark(#fff, #12100a); }
 .transaction-filter-review:has(:focus-visible) { outline: 2px solid var(--accent); outline-offset: 3px; }
 
 .transaction-list-meta { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
@@ -67,10 +67,10 @@
 .transaction-merchant { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; font-weight: 600; }
 .transaction-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; color: var(--muted); font-size: .8rem; }
 .transaction-sources { display: inline-flex; gap: 4px; margin-left: 4px; }
-.transaction-review { display: inline-flex; align-items: center; gap: 6px; padding: 1px 9px; border-radius: 999px; background: color-mix(in srgb, var(--warn) 16%, transparent); color: var(--warn); font-size: .72rem; font-weight: 600; }
+.transaction-review { display: inline-flex; align-items: center; gap: 6px; padding: 1px 9px; border-radius: 999px; background: color-mix(in srgb, var(--warn) 16%, transparent); color: color-mix(in srgb, var(--warn) 80%, var(--ink)); font-size: .72rem; font-weight: 600; }
 .transaction-review-dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
 .transaction-filter-review .transaction-review-dot { color: var(--warn); }
-.transaction-filter-review[data-on] .transaction-review-dot { color: var(--lime); }
+.transaction-filter-review[data-on] .transaction-review-dot { color: light-dark(var(--lime), #12100a); }
 .transaction-amount { font-size: 1.02rem; white-space: nowrap; }
 .transaction-credit { color: var(--credit); }
 .transaction-chevron { color: var(--muted); opacity: .6; }

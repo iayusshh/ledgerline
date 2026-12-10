@@ -60,6 +60,9 @@ export function ThemeToggle() {
     const next = dark ? 'light' : 'dark';
     const apply = () => {
       document.documentElement.dataset.theme = next;
+      document.querySelectorAll('meta[name="theme-color"]').forEach((meta) => {
+        meta.setAttribute('content', next === 'dark' ? '#0b0814' : '#f4f2fa');
+      });
       setDark(!dark);
     };
     try { localStorage.setItem('ledgerline-theme', next); } catch { /* Keep the session preference. */ }
@@ -155,6 +158,12 @@ function adjacentMonth(month: string, offset: number) {
   return date.toISOString().slice(0, 7);
 }
 
+const slide = {
+  enter: (direction: number) => ({ y: direction * 18, opacity: 0 }),
+  center: { y: 0, opacity: 1 },
+  exit: (direction: number) => ({ y: direction * -18, opacity: 0 }),
+};
+
 export function MonthControl({ month, onChange }: { month: string; onChange: (month: string) => void }) {
   const [direction, setDirection] = useState(1);
   function step(offset: number) {
@@ -174,9 +183,11 @@ export function MonthControl({ month, onChange }: { month: string; onChange: (mo
             key={month}
             dateTime={month}
             style={{ display: 'block' }}
-            initial={{ y: direction * 18, opacity: 0 }}
-            animate={{ y: 0, opacity: 1 }}
-            exit={{ y: direction * -18, opacity: 0 }}
+            custom={direction}
+            variants={slide}
+            initial="enter"
+            animate="center"
+            exit="exit"
             transition={spring}
           >
             {monthLabel(month)}
@@ -197,7 +208,7 @@ export function Status({ title, description, action, error, art }: {
     <motion.div className={art ? 'status status-art' : 'status'} {...rise(1)}>
       {art && <img src={`/art/${art}.webp`} alt="" width={200} height={200} decoding="async" />}
       <div role={error ? 'alert' : undefined}>
-        <p className="status-title">{title}</p>
+        {art ? <h2 className="status-title">{title}</h2> : <p className="status-title">{title}</p>}
         {description && <p className="muted">{description}</p>}
       </div>
       {action && <div>{action}</div>}

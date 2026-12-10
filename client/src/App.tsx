@@ -51,23 +51,16 @@ function SessionLayout() {
         <Link to={{ pathname: '/', search }} aria-label="Ledgerline overview" className="brand"><BrandMark />Ledgerline</Link>
         <div className="topbar-actions">
           <ThemeToggle />
-          <span className="avatar" title={me.data.name} aria-hidden="true">{Array.from(me.data.name.trim())[0]?.toUpperCase()}</span>
+          <span className="avatar" title={me.data.name}>
+            <span aria-hidden="true">{Array.from(me.data.name.trim())[0]?.toUpperCase()}</span>
+            <span className="sr-only">Signed in as {me.data.name}</span>
+          </span>
           <button className="icon-button" type="button" aria-label="Sign out" title="Sign out" onClick={() => setSession(null)}>
             <LogOut size={17} aria-hidden="true" />
           </button>
         </div>
       </header>
-      <main id="main-content" tabIndex={-1} className="page-body">
-        <motion.div
-          key={location.pathname}
-          initial={{ opacity: 0, y: 10, filter: 'blur(4px)' }}
-          animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }}
-          transition={{ duration: 0.32, ease: [0.16, 1, 0.3, 1] }}
-        >
-          <Suspense fallback={<Loading label="Opening your overview…" />}><Outlet /></Suspense>
-        </motion.div>
-      </main>
-      <nav className="dock" aria-label="Main navigation">
+      <motion.nav layoutRoot className="dock" aria-label="Main navigation">
         {pages.map(({ name, path, icon: Icon }) => (
           <NavLink key={path} to={{ pathname: path, search }} end onClick={() => haptic()}>
             {({ isActive }) => (
@@ -79,7 +72,17 @@ function SessionLayout() {
             )}
           </NavLink>
         ))}
-      </nav>
+      </motion.nav>
+      <main id="main-content" tabIndex={-1} className="page-body">
+        <motion.div
+          key={location.pathname}
+          initial={{ opacity: 0, y: 10 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.32, ease: [0.16, 1, 0.3, 1] }}
+        >
+          <Suspense fallback={<Loading label="Opening your overview…" />}><Outlet /></Suspense>
+        </motion.div>
+      </main>
     </>
   );
 }
