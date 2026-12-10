@@ -144,4 +144,46 @@ The "Passbook" design language: serif figures, warm paper, hairline ledger rules
 | **Budgets:** warning at 80%, over limit at 100% | **Mobile:** bottom tab bar at 375px |
 
 ## AI development experience: Code0
-_To be written from my actual Code0 sessions. See [docs/code0-guide.md](docs/code0-guide.md)._
+
+I built Ledgerline with AI coding agents: Claude Code for the API, parser and tests, and Codex for the first pass of the
+React UI. I then used **Code0 (CodeZero, `frigga.code0` v2.3.0)** with the Claude provider for the four tasks below.
+The full log, including what I checked by hand, is in [docs/code0-guide.md](docs/code0-guide.md#my-log).
+
+**Setup.** Signing in took a few attempts. The browser flow went into Frigga's account onboarding the first time, and
+then the extension couldn't reach `api.code0.frigga.cloud`: my ISP's IPv4 route to it fails during the TLS handshake,
+and VS Code tries IPv4 first. I confirmed that by reproducing the timeout in VS Code's own Node runtime, then worked
+around it with `/etc/hosts` entries so the extension uses IPv6. After that, indexing took about a second
+(68 files, 151 symbols).
+
+**What worked well**
+- **It asks before it plans.** For the rules API it read the model, the router, the error helper and the tests, then
+  asked three real design questions (normalise the key or not, rewrite history on delete or not, response shape)
+  before writing anything.
+- **It checks claims against the code, including mine.** When I told it to stop the client's file picker offering
+  HEIC, it found that `Import.tsx` already didn't and changed only the server.
+- **The workflow is easy to audit.** Approved plans run on their own `code0/*` branch with one commit per task, each
+  tagged `Co-authored-by: Code-Zero`, plus a `.code0/tasks/` note that links the commits back to the plan.
+- **The Code Graph was accurate.** I checked the edges for `ingest.ts` and `insights.ts` against their imports, and
+  every one matched.
+
+**Where I had to step in**
+- A plan sorted "newest first" by `updatedAt` alone. Two rules created in the same millisecond would make that test
+  flaky, so I approved it on condition it adds an `_id` tiebreak.
+- A refactor plan said both code paths were "already covered" by tests. The budget path had no test that rejects a
+  zero or negative limit, so I had it add one before merging.
+- For a small change it skipped the written plan and asked me to approve each edit instead. That's fine for 3 edits,
+  but it means "asks first" doesn't always mean "plans first".
+
+| # | Task | Code0 features | Outcome |
+|---|---|---|---|
+| 1 | Trace how a UPI screenshot becomes a transaction, and how it de-duplicates against the bank email | Code Graph, Chat | Walkthrough with 14 file:line references, all checked; it surfaced the HEIC bug below |
+| 2 | Reject iPhone HEIC uploads with a clear message (sharp's prebuilt build can't decode HEVC) | Chat edits with per-edit approval, Git Tree commit | `bf6c209`, +1 test |
+| 3 | `GET /api/rules` and `DELETE /api/rules/:merchantKey` for the categories the app learns | Plans & Tasks, clarifying questions | `c1ba5d7`, `b533fd4`, `82641b6`, +5 tests incl. user isolation |
+| 4 | Share one rupees→paise helper between the transactions and budgets routes | Plans & Tasks | `15dc03a`, `2287d08`, +1 test for budget validation |
+
+After every task I ran the server suite and the typecheck myself (53 → 60 tests) and reviewed the diff before it
+reached `main`.
+
+| ![Code Graph around ingest.ts](docs/screenshots/code0-1.png) | ![An approved plan with its tasks](docs/screenshots/code0-6.png) |
+|---|---|
+| **Code Graph:** `ingest.ts`, 1 dependent and 5 dependencies | **Plans & Tasks:** the refactor plan, approved, 2/2 tasks done |
