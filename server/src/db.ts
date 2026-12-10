@@ -8,5 +8,14 @@ export async function connectDb(uri: string): Promise<void> {
     uri = mem.getUri('ledgerline');
     console.log('Using in-memory MongoDB (data resets on restart)');
   }
-  await mongoose.connect(uri);
+  try {
+    await mongoose.connect(uri, { serverSelectionTimeoutMS: 15_000 });
+  } catch (err) {
+    // Atlas answers a non-allowlisted IP with a TLS "internal error" alert, which looks unrelated.
+    const hint = /bad auth|authentication failed/i.test(String(err))
+      ? 'Wrong database username or password in MONGODB_URI.'
+      : "Can't reach MongoDB. On Atlas, check Network Access allows this server's IP (0.0.0.0/0 for Render).";
+    console.error(`MongoDB connection failed: ${hint}\n${(err as Error).message}`);
+    process.exit(1);
+  }
 }
