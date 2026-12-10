@@ -168,6 +168,65 @@ describe('transactions', () => {
   });
 });
 
+describe('merchant rules', () => {
+  // Rules are only ever created by correcting a transaction, so the tests go through that path.
+  async function teach(h: Record<string, string>, merchant: string, category: string) {
+    const created = await request(app).post('/api/transactions').set(h).send({ amount: 100, direction: 'debit', merchant, occurredAt: '2026-12-01' });
+    const res = await request(app).patch(`/api/transactions/${created.body.transaction.id}`).set(h).send({ category });
+    expect(res.status).toBe(200);
+    return created.body.transaction.id as string;
+  }
+
+  it('lists the rules the app has learned, newest first', async () => {
+    const h = await signUp();
+    await teach(h, 'Ramesh Tiffin', 'Food');
+    await teach(h, 'Kirana Store', 'Groceries');
+
+    const res = await request(app).get('/api/rules').set(h);
+    expect(res.status).toBe(200);
+    expect(res.body.rules).toEqual([
+      { merchantKey: 'kiranastore', category: 'Groceries', updatedAt: expect.any(String) },
+      { merchantKey: 'rameshtiffin', category: 'Food', updatedAt: expect.any(String) },
+    ]);
+    expect(Date.parse(res.body.rules[0].updatedAt)).not.toBeNaN();
+  });
+
+  it('forgets one rule and leaves the transaction it already categorised alone', async () => {
+    const h = await signUp();
+    const id = await teach(h, 'Ramesh Tiffin', 'Food');
+
+    expect((await request(app).delete('/api/rules/rameshtiffin').set(h)).status).toBe(204);
+    expect((await request(app).get('/api/rules').set(h)).body.rules).toEqual([]);
+    // The rule is gone, but history is not rewritten: the corrected transaction keeps its category.
+    const list = (await request(app).get('/api/transactions').set(h)).body.transactions;
+    expect(list.find((t: { id: string }) => t.id === id).category).toBe('Food');
+  });
+
+  it('returns 404 when there is no rule for that merchant', async () => {
+    const h = await signUp();
+    const res = await request(app).delete('/api/rules/nosuchmerchant').set(h);
+    expect(res.status).toBe(404);
+    expect(res.body.error).toBe('Rule not found');
+  });
+
+  it('normalises the key in the path, so a mixed-case merchant name works', async () => {
+    const h = await signUp();
+    await teach(h, 'Swiggy', 'Shopping');
+    expect((await request(app).delete('/api/rules/Swiggy').set(h)).status).toBe(204);
+    expect((await request(app).get('/api/rules').set(h)).body.rules).toEqual([]);
+  });
+
+  it("hides one user's rules from another, who cannot delete them either", async () => {
+    const a = await signUp('asha@example.com');
+    const b = await signUp('bhanu@example.com');
+    await teach(a, 'Ramesh Tiffin', 'Food');
+
+    expect((await request(app).get('/api/rules').set(b)).body.rules).toEqual([]);
+    expect((await request(app).delete('/api/rules/rameshtiffin').set(b)).status).toBe(404);
+    expect((await request(app).get('/api/rules').set(a)).body.rules).toHaveLength(1);
+  });
+});
+
 describe('budgets and summary', () => {
   it('totals the month by IST calendar and flags budgets at 80% and 100%', async () => {
     const h = await signUp();
