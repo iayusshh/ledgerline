@@ -23,7 +23,8 @@ const MONTHS: Record<string, number> = {
 
 export function normalize(text: string): string {
   return text
-    .replace(/ /g, ' ') // non-breaking spaces from HTML emails
+    .normalize('NFKC') // SBI Card SMS use "math sans" letters; NFKC turns them into plain ASCII
+    .replace(/\u00a0/g, ' ') // non-breaking spaces from HTML emails
     .replace(/[ \t]+/g, ' ')
     .replace(/\r/g, '')
     .replace(/\n\s*\n+/g, '\n')
@@ -40,12 +41,13 @@ export function toPaise(amount: string): number | null {
 }
 
 // OCR often reads "₹" as "%", "?", "Z" or "=". We accept those only when they sit right before digits.
-const MONEY = /(?:₹|rs\.?|inr|[%?=])\s?([0-9][0-9,]*(?:\.[0-9]{1,2})?)/gi;
-const BALANCE_CONTEXT = /(bal(ance)?|limit|avl|available|outstanding|due)[^0-9]{0,15}$/i;
+const MONEY = /(?:₹|\brs\.?|\binr|[%?=])\s?([0-9][0-9,]*(?:\.[0-9]{1,2})?)/gi;
+// A balance/limit keyword earlier in the same sentence: "Avl Bal Rs 12,000", "balance in A/c XX1234 is INR 12,000"
+const BALANCE_CONTEXT = /\b(bal(ance)?|limit|lmt|avl|avb|available|outstanding|due)\b[^.;]{0,30}$/i;
 
 export function extractAmount(text: string): number | null {
   for (const m of text.matchAll(MONEY)) {
-    const before = text.slice(Math.max(0, m.index - 30), m.index);
+    const before = text.slice(Math.max(0, m.index - 40), m.index);
     if (BALANCE_CONTEXT.test(before)) continue; // "Avl Bal Rs 12,000" is not the transaction
     const paise = toPaise(m[1]);
     if (paise) return paise;
@@ -55,7 +57,7 @@ export function extractAmount(text: string): number | null {
   return bare ? toPaise(bare[1]) : null;
 }
 
-const DEBIT_WORDS = /\b(debited|debit|spent|sent|paid|withdrawn|used|using your|purchase|charged|transferred to|payment of)\b/i;
+const DEBIT_WORDS = /\b(debited|debit|spent|sent|paid|withdrawn|used|using your|done at|completed|purchase|charged|transferred to|payment of)\b/i;
 const CREDIT_WORDS = /\b(credited|credit|received|deposited|refund(ed)?|reversed|reversal|cashback)\b/i;
 
 export function extractDirection(text: string): Direction | null {
@@ -76,7 +78,7 @@ export function extractMode(text: string): Mode {
   if (/\bneft\b/i.test(text)) return 'neft';
   if (/\bimps\b/i.test(text)) return 'imps';
   if (/\brtgs\b/i.test(text)) return 'rtgs';
-  if (/\batm\b|cash withdrawal|withdrawn/i.test(text)) return 'atm';
+  if (/\batm\b|cash withdrawal|cash wdl|withdrawn/i.test(text)) return 'atm';
   if (/net\s?banking|internet banking/i.test(text)) return 'netbanking';
   if (/\bcard\b/i.test(text)) return 'debit_card';
   return 'other';
@@ -98,8 +100,11 @@ export function extractUtr(text: string): string | null {
 }
 
 export function extractLast4(text: string): string | null {
-  const masked = text.match(/(?:a\/?c|acct|account|card|from)[^\n]{0,30}?[x*]{1,}\s?(\d{3,4})\b/i);
+  // Masks: XX1234, **1234, X1234, XXXXX713851 (take the last 4), "Debited from\nXXXXXX1234" (PhonePe)
+  const masked = text.match(/(?:a\/?c|acc|acct|account|card|from)[\s\S]{0,30}?[x*]+\s?\d*?(\d{3,4})\b/i);
   if (masked) return masked[1];
+  const plainCard = text.match(/\bcard\s+(?:no\.?\s*)?(\d{4})\b/i); // "SBI Debit Card 1234"
+  if (plainCard) return plainCard[1];
   const ending = text.match(/ending\s*(?:with|in)?\s*[x*]*(\d{4})\b/i);
   if (ending) return ending[1];
   const bankAndDigits = text.match(/bank\s*[-•·]?\s*(\d{4})\b/i); // GPay/Paytm: "HDFC Bank 1234"
@@ -150,15 +155,25 @@ const VPA = /\b([a-z0-9][a-z0-9.\-_]{1,60}@[a-z]{2,20})\b(?!\.)/i;
 
 // Ordered from most to least specific. Each captures the counterparty in group 1.
 const MERCHANT_PATTERNS: RegExp[] = [
-  /\bto VPA\s+[\w.\-]+@\w+\s+([A-Za-z][A-Za-z0-9 &.'\-]{1,60}?)\s+on\b/i, // HDFC: to VPA x@y NAME on
-  /UPI\/P2[AM]\/\d{12}\/([^\n/]+)/i, // Axis: UPI/P2M/434512345678/SWIGGY
-  /\bInfo:?\s*(?:UPI[-/](?:\d{12}[-/])?)?([A-Za-z][^\n.]{1,60}?)(?:\.|\s+The\b|\s+Avl\b|\n|$)/i, // ICICI: Info: AMAZON
+  /\bVPA\s+[\w.\-]+@\w+\s+\(?([A-Za-z][A-Za-z0-9 &.'\-]{1,60}?)\)?\s+on\b/i, // HDFC: to/towards/by VPA x@y (NAME) on
+  /UPI\/P2[AM]\/\d{12}\/([^\n/.]+)/i, // Axis: UPI/P2M/434512345678/SWIGGY
+  /;\s*([A-Za-z][^;.\n]{1,60}?)\s+credited\b/i, // ICICI / IDFC UPI debit: "...; NAME credited"
+  /NEFT[ -](?:Cr-)?[A-Z0-9]{6,}-([A-Za-z][A-Za-z0-9 .&]{1,50}?)(?:-|\.\s|\.$|\n|$)/, // NEFT narration: NEFT-REF-PAYER
+  /\bMerchant Name\s*:?\s*([^\n]+?)\s*(?:Axis Bank|\n|$)/i, // Axis card email
+  /\bInfo[:\-]?\s*(?:UPI[-/](?:\d{12}[-/])?)?([A-Za-z][^\n.]{1,60}?)(?:\.|\s+The\b|\s+Avl\b|\n|$)/i, // ICICI: Info: AMAZON
   /\btrf to\s+([^\n]+?)\s+(?:Ref|refno|on)\b/i, // SBI: trf to SWIGGY Refno
-  /\b(?:at|towards|on account of)\s+([A-Za-z0-9][\w &.'*\-/]{1,60}?)\s+on\b/i, // cards: at AMAZON on
+  /\b(?:at|towards|on account of)\s+\.*([A-Za-z0-9][\w &.'*\-/]{1,60}?)\s+on\b/i, // cards: at AMAZON on
+  /\bon \d[\w\-/]+ on ([A-Za-z][\w &.'\-]{1,40}?)(?:\.|\s+Avl|$)/i, // ICICI card SMS: on 06-Sep-25 on Swiggy.
   /\bPaid to\s*\n?\s*([^\n]+)/i, // GPay / PhonePe receipts
-  /\b(?:Sent to|To|Received from|From)\s*:?\s*\n?\s*([A-Z][A-Za-z0-9 &.'\-]{1,50})\s*\n/, // Paytm "To Swiggy"
+  /\b(?:Sent to|To|Received from|From)\s*:?\s*\n?\s*([A-Z][A-Za-z0-9 &.'\-]{1,50})\s*\n/, // Paytm "To: Swiggy"
+  /\bto\s+([A-Za-z][A-Za-z0-9 &.'\-]{1,50}?)\s+on\b/i, // "From A/C *1234 To NAME On 01/01/26"
+  /\bfrom\s+([A-Za-z][A-Za-z0-9 &.'\-]{2,60}?)(?:\s*\.(?:\s|$)|\s+on\b|\n|$)/i, // credits: received from NAME
   /\bby\s+(?:a\/c linked to VPA\s+)?([A-Za-z][\w &.'\-]{2,50}?)(?:\s+on\b|\.|\n|$)/i, // credits: by ACME CORP
 ];
+
+// Captures that are clearly not a counterparty: our own account, a mask, a currency, a payment rail.
+const NOT_A_NAME =
+  /^(your|the|a\/c|ac|acc|account|acct|rs|inr|upi|x+\d|kotak|hdfc|icici|sbi|axis|idfc|neft|imps|nach|transfer|date)\b|\b(rs|inr)\b|^[\d\s,.]+$/i;
 
 function prettify(name: string): string {
   const cleaned = name.replace(/\s+/g, ' ').replace(/[\s.,:;\-]+$/, '').trim();
@@ -178,8 +193,8 @@ export function extractMerchant(text: string): string | null {
     if (!m) continue;
     const raw = m[1].trim();
     if (VPA.test(raw)) return vpaDisplay(raw.match(VPA)![1]);
-    if (/^(your|the|a\/c|account|rs|inr|upi)\b/i.test(raw) || /^[\d\s,.]+$/.test(raw)) continue;
-    return prettify(raw);
+    if (NOT_A_NAME.test(raw)) continue;
+    return prettify(raw.replace(/^(refund|reversal)\s+(from|of|for)\s+/i, ''));
   }
   const vpa = text.match(VPA);
   return vpa ? vpaDisplay(vpa[1]) : null;
@@ -207,25 +222,35 @@ export function merchantKey(merchant: string): string {
   return merchant.toLowerCase().replace(/@.*/, '').replace(/[^a-z]/g, '').slice(0, 40) || 'unknown';
 }
 
+// Messages that mention an amount but are not a completed payment.
+const NOT_A_PAYMENT =
+  /(?<!without )\b(otp|one[- ]time password)\b[^.]{0,60}?\b(is|for)\b|will be (debited|charged)|upcoming|e-?mandate|\bdeclined\b|unsuccessful|minimum amount due|smart ?emi|\bconvert\b[^.]{0,40}\b(emi|spent)\b/i;
+
 export type ParseResult = { ok: true; alert: ParsedAlert } | { ok: false; reason: string };
 
 export function parseAlert(rawText: string, sender = ''): ParseResult {
   const text = normalize(rawText);
+  if (NOT_A_PAYMENT.test(text)) {
+    return { ok: false, reason: 'Looks like an OTP, reminder or declined payment, not a completed transaction' };
+  }
   const amountPaise = extractAmount(text);
   if (!amountPaise) return { ok: false, reason: "Couldn't find an amount. Is this a transaction alert?" };
   const direction = extractDirection(text);
   if (!direction) return { ok: false, reason: "Couldn't tell if money went out or came in" };
+  const utr = extractUtr(text);
+  let mode = extractMode(text);
+  if (mode === 'other' && utr) mode = 'upi'; // PhonePe receipts show a UTR but never the word "UPI"
   return {
     ok: true,
     alert: {
       amountPaise,
       direction,
-      mode: extractMode(text),
-      merchant: extractMerchant(text),
+      mode,
+      merchant: mode === 'atm' ? 'ATM withdrawal' : extractMerchant(text),
       occurredAt: extractDate(text),
       bank: extractBank(text, sender),
       accountLast4: extractLast4(text),
-      utr: extractUtr(text),
+      utr,
     },
   };
 }

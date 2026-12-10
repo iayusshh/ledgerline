@@ -1,0 +1,136 @@
+import { describe, expect, it } from 'vitest';
+import { parseAlert, type ParsedAlert } from '../src/parsers/extract.ts';
+
+// Templates collected in docs/research-ingestion.md. [V] = wording taken from open-source parser fixtures
+// of real alerts, [R] = reconstructed and unverified. Personal data replaced with placeholders.
+// `at` is the expected local time in IST.
+
+type Expect = Partial<Omit<ParsedAlert, 'occurredAt'>> & { at?: string };
+
+const FIXTURES: [string, string, Expect][] = [
+  // HDFC
+  ['HDFC UPI debit, new wording [V]',
+    'Rs.1902.00 is debited from your account ending 1234 towards VPA ramesh.k@ibl (RAMESH KUMAR) on 13-10-26. Your UPI transaction reference number is 529812345678.',
+    { amountPaise: 190200, direction: 'debit', mode: 'upi', merchant: 'Ramesh Kumar', accountLast4: '1234', utr: '529812345678', at: '2026-10-13 00:00' }],
+  ['HDFC UPI debit, old wording',
+    'Dear Customer, Rs.645.00 has been debited from account **1234 to VPA swiggy@icici SWIGGY on 03-10-26. Your UPI transaction reference number is 527612345678.',
+    { amountPaise: 64500, direction: 'debit', mode: 'upi', merchant: 'Swiggy', accountLast4: '1234', utr: '527612345678' }],
+  ['HDFC UPI credit [R]',
+    'Dear Customer, Rs.500.00 is successfully credited to your account **1234 by VPA priya@okaxis PRIYA SHARMA on 10-12-26. Your UPI transaction reference number is 434500011122.',
+    { amountPaise: 50000, direction: 'credit', mode: 'upi', merchant: 'Priya Sharma', utr: '434500011122' }],
+  ['HDFC credit card, new wording [V]',
+    'Dear Customer, Rs. 316.00 has been debited from your HDFC Bank Credit Card ending 1234 towards Swiggy on 17 Oct, 2026 at 17:41:29.',
+    { amountPaise: 31600, direction: 'debit', mode: 'credit_card', merchant: 'Swiggy', accountLast4: '1234', bank: 'HDFC Bank', at: '2026-10-17 17:41' }],
+  ['HDFC card, old wording [V]',
+    'Thank you for using your HDFC Bank Card XX1234 for Rs. 649.0 at NETFLIX on 18-10-2026 00:33:30. Authorization code:- 012345',
+    { amountPaise: 64900, direction: 'debit', merchant: 'Netflix', accountLast4: '1234', at: '2026-10-18 00:33' }],
+  ['HDFC NEFT credit [V]',
+    'Update! INR 1.00 deposited in HDFC Bank A/c XX1234 on 30-MAR-26 for NEFT Cr-CITI0100000-ACME CORP-RAHUL-CITIN99999999999.Avl bal INR 8.00.',
+    { amountPaise: 100, direction: 'credit', mode: 'neft', merchant: 'Acme Corp', accountLast4: '1234', utr: null, at: '2026-03-30 00:00' }],
+
+  // ICICI
+  ['ICICI UPI debit with payee "credited" [V]',
+    'ICICI Bank Acct XX123 debited for Rs 180.00 on 10-Nov-25; ANITA DESAI credited. UPI:531412345678. Call 18002662 for dispute. SMS BLOCK 123 to 9215676766. 06:33 PM',
+    { amountPaise: 18000, direction: 'debit', mode: 'upi', merchant: 'Anita Desai', accountLast4: '123', utr: '531412345678', at: '2025-11-10 18:33' }],
+  ['ICICI credit card email [V]',
+    'Your ICICI Bank Credit Card XX1234 has been used for a transaction of INR 37,152.00 on Oct 14, 2026 at 06:52:42. Info: CROMA RETAIL. The Available Credit Limit on your card is INR 1,20,000.00.',
+    { amountPaise: 3715200, direction: 'debit', mode: 'credit_card', merchant: 'Croma Retail', at: '2026-10-14 06:52' }],
+  ['ICICI card SMS, merchant after date [V]',
+    'INR 500.00 spent using ICICI Bank Card XX1234 on 06-Sep-25 on Swiggy. Avl Limit: INR 1,50,000.00.',
+    { amountPaise: 50000, direction: 'debit', merchant: 'Swiggy', accountLast4: '1234' }],
+  ['ICICI NEFT credit, balance after [V]',
+    'ICICI Bank Account XX378 credited:Rs. 6,000.00 on 24-Jun-26. Info NEFT-FDRLM4175907234-MEERA NAIR. Available Balance is Rs. 16,079.44.',
+    { amountPaise: 600000, direction: 'credit', mode: 'neft', merchant: 'Meera Nair', accountLast4: '378' }],
+  ['ICICI ATM withdrawal [V]',
+    'ICICI Bank Acc XX921 debited Rs. 10,000.00 on 20-Jan-26 NFS*CASH WDL*. Avb Bal Rs. 3,943.84.',
+    { amountPaise: 1000000, direction: 'debit', mode: 'atm', merchant: 'ATM withdrawal', accountLast4: '921' }],
+
+  // SBI
+  ['SBI UPI debit, no currency symbol',
+    'Dear UPI user A/C X1234 debited by 450.0 on date 02Dec26 trf to SWIGGY Refno 534212345678.',
+    { amountPaise: 45000, direction: 'debit', mode: 'upi', merchant: 'Swiggy', accountLast4: '1234', utr: '534212345678', at: '2026-12-02 00:00' }],
+  ['SBI debit card [V]',
+    'Dear Customer, transaction number 1234 for Rs.383.00 by SBI Debit Card 1234 done at DMART AVENUE on 13Sep25 at 21:38:26. Your updated available balance is Rs.5,000.00.',
+    { amountPaise: 38300, direction: 'debit', mode: 'debit_card', merchant: 'Dmart Avenue', accountLast4: '1234', bank: 'SBI', at: '2025-09-13 21:38' }],
+  ['SBI Card spend [V]',
+    'Rs.259.00 spent on your SBI Credit Card ending with 1234 at ZOMATO on 15Jan26.',
+    { amountPaise: 25900, direction: 'debit', mode: 'credit_card', merchant: 'Zomato', accountLast4: '1234' }],
+  ['SBI transfer credit',
+    'Dear Customer, Your A/C XXXXX1234 Credited INR 85,000.00 on 01/10/26 -Deposit by transfer from ACME TECHNOLOGIES. Avl Bal INR 3,77,400.00-SBI',
+    { amountPaise: 8500000, direction: 'credit', merchant: 'Acme Technologies', accountLast4: '1234', at: '2026-10-01 00:00' }],
+  ['SBI NACH debit, long account mask [V]',
+    'Dear Customer, Your A/C XXXXX713851 has a debit by NACH of Rs 2000.00 on 26/10/26. Avl Bal Rs 10.00',
+    { amountPaise: 200000, direction: 'debit', accountLast4: '3851' }],
+  ['SBI Card SMS in Unicode "math sans" letters [V]',
+    'Rs.259.00 𝗌𝗉𝖾𝗇𝗍 on your SBI Credit Card ending with 1234 at ZOMATO on 15Jan26.',
+    { amountPaise: 25900, direction: 'debit', merchant: 'Zomato' }],
+
+  // Axis
+  ['Axis UPI debit',
+    'INR 649.00 debited from A/c no. XX1234 on 04-10-2026 at 18:22:01 IST. Info- UPI/P2M/534412345678/ZOMATO.',
+    { amountPaise: 64900, direction: 'debit', mode: 'upi', merchant: 'Zomato', utr: '534412345678', at: '2026-10-04 18:22' }],
+  ['Axis credit card email with subject [V]',
+    'INR 81.8 spent on credit card no. XX1234\nTransaction Amount: INR 81.8\nMerchant Name: BLINKIT\nAxis Bank Credit Card No. XX1234',
+    { amountPaise: 8180, direction: 'debit', mode: 'credit_card', merchant: 'Blinkit', accountLast4: '1234', bank: 'Axis Bank' }],
+
+  // Kotak
+  ['Kotak UPI debit to a QR merchant [V]',
+    'Sent Rs.15.00 from Kotak Bank AC X1234 to paytmqr2810050501@paytm on 14-10-25.UPI Ref 534512345678.',
+    { amountPaise: 1500, direction: 'debit', mode: 'upi', merchant: 'paytmqr2810050501@paytm', accountLast4: '1234', utr: '534512345678', bank: 'Kotak Bank' }],
+  ['Kotak UPI credit [V]',
+    'Received Rs.250.00 in your Kotak Bank AC X1234 from rohit@oksbi on 14-10-25.UPI Ref 534512345679.',
+    { amountPaise: 25000, direction: 'credit', mode: 'upi', merchant: 'Rohit', utr: '534512345679' }],
+
+  // IDFC FIRST
+  ['IDFC UPI debit [V]',
+    'Your A/c XX1234 debited by Rs. 1,172.06 on 15/01/26; REDBUS credited. RRN 534612345678. Available balance Rs. 9,134.15.',
+    { amountPaise: 117206, direction: 'debit', merchant: 'Redbus', utr: '534612345678', accountLast4: '1234' }],
+  ['IDFC NEFT credit, NEFT ref is not a UTR [V]',
+    'Your A/C XXXXXXX1234 has been credited with INR 32,729.33 on 21-10-2026 17:02:09 vide NEFT payment reference CMS2942643026507 received from GLOBEX LTD . New balance is INR 503,881.33CR',
+    { amountPaise: 3272933, direction: 'credit', mode: 'neft', merchant: 'Globex Ltd', utr: null, at: '2026-10-21 17:02' }],
+
+  // UPI app receipts (OCR text)
+  ['GPay receipt [R]',
+    'To Swiggy\n₹412\nCompleted\n10 Dec 2026, 8:32 pm\nHDFC Bank 1234\nUPI transaction ID\n434512345678\nTo: Swiggy\nGoogle Pay • swiggy@icici\nGoogle transaction ID\nCICAgKDj7aXfTQ',
+    { amountPaise: 41200, direction: 'debit', mode: 'upi', merchant: 'Swiggy', accountLast4: '1234', utr: '434512345678', at: '2026-12-10 20:32' }],
+  ['PhonePe receipt: app transaction ID is not the UTR [R]',
+    'Transaction Successful\n04:05 pm on 10 Dec 2026\nPaid to\nAirtel Prepaid\n₹299\nairtelpredirect@airtel\nTransfer Details\nTransaction ID\nT2612101605123456789\nDebited from\nXXXXXX1234\n₹299\nUTR: 534712345678',
+    { amountPaise: 29900, direction: 'debit', mode: 'upi', merchant: 'Airtel Prepaid', accountLast4: '1234', utr: '534712345678', at: '2026-12-10 16:05' }],
+  ['Paytm receipt [R]',
+    'Paid Successfully\n₹500\nTo: Sharma Kirana Store\nUPI ID: sharmakirana@ptys\nFrom: Asha\nHDFC Bank - 1234\nUPI Ref No: 534812345678\n10 Dec 2026, 04:05 PM',
+    { amountPaise: 50000, direction: 'debit', mode: 'upi', merchant: 'Sharma Kirana Store', accountLast4: '1234', utr: '534812345678', at: '2026-12-10 16:05' }],
+];
+
+const NOT_PAYMENTS: [string, string][] = [
+  ['OTP', 'OTP for the transaction of INR 2,000.00 at AMAZON on your HDFC Bank Credit Card is 482913. Do not share it with anyone.'],
+  ['e-mandate reminder', 'Your e-mandate: Rs.649.00 will be debited from your account on 15-12-26 towards NETFLIX.'],
+  ['declined', 'Transaction of Rs.5,000.00 on your ICICI Bank Credit Card XX1234 has been declined due to incorrect PIN.'],
+  ['EMI promotion', 'Convert Rs.3619 spent on your HDFC Bank Credit Card into SmartEMI at low interest.'],
+  ['no amount', 'Your HDFC Bank NetBanking password was changed successfully.'],
+];
+
+const toIst = (d: Date) => new Date(d.getTime() + 330 * 60_000).toISOString().slice(0, 16).replace('T', ' ');
+
+describe('parseAlert: real-world templates', () => {
+  it.each(FIXTURES)('%s', (_name, text, { at, ...fields }) => {
+    const result = parseAlert(text);
+    expect(result.ok, result.ok ? '' : result.reason).toBe(true);
+    if (!result.ok) return;
+    expect(result.alert).toMatchObject(fields);
+    if (at) expect(toIst(result.alert.occurredAt!)).toBe(at);
+  });
+
+  it.each(NOT_PAYMENTS)('rejects %s', (_name, text) => {
+    expect(parseAlert(text).ok).toBe(false);
+  });
+
+  it('ignores "Avl Bal" when it comes before the transaction amount', () => {
+    const r = parseAlert('Available balance in A/c XX1234 is INR 12,000.00. INR 500.00 debited on 10-12-26 towards NAMMA METRO.');
+    expect(r.ok && r.alert.amountPaise).toBe(50000);
+  });
+
+  it('does not take the bank from the merchant\'s UPI handle', () => {
+    const r = parseAlert('Rs.412.00 has been debited from account **1234 to VPA swiggy@icici SWIGGY on 10-12-26. UPI ref 434512345678.', 'HDFC Bank InstaAlerts <alerts@hdfcbank.bank.in>');
+    expect(r.ok && r.alert.bank).toBe('HDFC Bank');
+  });
+});
