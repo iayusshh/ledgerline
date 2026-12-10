@@ -91,9 +91,25 @@ For each task:
   correctly explained duplicate-by-hash vs merge-by-UTR vs the race handled by the unique index. One loose claim: "errors
   anywhere throw HttpError". Unexpected errors are plain errors that the central handler turns into a 500.
 - **Bug it led me to:** the route accepts `image/heic` (iPhone photos), but sharp's prebuilt build can't decode HEVC.
-  I converted an image to HEIC and fed it to sharp: "Support for this compression format has not been built in: HEVC".
-  So an iPhone HEIC upload passes the filter and then fails as "Couldn't read this image". To fix in task 2.
+  Confirmed outside Code0 (with Claude Code): converting an image to HEIC and feeding it to sharp fails with "Support for
+  this compression format has not been built in: HEVC".
+  So an iPhone HEIC upload passes the filter and then fails as "Couldn't read this image". Fixed in task 2.
 - **Ran myself:** `cd server && npx vitest run -t "concurrently"`: 1 passed, 52 skipped. This is the test that fires the
   email and the screenshot of the same payment at the same time and expects exactly one transaction.
 - **Outcome:** understood the pipeline end to end; found the HEIC bug (task 2). No code change.
 - **Screenshots:** `docs/screenshots/code0-1.png` (graph), `docs/screenshots/code0-2.png` (chat answer)
+
+### Task 2: Reject iPhone HEIC uploads with a clear message (bug found in task 1)
+- **How I used Code0:** Chat (Claude provider) in "asks first" mode. I described the bug and the fix I wanted; Code0
+  read `imports.ts`, searched the client for the file picker, then asked me to approve each edit (3 edits, 1m 48s).
+- **What it got right / what I had to correct:** my prompt told it to make the client picker stop offering HEIC. It
+  checked first and pushed back: `client/src/Import.tsx:40-42` already only accepts PNG/JPEG/WebP, so it changed only the
+  server. It also caught a case I hadn't thought of: browsers sometimes send HEIC as `application/octet-stream`, so
+  `isHeic` checks the `.heic`/`.heif` filename as well as the MIME type. It did not write a plan for approval first;
+  for a 3-edit change it went straight to per-edit approvals.
+- **What I verified independently:** reviewed each edit before approving it, then ran the full server suite myself
+  (`npx vitest run`: 54 passed, up from 53). A second check with Claude Code read the final `git diff` (2 files, +17 −1)
+  and ran `npm run typecheck` (clean on both packages).
+- **Outcome:** commit `bf6c209`, made from Code0's Git Tree view (Code0 adds a `Co-authored-by: Code-Zero` trailer).
+- **Screenshots:** `docs/screenshots/code0-3.png` (approved edits), `docs/screenshots/code0-4.png` (test + summary),
+  `docs/screenshots/code0-5.png` (reviewing the staged diff in Git Tree before committing)
