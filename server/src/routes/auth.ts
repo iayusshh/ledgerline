@@ -11,7 +11,7 @@ const credentials = z.object({
   email: z.email().trim().toLowerCase(),
   password: z.string().min(8, 'Password must be at least 8 characters').max(128),
 });
-const registration = credentials.extend({ name: z.string().trim().min(1).max(80) });
+const registration = credentials.extend({ name: z.string().trim().min(1, 'Enter your name').max(80) });
 
 const toUser = (u: { _id: { toString(): string }; name: string; email: string }): UserDTO => ({
   id: u._id.toString(),
