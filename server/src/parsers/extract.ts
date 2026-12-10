@@ -115,14 +115,17 @@ function istDate(y: number, mo: number, d: number, hh = 0, mm = 0, ss = 0): Date
 export function extractDate(text: string): Date | null {
   let y: number | undefined, mo: number | undefined, d: number | undefined;
 
-  const named = text.match(/\b(\d{1,2})[\s\-/]?([a-z]{3,4})[a-z]*[\s\-/,]*'?(\d{4}|\d{2})\b/i); // 10-Dec-26, 10Dec26, 09 Dec, 2026
-  const usStyle = text.match(/\b([a-z]{3,4})[a-z]*\.?\s+(\d{1,2}),?\s+(\d{4})\b/i); // Dec 09, 2026
+  // Separators are [ -/,] only (never a newline), and we take the first candidate whose month is real:
+  // OCR text like "412.00\nCompleted\n10" must not be read as day 00, month "Comp".
+  const isMonth = (m: RegExpMatchArray, i: number) => m[i].toLowerCase() in MONTHS;
+  const named = [...text.matchAll(/\b(\d{1,2})[ \-/]?([a-z]{3,4})[a-z]*[ \-/,]*'?(\d{4}|\d{2})\b/gi)].find((m) => isMonth(m, 2)); // 10-Dec-26, 10Dec26, 09 Dec, 2026
+  const usStyle = [...text.matchAll(/\b([a-z]{3,4})[a-z]*\.? (\d{1,2}),? (\d{4})\b/gi)].find((m) => isMonth(m, 1)); // Dec 09, 2026
   const numeric = text.match(/\b(\d{1,2})[-/.](\d{1,2})[-/.](\d{4}|\d{2})\b/); // 10-12-26, 09/12/2026
   const iso = text.match(/\b(\d{4})-(\d{2})-(\d{2})\b/);
 
-  if (named && MONTHS[named[2].toLowerCase()]) {
+  if (named) {
     [d, mo, y] = [Number(named[1]), MONTHS[named[2].toLowerCase()], Number(named[3])];
-  } else if (usStyle && MONTHS[usStyle[1].toLowerCase()]) {
+  } else if (usStyle) {
     [mo, d, y] = [MONTHS[usStyle[1].toLowerCase()], Number(usStyle[2]), Number(usStyle[3])];
   } else if (iso) {
     [y, mo, d] = [Number(iso[1]), Number(iso[2]), Number(iso[3])];
