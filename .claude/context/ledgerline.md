@@ -65,6 +65,15 @@ payment arriving as an email and a screenshot is stored once, matched on the 12-
 - Deployed: web https://ledgerline-web-delta.vercel.app (Vercel, root vercel.json builds the client workspace,
   VITE_API_URL set for Production), API https://ledgerline-api-zz3c.onrender.com (Render blueprint, Atlas M0 Mumbai,
   IP access 0.0.0.0/0). Live checks: health, CORS for the Vercel origin, validation, 401s, helmet headers.
+- 2026-12-11 redesign (branch redesign): bold fintech look per user, lime/violet dark-first + light, Unbounded + Geist,
+  floating dock (no sidebar), motion v15, haptics.ts (vibrate + iOS switch trick), 25 Codex-generated 3D renders
+  (WebP, 1.0 MB total) in client/public/art. Client-only; API untouched. Verified in browser: all screens both
+  themes, 375px no overflow, sample import, new import -> success art + vibrate [8, [12,50,18]], sheets, validation.
+  Typecheck, build, 60 tests green. Rules screen deliberately not added.
+- Audit (independent self-review agent) found 12 issues; all fixed and re-verified: CSS import order (styles.css
+  must be imported before App in main.tsx), --shadow can't use light-dark(), lime-on-white needs --lime-edge, peak
+  bar uses --peak, chip text mixed toward ink for 4.5:1, file-picker focus/disabled, month slide variants, dock
+  before main + layoutRoot, iOS switch hosted in open dialog, sr-only user name, theme-color follows toggle.
 - Gmail linking on feat/gmail: research doc, API (7 tests, Google faked at fetch), Gmail tab on Import. Browser check
   with fake Google credentials: consent URL params, access-denied and forged-state redirects, connected view, sync
   receipt (counts + failed only, stubbed response), expired-access fallback, 375px fit. Fixed: code exchange started

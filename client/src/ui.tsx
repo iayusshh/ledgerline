@@ -1,15 +1,40 @@
-import { BookOpenText, ChevronLeft, ChevronRight, Moon, Sun, X } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Moon, Sun, X } from 'lucide-react';
+import { animate, AnimatePresence, motion, useInView, useReducedMotion } from 'motion/react';
 import { useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { useSearchParams } from 'react-router';
-import type { BudgetProgress } from '@ledgerline/shared';
+import type { BudgetProgress, Category } from '@ledgerline/shared';
 import { currentMonth, money, monthLabel } from './format';
+import { haptic } from './haptics';
+
+export const spring = { type: 'spring', stiffness: 420, damping: 34 } as const;
+export const softSpring = { type: 'spring', stiffness: 260, damping: 28 } as const;
+
+/** Stagger children in with a short rise. Delay is capped so long lists don't crawl in. */
+export const rise = (index = 0) => ({
+  initial: { opacity: 0, y: 14 },
+  animate: { opacity: 1, y: 0 },
+  transition: { ...softSpring, delay: Math.min(index * 0.04, 0.4) },
+});
+
+export function BrandMark({ className = 'brand-mark' }: { className?: string }) {
+  return (
+    <svg className={className} viewBox="0 0 48 48" aria-hidden="true">
+      <rect width="48" height="48" rx="14" fill="#c6ff3d" />
+      <path d="M15.5 12.5v23h17" fill="none" stroke="#12100a" strokeWidth="4.4" strokeLinecap="round" strokeLinejoin="round" />
+      <circle cx="32" cy="16" r="4.6" fill="#7c5cff" />
+    </svg>
+  );
+}
 
 export function Brand() {
+  return <span className="brand"><BrandMark />Ledgerline</span>;
+}
+
+export function CategoryArt({ category, size = 44 }: { category: Category; size?: number }) {
   return (
-    <span className="brand">
-      <span className="brand-mark"><BookOpenText size={19} strokeWidth={1.5} aria-hidden="true" /></span>
-      Ledgerline
+    <span className="cat-art" style={{ width: size, height: size }}>
+      <img src={`/art/${category.toLowerCase()}.webp`} alt="" width={size} height={size} loading="lazy" decoding="async" />
     </span>
   );
 }
@@ -30,15 +55,70 @@ export function ThemeToggle() {
   }, []);
 
   const label = dark ? 'Use light theme' : 'Use dark theme';
-  return (
-    <button className="icon-button theme-toggle" type="button" aria-label={label} title={label} onClick={() => {
-      const next = dark ? 'light' : 'dark';
+  function toggle() {
+    haptic();
+    const next = dark ? 'light' : 'dark';
+    const apply = () => {
       document.documentElement.dataset.theme = next;
-      try { localStorage.setItem('ledgerline-theme', next); } catch { /* Keep the session preference. */ }
+      document.querySelectorAll('meta[name="theme-color"]').forEach((meta) => {
+        meta.setAttribute('content', next === 'dark' ? '#0b0814' : '#f4f2fa');
+      });
       setDark(!dark);
-    }}>
-      {dark ? <Sun size={17} aria-hidden="true" /> : <Moon size={17} aria-hidden="true" />}
+    };
+    try { localStorage.setItem('ledgerline-theme', next); } catch { /* Keep the session preference. */ }
+    if (document.startViewTransition && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      document.startViewTransition(apply);
+    } else apply();
+  }
+
+  return (
+    <button className="icon-button" type="button" aria-label={label} title={label} onClick={toggle}>
+      <AnimatePresence mode="wait" initial={false}>
+        <motion.span
+          key={dark ? 'sun' : 'moon'}
+          style={{ display: 'grid' }}
+          initial={{ rotate: -90, scale: 0.4, opacity: 0 }}
+          animate={{ rotate: 0, scale: 1, opacity: 1 }}
+          exit={{ rotate: 90, scale: 0.4, opacity: 0 }}
+          transition={spring}
+        >
+          {dark ? <Sun size={18} aria-hidden="true" /> : <Moon size={18} aria-hidden="true" />}
+        </motion.span>
+      </AnimatePresence>
     </button>
+  );
+}
+
+/** A money figure that counts up from zero the first time it scrolls into view, and springs between values after. */
+export function Money({ paise, className = 'amount' }: { paise: number; className?: string }) {
+  const ref = useRef<HTMLSpanElement>(null);
+  const seen = useInView(ref, { once: true });
+  const reduce = useReducedMotion();
+  const shown = useRef(0);
+
+  useEffect(() => {
+    const node = ref.current;
+    if (!node) return;
+    if (reduce || !seen) {
+      if (reduce) node.textContent = money(paise);
+      return;
+    }
+    const controls = animate(shown.current, paise, {
+      duration: 0.9,
+      ease: [0.16, 1, 0.3, 1],
+      onUpdate: (value) => {
+        shown.current = value;
+        node.textContent = money(Math.round(value));
+      },
+    });
+    return () => controls.stop();
+  }, [paise, seen, reduce]);
+
+  return (
+    <span className={className}>
+      <span ref={ref} aria-hidden="true">{money(reduce ? paise : 0)}</span>
+      <span className="sr-only">{money(paise)}</span>
+    </span>
   );
 }
 
@@ -46,13 +126,13 @@ export function PageHeading({ title, description, actions }: {
   title: string; description?: string; actions?: ReactNode;
 }) {
   return (
-    <header className="page-heading">
+    <motion.header className="page-heading" {...rise()}>
       <div>
         <h1>{title}</h1>
         {description && <p>{description}</p>}
       </div>
       {actions && <div className="page-actions">{actions}</div>}
-    </header>
+    </motion.header>
   );
 }
 
@@ -78,31 +158,61 @@ function adjacentMonth(month: string, offset: number) {
   return date.toISOString().slice(0, 7);
 }
 
+const slide = {
+  enter: (direction: number) => ({ y: direction * 18, opacity: 0 }),
+  center: { y: 0, opacity: 1 },
+  exit: (direction: number) => ({ y: direction * -18, opacity: 0 }),
+};
+
 export function MonthControl({ month, onChange }: { month: string; onChange: (month: string) => void }) {
+  const [direction, setDirection] = useState(1);
+  function step(offset: number) {
+    haptic();
+    setDirection(offset);
+    onChange(adjacentMonth(month, offset));
+  }
+
   return (
     <div className="month-control" role="group" aria-label="Statement month">
-      <button className="icon-button" type="button" aria-label="Previous month" onClick={() => onChange(adjacentMonth(month, -1))}>
+      <button className="icon-button" type="button" aria-label="Previous month" onClick={() => step(-1)}>
         <ChevronLeft size={17} aria-hidden="true" />
       </button>
-      <span aria-live="polite"><time dateTime={month}>{monthLabel(month)}</time></span>
-      <button className="icon-button" type="button" aria-label="Next month" onClick={() => onChange(adjacentMonth(month, 1))}>
+      <span aria-live="polite" style={{ overflow: 'hidden' }}>
+        <AnimatePresence mode="popLayout" initial={false} custom={direction}>
+          <motion.time
+            key={month}
+            dateTime={month}
+            style={{ display: 'block' }}
+            custom={direction}
+            variants={slide}
+            initial="enter"
+            animate="center"
+            exit="exit"
+            transition={spring}
+          >
+            {monthLabel(month)}
+          </motion.time>
+        </AnimatePresence>
+      </span>
+      <button className="icon-button" type="button" aria-label="Next month" onClick={() => step(1)}>
         <ChevronRight size={17} aria-hidden="true" />
       </button>
     </div>
   );
 }
 
-export function Status({ title, description, action, error }: {
-  title: string; description?: string; action?: ReactNode; error?: boolean;
+export function Status({ title, description, action, error, art }: {
+  title: string; description?: string; action?: ReactNode; error?: boolean; art?: string;
 }) {
   return (
-    <div className="status">
+    <motion.div className={art ? 'status status-art' : 'status'} {...rise(1)}>
+      {art && <img src={`/art/${art}.webp`} alt="" width={200} height={200} decoding="async" />}
       <div role={error ? 'alert' : undefined}>
-        <p className="status-title">{title}</p>
+        {art ? <h2 className="status-title">{title}</h2> : <p className="status-title">{title}</p>}
         {description && <p className="muted">{description}</p>}
       </div>
       {action && <div>{action}</div>}
-    </div>
+    </motion.div>
   );
 }
 
@@ -117,13 +227,25 @@ export function Field({ label, htmlFor, error, children }: {
     <div className="field">
       <label htmlFor={htmlFor}>{label}</label>
       {children}
-      {error && <span className="inline-error" id={`${htmlFor}-error`}>{error}</span>}
+      <AnimatePresence>
+        {error && (
+          <motion.span
+            className="inline-error"
+            id={`${htmlFor}-error`}
+            initial={{ opacity: 0, x: -6 }}
+            animate={{ opacity: 1, x: [6, -4, 2, 0] }}
+            exit={{ opacity: 0 }}
+          >
+            {error}
+          </motion.span>
+        )}
+      </AnimatePresence>
     </div>
   );
 }
 
-export function Sheet({ title, description, onClose, children, busy }: {
-  title: string; description?: string; onClose: () => void; children: ReactNode; busy?: boolean;
+export function Sheet({ title, description, onClose, children, busy, art }: {
+  title: string; description?: string; onClose: () => void; children: ReactNode; busy?: boolean; art?: ReactNode;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
@@ -153,6 +275,7 @@ export function Sheet({ title, description, onClose, children, busy }: {
       <div className="sheet-inner">
         <header className="sheet-heading">
           <div>
+            {art}
             <h2 id="sheet-title">{title}</h2>
             {description && <p id="sheet-description" className="muted">{description}</p>}
           </div>
@@ -178,7 +301,12 @@ export function BudgetMeter({ budget }: { budget: BudgetProgress }) {
       </div>
       <div className="budget-track" role="meter" aria-label={`${budget.category} budget used`}
         aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.min(100, percent)} aria-valuetext={`${percent}% used`}>
-        <div style={{ width: `${Math.min(percent, 100)}%` }} />
+        <motion.div
+          initial={{ scaleX: 0 }}
+          whileInView={{ scaleX: Math.min(percent, 100) / 100 }}
+          viewport={{ once: true }}
+          transition={{ ...softSpring, delay: 0.15 }}
+        />
       </div>
       <p className="budget-meter-amount"><span className="amount">{money(budget.spentPaise)}</span> of {money(budget.limitPaise)}</p>
     </div>

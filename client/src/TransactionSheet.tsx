@@ -5,7 +5,8 @@ import { CATEGORIES, MODES, MODE_LABELS } from '@ledgerline/shared';
 import type { TransactionDTO } from '@ledgerline/shared';
 import { ApiError, errorMessage, useDeleteTransaction, useSaveTransaction } from './api';
 import { dateInputISO, dayKey, money, todayKey } from './format';
-import { Field, Sheet } from './ui';
+import { haptic } from './haptics';
+import { CategoryArt, Field, Sheet } from './ui';
 
 export function TransactionSheet({
   entry,
@@ -47,9 +48,12 @@ export function TransactionSheet({
     };
   }
 
+  const saved = { onSuccess: () => { haptic('success'); onClose(); }, onError: () => haptic('error') };
+
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (busy || confirming) return;
+    haptic();
 
     const form = new FormData(event.currentTarget);
     const amount = Number(form.get('amount'));
@@ -63,7 +67,7 @@ export function TransactionSheet({
       const mode = MODES.find((value) => value === form.get('mode')) ?? 'cash';
       save.mutate(
         { body: { amount, merchant, category, occurredAt: dateInputISO(day), note, direction, mode } },
-        { onSuccess: onClose },
+        saved,
       );
       return;
     }
@@ -77,11 +81,11 @@ export function TransactionSheet({
       ...(category && (category !== entry.category || applyToMerchant) && { category, applyToMerchant }),
     };
     if (Object.keys(body).length === 0) {
-      if (entry.needsReview) save.mutate({ id: entry.id, body: { note } }, { onSuccess: onClose });
+      if (entry.needsReview) save.mutate({ id: entry.id, body: { note } }, saved);
       else onClose();
       return;
     }
-    save.mutate({ id: entry.id, body }, { onSuccess: onClose });
+    save.mutate({ id: entry.id, body }, saved);
   }
 
   return (
@@ -90,6 +94,7 @@ export function TransactionSheet({
       description={entry ? undefined : 'Enter a payment directly in your ledger.'}
       busy={busy}
       onClose={onClose}
+      art={entry && <div className="transaction-sheet-art"><CategoryArt category={entry.category} size={96} /></div>}
     >
       {entry && (
         <div className="transaction-sheet-entry">
@@ -183,7 +188,7 @@ export function TransactionSheet({
                 type="button"
                 className="button button-danger"
                 disabled={busy}
-                onClick={() => remove.mutate(entry.id, { onSuccess: onClose })}
+                onClick={() => remove.mutate(entry.id, { onSuccess: () => { haptic('success'); onClose(); }, onError: () => haptic('error') })}
               >
                 {remove.isPending ? 'Deleting…' : 'Delete entry'}
               </button>
@@ -198,7 +203,7 @@ export function TransactionSheet({
               className="button button-quiet transaction-delete-toggle"
               disabled={busy}
               aria-expanded={confirming}
-              onClick={() => setConfirming(true)}
+              onClick={() => { haptic('warn'); setConfirming(true); }}
             >
               <Trash2 size={16} aria-hidden="true" />
               Delete
