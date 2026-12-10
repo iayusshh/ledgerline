@@ -7,6 +7,7 @@ import { requireAuth } from './middleware/auth.ts';
 import { authRouter } from './routes/auth.ts';
 import { importsRouter } from './routes/imports.ts';
 import { insightsRouter } from './routes/insights.ts';
+import { rulesRouter } from './routes/rules.ts';
 import { transactionsRouter } from './routes/transactions.ts';
 
 export function createApp(env: Pick<Env, 'JWT_SECRET' | 'CLIENT_ORIGIN' | 'NODE_ENV'>) {
@@ -24,6 +25,7 @@ export function createApp(env: Pick<Env, 'JWT_SECRET' | 'CLIENT_ORIGIN' | 'NODE_
   app.use('/api/auth', authRouter(env.JWT_SECRET, env.NODE_ENV !== 'test'));
   app.use('/api/transactions', auth, transactionsRouter());
   app.use('/api/imports', auth, importsRouter());
+  app.use('/api/rules', auth, rulesRouter());
   app.use('/api', auth, insightsRouter());
 
   app.use((_req, _res) => {
