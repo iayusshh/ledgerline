@@ -57,7 +57,8 @@ export async function fromScreenshot(image: Buffer): Promise<SourceText> {
   // ponytail: one shared OCR worker processes images one at a time; use a worker pool if imports get busy.
   worker ??= createWorker('eng');
   const { data } = await (await worker).recognize(prepared);
-  return { text: normalize(data.text), sender: '', sentAt: null, hash: sha256(image) };
+  const text = normalize(data.text).replace(/(\w) ?@ ?(\w)/g, '$1@$2'); // OCR splits UPI IDs: "swiggy @icici"
+  return { text, sender: '', sentAt: null, hash: sha256(image) };
 }
 
 export async function stopOcr(): Promise<void> {
