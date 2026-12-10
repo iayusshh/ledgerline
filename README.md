@@ -88,7 +88,8 @@ cp client/.env.example client/.env
 ```bash
 npm run dev            # API on :4000, web app on :5173
 ```
-Open http://localhost:5173, create an account, go to **Import → Try sample alerts**.
+Open http://localhost:5173, create an account, go to **Import → Try sample alerts → Import alerts**.
+Import the same alerts again to see them skipped as *Already imported*.
 
 To use a real database, set `MONGODB_URI` in `server/.env` to a MongoDB Atlas connection string.
 
@@ -128,7 +129,16 @@ In short:
 - The JWT is kept in `localStorage` (simpler cross-site hosting; an httpOnly cookie would be safer against XSS).
 
 ## Screenshots
-_To be added._
+The "Passbook" design language: serif figures, warm paper, hairline ledger rules, and a "night ink" dark theme.
+
+| | |
+|---|---|
+| ![Sign in, dark theme](docs/screenshots/sign-in-dark.jpg) | ![Monthly overview, dark theme](docs/screenshots/overview-dark.jpg) |
+| **Sign in:** a sample ledger explains the product at a glance | **Overview:** spent vs received, daily spend, categories |
+| ![Transactions, light theme](docs/screenshots/transactions-light.jpg) | ![Screenshot merged with an email by UPI reference](docs/screenshots/import-merged.jpg) |
+| **Transactions:** grouped by day; Swiggy shows two sources (email + screenshot) | **Import:** a GPay screenshot merged with the bank email for the same payment |
+| ![Budgets](docs/screenshots/budgets-light.jpg) | ![Mobile overview](docs/screenshots/mobile-overview.jpg) |
+| **Budgets:** warning at 80%, over limit at 100% | **Mobile:** bottom tab bar at 375px |
 
 ## AI development experience: Code0
 _To be written from my actual Code0 sessions. See [docs/code0-guide.md](docs/code0-guide.md)._
