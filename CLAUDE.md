@@ -1,7 +1,8 @@
 # Ledgerline: notes for AI agents and contributors
 
 Read `.claude/context/ledgerline.md` (settled decisions + API contract) and `docs/research-ingestion.md`
-(why the parser looks the way it does) before changing code.
+(why the parser looks the way it does) before changing code. For client UI work also read
+`docs/research-redesign.md` (tokens, motion vocabulary, haptics, art pipeline).
 
 ## Commands
 - `npm install` at the root: npm workspaces `shared`, `server`, `client`
@@ -17,4 +18,8 @@ Read `.claude/context/ledgerline.md` (settled decisions + API contract) and `doc
 - Never store raw email text or images: only parsed fields plus a sha256 hash.
 - New bank/app format: add a fixture row in `server/test/parsers.test.ts` first, then a pattern in `extract.ts`.
 - Validation with Zod inside route handlers. Throw `HttpError`; the central error handler formats responses.
+- Client design: colours only through the tokens in `client/src/styles.css` (lime is a fill, never text on white).
+  Animate with `motion` (`rise`, `spring`, `softSpring` in `ui.tsx`); never put a CSS keyframe and a motion
+  animation on the same element's `transform`. Call `haptic()` synchronously inside the user event.
+- Category art lives at `client/public/art/<category lowercased>.webp`; a new category needs a new render.
 - Commits: small, per feature, no AI co-author trailers.
