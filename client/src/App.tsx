@@ -1,4 +1,5 @@
-import { BookOpenText, ChartNoAxesColumn, Import as ImportIcon, LogOut, Wallet } from 'lucide-react';
+import { ChartNoAxesColumn, Import as ImportIcon, LogOut, ReceiptText, Wallet } from 'lucide-react';
+import { motion } from 'motion/react';
 import { lazy, Suspense, useEffect } from 'react';
 import { Link, Navigate, NavLink, Outlet, Route, Routes, useLocation, useSearchParams } from 'react-router';
 import { errorMessage, setSession, useMe, useSessionToken } from './api';
@@ -6,7 +7,8 @@ import { Auth } from './Auth';
 import { Budgets } from './Budgets';
 import { Import } from './Import';
 import { Transactions } from './Transactions';
-import { Brand, Loading, Status, ThemeToggle } from './ui';
+import { haptic } from './haptics';
+import { Brand, BrandMark, Loading, spring, Status, ThemeToggle } from './ui';
 
 const Overview = lazy(async () => {
   const { Overview: Screen } = await import('./Overview');
@@ -15,7 +17,7 @@ const Overview = lazy(async () => {
 
 const pages = [
   { name: 'Overview', path: '/', icon: ChartNoAxesColumn },
-  { name: 'Transactions', path: '/transactions', icon: BookOpenText },
+  { name: 'Ledger', path: '/transactions', icon: ReceiptText },
   { name: 'Import', path: '/import', icon: ImportIcon },
   { name: 'Budgets', path: '/budgets', icon: Wallet },
 ];
@@ -43,44 +45,42 @@ function SessionLayout() {
   }
 
   return (
-    <div className="app-frame">
+    <>
       <a className="skip-link" href="#main-content">Skip to content</a>
-      <aside className="rail">
-        <Link className="rail-brand" to={{ pathname: '/', search }} aria-label="Ledgerline overview"><Brand /></Link>
-        <nav className="primary-nav" aria-label="Main navigation">
-          {pages.map(({ name, path, icon: Icon }) => (
-            <NavLink key={path} to={{ pathname: path, search }} end>
-              <Icon size={19} strokeWidth={1.65} aria-hidden="true" />
-              <span>{name}</span>
-            </NavLink>
-          ))}
-        </nav>
-        <div className="rail-foot">
-          <span className="avatar" aria-hidden="true">{Array.from(me.data.name.trim())[0]?.toUpperCase()}</span>
-          <span className="rail-user">{me.data.name}</span>
+      <header className="topbar">
+        <Link to={{ pathname: '/', search }} aria-label="Ledgerline overview" className="brand"><BrandMark />Ledgerline</Link>
+        <div className="topbar-actions">
+          <ThemeToggle />
+          <span className="avatar" title={me.data.name} aria-hidden="true">{Array.from(me.data.name.trim())[0]?.toUpperCase()}</span>
           <button className="icon-button" type="button" aria-label="Sign out" title="Sign out" onClick={() => setSession(null)}>
             <LogOut size={17} aria-hidden="true" />
           </button>
         </div>
-      </aside>
-      <div className="workspace">
-        <header className="topbar">
-          <Link className="mobile-brand" to={{ pathname: '/', search }} aria-label="Ledgerline overview"><Brand /></Link>
-          <span className="workspace-label">Personal ledger</span>
-          <div className="topbar-actions">
-            <ThemeToggle />
-            <button className="mobile-signout icon-button" type="button" aria-label="Sign out" title="Sign out" onClick={() => setSession(null)}>
-              <LogOut size={17} aria-hidden="true" />
-            </button>
-          </div>
-        </header>
-        <main id="main-content" tabIndex={-1} className="page-body">
-          <div key={location.pathname} className="page-enter">
-            <Suspense fallback={<Loading label="Opening your overview…" />}><Outlet /></Suspense>
-          </div>
-        </main>
-      </div>
-    </div>
+      </header>
+      <main id="main-content" tabIndex={-1} className="page-body">
+        <motion.div
+          key={location.pathname}
+          initial={{ opacity: 0, y: 10, filter: 'blur(4px)' }}
+          animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }}
+          transition={{ duration: 0.32, ease: [0.16, 1, 0.3, 1] }}
+        >
+          <Suspense fallback={<Loading label="Opening your overview…" />}><Outlet /></Suspense>
+        </motion.div>
+      </main>
+      <nav className="dock" aria-label="Main navigation">
+        {pages.map(({ name, path, icon: Icon }) => (
+          <NavLink key={path} to={{ pathname: path, search }} end onClick={() => haptic()}>
+            {({ isActive }) => (
+              <>
+                {isActive && <motion.span layoutId="dock-pill" className="dock-pill" transition={spring} />}
+                <Icon size={19} strokeWidth={isActive ? 2.2 : 1.8} aria-hidden="true" />
+                <span>{name}</span>
+              </>
+            )}
+          </NavLink>
+        ))}
+      </nav>
+    </>
   );
 }
 
