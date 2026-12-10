@@ -134,3 +134,17 @@ For each task:
   `main`. That review also turned up an unrelated mistake from earlier: a 5 MB Tesseract language file had been committed.
   It is now gitignored and untracked (`58bdde7`).
 - **Outcome:** commits `c1ba5d7` (router), `b533fd4` (tests), `82641b6` (docs) on `main`.
+
+### Task 4: Refactor duplicated rupee → paise conversion (Plans & Tasks + Git review)
+- **How I used Code0:** Chat → Plans & Tasks. I asked it to plan a minimal refactor: `transactions.ts` had a `rupees`
+  Zod helper, while `insights.ts` converted budget limits by hand with `Math.round(limit * 100)`.
+- **What it got right / what I had to correct:** before planning, it confirmed the two validation chains were already
+  identical (`z.number().positive().max(10_000_000)`), so sharing one helper changes no behaviour. It put the helper in
+  `server/src/lib/money.ts` rather than the `shared` package, because `shared` has no zod and the browser imports it. It
+  also kept the diff small (left `MONTH` where it was). **My correction:** its plan said "both paths are already
+  covered, no new tests". That was only half true. Transactions had a negative-amount test, but nothing tested that
+  budgets reject 0 or negative limits, so a refactor that weakened budget validation would have passed silently. I approved on
+  condition it added that test; it did ("refuses a budget limit of zero or less").
+- **What I verified independently:** checked both validation chains myself before approving; ran `npx vitest run`
+  (60 passed, up from 59). Claude Code reviewed the branch diff (5 files, +30 −4) before it was fast-forwarded into `main`.
+- **Outcome:** commits `15dc03a` (shared helper) and `2287d08` (budget validation test) on `main`.
