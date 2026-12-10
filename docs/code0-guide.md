@@ -113,3 +113,24 @@ For each task:
 - **Outcome:** commit `bf6c209`, made from Code0's Git Tree view (Code0 adds a `Co-authored-by: Code-Zero` trailer).
 - **Screenshots:** `docs/screenshots/code0-3.png` (approved edits), `docs/screenshots/code0-4.png` (test + summary),
   `docs/screenshots/code0-5.png` (reviewing the staged diff in Git Tree before committing)
+
+### Task 3: List and forget learned category rules (Plans & Tasks)
+- **How I used Code0:** Chat → Plans & Tasks (Claude provider). I asked for `GET /api/rules` and
+  `DELETE /api/rules/:merchantKey`, and told it to plan before touching files. Before writing the plan it read the model,
+  `categorize.ts`, the transactions router, `errors.ts` and the tests, then asked me 3 questions: normalise the key in the
+  path or match it exactly; whether deleting a rule should rewrite past transactions; and the response shape. I chose
+  normalise, don't touch history, and `{ rules: [{ merchantKey, category, updatedAt }] }`.
+- **What it got right / what I had to correct:** the plan matched the codebase's conventions (router factory, Zod in
+  the handler, `HttpError(404)`, `.limit(500)` like the transaction list, 204 on delete) and scoped every query by
+  `userId`. It also flagged in advance that `InferSchemaType` drops the `timestamps` fields, so `updatedAt` needed an
+  explicit type. **My correction:** its "newest first" sort was `-updatedAt` alone. Two rules created back-to-back can
+  share a millisecond, which would make that test flaky. I approved the plan on condition it sorts by
+  `{ updatedAt: -1, _id: -1 }`, and the final code has that tiebreak. It worked on its own branch,
+  `code0/merchant-rules-api`, with one commit per task, and wrote a `.code0/tasks/` note linking the commits to the
+  plan. One small departure from the plan: the tests create rules through manually entered transactions rather than
+  an imported alert. Same code path, simpler.
+- **What I verified independently:** read the plan file before approving; ran `npm test` (59 passed, up from 54) and
+  `npm run typecheck` (clean). Claude Code reviewed the branch diff (6 files, +118) before it was fast-forwarded into
+  `main`. That review also turned up an unrelated mistake from earlier: a 5 MB Tesseract language file had been committed.
+  It is now gitignored and untracked (`58bdde7`).
+- **Outcome:** commits `c1ba5d7` (router), `b533fd4` (tests), `82641b6` (docs) on `main`.
