@@ -5,7 +5,8 @@ Forward or paste the transaction alert emails your bank already sends you (HDFC,
 IDFC FIRST), or drop in UPI payment screenshots (GPay, PhonePe, Paytm). Ledgerline reads them, categorises
 each payment, and shows where your money went this month. Nothing to link, and no bank login.
 
-> Live demo: _coming soon_ · API: _coming soon_
+> **Live demo:** https://ledgerline-web-delta.vercel.app · **API:** https://ledgerline-api-zz3c.onrender.com/api/health
+> Create an account, then **Import → Try sample alerts**. The API is on Render's free tier, so the first request after idle can take ~30–50s.
 
 ## The problem
 Indian spending is spread across UPI apps, credit cards, debit cards and NEFT/IMPS. Every bank sends an alert
@@ -117,7 +118,7 @@ npm run typecheck
 - **Database:** MongoDB Atlas free M0 cluster. Allow access from anywhere (`0.0.0.0/0`), since Render's IPs aren't fixed.
 - **API:** Render → New → Blueprint → this repo. The service is defined in [render.yaml](render.yaml). Set `MONGODB_URI` and
   `CLIENT_ORIGIN`; `JWT_SECRET` is generated.
-- **Client:** Vercel → import repo → root directory `client`, env `VITE_API_URL=<Render URL>`.
+- **Client:** Vercel project at the repo root. [vercel.json](vercel.json) builds only the `client` workspace (so the `shared` package resolves) and adds the SPA rewrite. Set `VITE_API_URL=<Render URL>` for Production.
 
 ## Testing and known limitations
 What's covered, and what's known not to work yet:
