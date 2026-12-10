@@ -2,6 +2,7 @@
 
 Read `.claude/context/ledgerline.md` (settled decisions + API contract) and `docs/research-ingestion.md`
 (why the parser looks the way it does) before changing code.
+Gmail linking: `docs/research-gmail.md` (OAuth flow, sync cursor, why the redirect lands on the web app).
 
 ## Commands
 - `npm install` at the root: npm workspaces `shared`, `server`, `client`
@@ -15,6 +16,8 @@ Read `.claude/context/ledgerline.md` (settled decisions + API contract) and `doc
 - Money is integer paise. The API takes rupees on input (manual entry, budgets) and returns paise.
 - Months and dates are IST (`+05:30`).
 - Never store raw email text or images: only parsed fields plus a sha256 hash.
+- Gmail: only the AES-256-GCM sealed refresh token is stored (`GMAIL_TOKEN_KEY`), never access tokens. Google is
+  called with plain `fetch`; tests fake it at that boundary (`server/test/gmail.test.ts`).
 - New bank/app format: add a fixture row in `server/test/parsers.test.ts` first, then a pattern in `extract.ts`.
 - Validation with Zod inside route handlers. Throw `HttpError`; the central error handler formats responses.
 - Commits: small, per feature, no AI co-author trailers.
