@@ -1,12 +1,13 @@
 import { useState, type DragEvent, type FormEvent } from 'react';
-import { Link } from 'react-router';
+import { Link, useSearchParams } from 'react-router';
 import {
   ArrowRight, Check, CircleAlert, Copy, FileText, GitMerge, Image,
-  Inbox, LoaderCircle, Mail, Upload, X,
+  Inbox, LoaderCircle, Mail, MailSearch, Upload, X,
 } from 'lucide-react';
 import type { ImportOutcome, ImportResult } from '@ledgerline/shared';
 import { errorMessage, useImport } from './api';
 import { dayKey, money } from './format';
+import { GmailImport, isGoogleRedirect } from './GmailImport';
 import { SAMPLE_ALERTS } from './sample-alerts';
 import { PageHeading, useMonth } from './ui';
 import './import.css';
@@ -15,9 +16,10 @@ const modes = [
   { id: 'text', label: 'Paste alerts', icon: FileText },
   { id: 'emails', label: 'Email files', icon: Mail },
   { id: 'screenshots', label: 'Screenshots', icon: Image },
+  { id: 'gmail', label: 'Gmail', icon: MailSearch },
 ] as const;
 type ImportMode = (typeof modes)[number]['id'];
-type UploadMode = Exclude<ImportMode, 'text'>;
+type UploadMode = Exclude<ImportMode, 'text' | 'gmail'>;
 
 const outcomes = {
   created: { label: 'Created', icon: Check },
@@ -155,10 +157,22 @@ function UploadField({
   );
 }
 
-function ImportReceipt({ results, month }: { results: ImportResult[]; month: string }) {
+// A Gmail sync can return hundreds of rows, so it shows counts and only the emails that failed.
+function countLine(results: ImportResult[]) {
+  const count = (outcome: ImportOutcome) => results.filter((result) => result.outcome === outcome).length;
+  return [
+    `${count('created')} new`,
+    `${count('merged')} merged`,
+    `${count('duplicate')} already imported`,
+    `${count('failed')} couldn’t read`,
+  ].join(' · ');
+}
+
+function ImportReceipt({ results, month, compact }: { results: ImportResult[]; month: string; compact: boolean }) {
   const firstTransaction = results.find((result) => result.transaction)?.transaction;
   const ledgerMonth = firstTransaction ? dayKey(firstTransaction.occurredAt).slice(0, 7) : month;
   const processed = results.filter((result) => result.outcome !== 'failed').length;
+  const shown = compact ? results.filter((result) => result.outcome === 'failed') : results;
 
   return (
     <section className="import-receipt" aria-labelledby="import-receipt-title">
@@ -174,9 +188,11 @@ function ImportReceipt({ results, month }: { results: ImportResult[]; month: str
         </div>
       ) : (
         <>
-          <p className="import-receipt-count">{processed} of {results.length} processed</p>
+          <p className="import-receipt-count">
+            {compact ? countLine(results) : `${processed} of ${results.length} processed`}
+          </p>
           <ul className="import-results">
-            {results.map(({ name, outcome, message, transaction }, index) => {
+            {shown.map(({ name, outcome, message, transaction }, index) => {
               const { label, icon: OutcomeIcon } = outcomes[outcome];
               return (
                 <li key={`${index}-${name}`}>
@@ -213,20 +229,24 @@ function ImportReceipt({ results, month }: { results: ImportResult[]; month: str
 
 export function Import() {
   const [month] = useMonth();
-  const [mode, setMode] = useState<ImportMode>('text');
+  const [params] = useSearchParams();
+  const [mode, setMode] = useState<ImportMode>(() => (isGoogleRedirect(params) ? 'gmail' : 'text'));
   const [text, setText] = useState('');
   const [queued, setQueued] = useState<Record<UploadMode, File[]>>({ emails: [], screenshots: [] });
   const [fileError, setFileError] = useState('');
   const [results, setResults] = useState<ImportResult[]>([]);
+  const [fromGmail, setFromGmail] = useState(false);
   const upload = useImport();
   const pending = upload.isPending;
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (mode === 'gmail') return;
     const payload = mode === 'text' ? { kind: mode, text: text.trim() } : { kind: mode, files: queued[mode] };
     upload.mutate(payload, {
       onSuccess: (entries) => {
         setResults(entries);
+        setFromGmail(false);
         if (mode !== 'text') setQueued((previous) => ({ ...previous, [mode]: [] }));
         setFileError('');
       },
@@ -260,75 +280,81 @@ export function Import() {
         ))}
       </fieldset>
       <div className="import-layout">
-        <form className="import-form" onSubmit={submit}>
-          {mode === 'text' ? (
-            <>
-              <div className="import-paste-title">
-                <h2 className="panel-title"><label htmlFor="import-alert-text">Bank alert text</label></h2>
-                <button
-                  className="button button-quiet import-sample"
-                  type="button"
+        {mode === 'gmail' ? (
+          <div className="import-form">
+            <GmailImport onSynced={(sync) => { setResults(sync.results); setFromGmail(true); }} />
+          </div>
+        ) : (
+          <form className="import-form" onSubmit={submit}>
+            {mode === 'text' ? (
+              <>
+                <div className="import-paste-title">
+                  <h2 className="panel-title"><label htmlFor="import-alert-text">Bank alert text</label></h2>
+                  <button
+                    className="button button-quiet import-sample"
+                    type="button"
+                    disabled={pending}
+                    onClick={() => {
+                      setText(SAMPLE_ALERTS);
+                      clearRequestError();
+                    }}
+                  >
+                    Try sample alerts
+                  </button>
+                </div>
+                <p className="muted" id="import-text-hint">Separate multiple alerts with a line containing only <code>---</code>.</p>
+                <textarea
+                  id="import-alert-text"
+                  value={text}
+                  maxLength={50000}
+                  rows={11}
+                  spellCheck={false}
                   disabled={pending}
-                  onClick={() => {
-                    setText(SAMPLE_ALERTS);
+                  aria-describedby="import-text-hint"
+                  placeholder="Paste the full text of a bank alert here…"
+                  onChange={(event) => {
+                    setText(event.target.value);
                     clearRequestError();
                   }}
-                >
-                  Try sample alerts
-                </button>
-              </div>
-              <p className="muted" id="import-text-hint">Separate multiple alerts with a line containing only <code>---</code>.</p>
-              <textarea
-                id="import-alert-text"
-                value={text}
-                maxLength={50000}
-                rows={11}
-                spellCheck={false}
-                disabled={pending}
-                aria-describedby="import-text-hint"
-                placeholder="Paste the full text of a bank alert here…"
-                onChange={(event) => {
-                  setText(event.target.value);
+                />
+              </>
+            ) : (
+              <UploadField
+                key={mode}
+                mode={mode}
+                files={queued[mode]}
+                pending={pending}
+                onFiles={(files) => {
+                  setQueued((previous) => ({ ...previous, [mode]: files }));
                   clearRequestError();
                 }}
+                onError={setFileError}
               />
-            </>
-          ) : (
-            <UploadField
-              key={mode}
-              mode={mode}
-              files={queued[mode]}
-              pending={pending}
-              onFiles={(files) => {
-                setQueued((previous) => ({ ...previous, [mode]: files }));
-                clearRequestError();
-              }}
-              onError={setFileError}
-            />
-          )}
-          {fileError && <p className="inline-error" role="alert">{fileError}</p>}
-          {upload.error && <p className="inline-error" role="alert">{errorMessage(upload.error)}</p>}
-          <div className="import-submit-row">
-            <button
-              className="button button-primary"
-              type="submit"
-              disabled={pending || (mode === 'text' ? text.trim().length < 10 : queued[mode].length === 0)}
-            >
-              {mode === 'text' ? 'Import alerts' : mode === 'emails' ? 'Import emails' : 'Import screenshots'}
-              <ArrowRight size={16} aria-hidden="true" />
-            </button>
-            <span className="import-progress muted" role="status">
-              {pending && (
-                <>
-                  <LoaderCircle size={16} className="import-spinner" aria-hidden="true" />
-                  {mode === 'screenshots' ? 'Reading images. This can take a few seconds…' : 'Importing…'}
-                </>
-              )}
-            </span>
-          </div>
-          <p className="import-privacy muted">Ledgerline stores the extracted transaction details. Raw alerts and images are discarded.</p>
-        </form>
-        <ImportReceipt results={results} month={month} />
+            )}
+            {fileError && <p className="inline-error" role="alert">{fileError}</p>}
+            {upload.error && <p className="inline-error" role="alert">{errorMessage(upload.error)}</p>}
+            <div className="import-submit-row">
+              <button
+                className="button button-primary"
+                type="submit"
+                disabled={pending || (mode === 'text' ? text.trim().length < 10 : queued[mode].length === 0)}
+              >
+                {mode === 'text' ? 'Import alerts' : mode === 'emails' ? 'Import emails' : 'Import screenshots'}
+                <ArrowRight size={16} aria-hidden="true" />
+              </button>
+              <span className="import-progress muted" role="status">
+                {pending && (
+                  <>
+                    <LoaderCircle size={16} className="import-spinner" aria-hidden="true" />
+                    {mode === 'screenshots' ? 'Reading images. This can take a few seconds…' : 'Importing…'}
+                  </>
+                )}
+              </span>
+            </div>
+            <p className="import-privacy muted">Ledgerline stores the extracted transaction details. Raw alerts and images are discarded.</p>
+          </form>
+        )}
+        <ImportReceipt results={results} month={month} compact={fromGmail} />
       </div>
     </>
   );

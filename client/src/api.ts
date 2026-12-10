@@ -1,7 +1,8 @@
 import { QueryClient, useMutation, useQuery } from '@tanstack/react-query';
 import { useSyncExternalStore } from 'react';
 import type {
-  Category, Direction, ImportResult, Mode, MonthSummary, RecurringItem, TransactionDTO, UserDTO,
+  Category, Direction, GmailStatus, GmailSyncResult, ImportResult, Mode, MonthSummary, RecurringItem,
+  TransactionDTO, UserDTO,
 } from '@ledgerline/shared';
 
 const apiBase = (import.meta.env.VITE_API_URL || 'http://localhost:4000').replace(/\/+$/, '');
@@ -223,6 +224,47 @@ export function useImport() {
       return (await api<{ results: ImportResult[] }>(`/imports/${input.kind}`, { method: 'POST', body })).results;
     },
     onSuccess: invalidateLedger,
+  });
+}
+
+const gmailKey = ['gmail'];
+const refreshGmail = () => queryClient.invalidateQueries({ queryKey: gmailKey });
+
+export function useGmail() {
+  return useQuery({
+    queryKey: gmailKey,
+    queryFn: ({ signal }) => api<GmailStatus>('/gmail', { signal }),
+  });
+}
+
+// Leaves the app for Google's consent screen, which redirects back to /import?code=…&state=….
+export function useConnectGmail() {
+  return useMutation({
+    mutationFn: async () => {
+      const { url } = await api<{ url: string }>('/gmail/connect', { method: 'POST' });
+      window.location.assign(url);
+    },
+  });
+}
+
+// A plain call, not a mutation: it runs from a mount effect, and StrictMode's remount drops the
+// result of a mutation started there (the observer unsubscribes from it).
+export async function finishGmailConnect(body: { code: string; state: string }) {
+  queryClient.setQueryData(gmailKey, await api<GmailStatus>('/gmail/callback', { method: 'POST', body }));
+}
+
+export function useSyncGmail() {
+  return useMutation({
+    mutationFn: () => api<GmailSyncResult>('/gmail/sync', { method: 'POST' }),
+    onSuccess: () => Promise.all([invalidateLedger(), refreshGmail()]),
+    onError: refreshGmail, // 409 can mean Google access expired and the link is gone
+  });
+}
+
+export function useDisconnectGmail() {
+  return useMutation({
+    mutationFn: () => api<void>('/gmail', { method: 'DELETE' }),
+    onSuccess: refreshGmail,
   });
 }
 
