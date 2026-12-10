@@ -78,7 +78,7 @@ export function DailySpend({ month, daily }: Pick<MonthSummary, 'month' | 'daily
                 />
                 <Bar dataKey="paise" name="Spent" radius={[6, 6, 6, 6]} maxBarSize={14} isAnimationActive={!reduce} animationDuration={900} animationEasing="ease-out">
                   {days.map(({ day, paise }) => (
-                    <Cell key={day} fill={paise === peak && peak > 0 ? 'var(--lime)' : 'url(#daily-bar)'} />
+                    <Cell key={day} fill={paise === peak && peak > 0 ? 'var(--peak)' : 'url(#daily-bar)'} />
                   ))}
                 </Bar>
               </BarChart>

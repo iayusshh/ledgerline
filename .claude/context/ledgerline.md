@@ -64,3 +64,7 @@ payment arriving as an email and a screenshot is stored once, matched on the 12-
   (WebP, 1.0 MB total) in client/public/art. Client-only; API untouched. Verified in browser: all screens both
   themes, 375px no overflow, sample import, new import -> success art + vibrate [8, [12,50,18]], sheets, validation.
   Typecheck, build, 60 tests green. Rules screen deliberately not added.
+- Audit (independent self-review agent) found 12 issues; all fixed and re-verified: CSS import order (styles.css
+  must be imported before App in main.tsx), --shadow can't use light-dark(), lime-on-white needs --lime-edge, peak
+  bar uses --peak, chip text mixed toward ink for 4.5:1, file-picker focus/disabled, month slide variants, dock
+  before main + layoutRoot, iOS switch hosted in open dialog, sr-only user name, theme-color follows toggle.

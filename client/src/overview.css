@@ -22,8 +22,8 @@
 .overview-statement-totals { position: relative; display: grid; align-content: start; gap: 14px; }
 .overview-total { font-size: clamp(2.5rem, 6vw, 4.4rem); line-height: 1; letter-spacing: -.06em; }
 .overview-comparison { margin: 0; }
-.overview-trend[data-trend="up"] { color: var(--danger); background: color-mix(in srgb, var(--danger) 12%, transparent); }
-.overview-trend[data-trend="down"] { color: var(--credit); background: color-mix(in srgb, var(--credit) 14%, transparent); }
+.overview-trend[data-trend="up"] { color: color-mix(in srgb, var(--danger) 80%, var(--ink)); background: color-mix(in srgb, var(--danger) 12%, transparent); }
+.overview-trend[data-trend="down"] { color: color-mix(in srgb, var(--credit) 80%, var(--ink)); background: color-mix(in srgb, var(--credit) 14%, transparent); }
 .overview-received {
   display: flex;
   align-items: baseline;

@@ -1,7 +1,8 @@
 // Haptic feedback for the web. Android/Chrome gets real vibration patterns. iOS Safari has no
 // vibrate API, but since iOS 18 toggling an <input type="checkbox" switch> through its label plays
 // the system switch haptic, so we keep one hidden switch around and click it. Must be called from
-// inside a user event handler or browsers ignore it. See docs/research-redesign.md.
+// inside a user event handler or browsers ignore it: on iOS only the synchronous tap plays, the
+// success/error calls from async mutation callbacks are Android-only. See docs/research-redesign.md.
 
 type Haptic = 'tap' | 'success' | 'warn' | 'error';
 
@@ -28,8 +29,10 @@ function iosTap() {
     input.setAttribute('switch', '');
     input.tabIndex = -1;
     iosSwitch.append(input);
-    document.body.append(iosSwitch);
   }
+  // A modal <dialog> makes everything outside it inert, so the switch has to live in the open one.
+  const host = document.querySelector('dialog[open]') ?? document.body;
+  if (iosSwitch.parentNode !== host) host.append(iosSwitch);
   iosSwitch.click();
 }
 

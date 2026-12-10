@@ -34,7 +34,10 @@ Space Grotesk/Inter (the default AI pairing); both rejected.
 | `--danger` | `#FF6B88` | `#D0264A` |
 | `--warn` | `#FFC15E` | `#A55F00` |
 
-Lime is always a fill with dark ink on it (contrast ~16:1). Text links and active states use violet in
+Lime is always a fill with dark ink on it (contrast ~16:1). On light surfaces lime vs white is ~1.2:1, so
+selected lime pills get an inset `--lime-edge` ring, and the chart's peak day uses `--peak` (ink in light, lime in
+dark). Small status chips mix their tone 20% toward `--ink` to clear 4.5:1. `light-dark()` only takes colours:
+`--shadow` is switched per theme with selectors instead. Text links and active states use violet in
 light mode, lime in dark mode. Category art carries the colour; the chrome stays near-neutral.
 
 ### Motion (`motion` v15)
@@ -57,7 +60,9 @@ Vocabulary, used everywhere so it feels like one product:
   user gesture makes Safari play the system switch haptic. We keep one hidden label in the DOM and
   `.click()` it. Only a single light tap is possible, so every kind maps to one tap on iOS.
 - Silently does nothing elsewhere and under reduced motion.
-Must be called synchronously from a user event (click/submit), or iOS ignores it.
+Must be called synchronously from a user event (click/submit), or iOS ignores it. So on iOS only the tap
+that starts an action plays; the success/error patterns fired from mutation callbacks are Android-only. While a
+modal `<dialog>` is open the rest of the page is inert, so the hidden switch is moved into the open dialog.
 
 ### Art pipeline
 `codex exec` with Codex's built-in `image_generation` tool, five parallel batches, one shared style
