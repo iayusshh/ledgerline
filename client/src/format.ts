@@ -9,7 +9,12 @@ const indianMonth = new Intl.DateTimeFormat('en-IN', {
   year: 'numeric', month: 'short', timeZone: 'Asia/Kolkata',
 });
 
-export const money = (paise: number) => rupees.format(paise / 100);
+const indianDateTime = new Intl.DateTimeFormat('en-IN', {
+  day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Kolkata',
+});
+
+export const dateTimeLabel = (date: string | Date) => indianDateTime.format(new Date(date));
+export const money =(paise: number) => rupees.format(paise / 100);
 
 export function dayKey(date: string | Date) {
   const parts = indianDay.formatToParts(new Date(date));

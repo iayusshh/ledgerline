@@ -262,3 +262,28 @@
 }
 
 @keyframes import-rotate { to { transform: rotate(360deg); } }
+
+.gmail-note {
+  max-width: 54ch;
+  margin: 0 0 12px;
+  font-size: .875rem;
+  line-height: 1.6;
+}
+
+.gmail-account {
+  display: grid;
+  gap: 0;
+  margin: 0 0 16px;
+  font-size: .875rem;
+}
+
+.gmail-account > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding-block: 11px;
+  border-bottom: 1px solid var(--rule);
+}
+
+.gmail-account dt { color: var(--muted); }
+.gmail-account dd { margin: 0; overflow-wrap: anywhere; text-align: right; }
