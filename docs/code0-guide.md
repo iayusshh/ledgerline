@@ -73,3 +73,27 @@ For each task:
 - **What I verified independently:** commands run, files read, what I checked by hand
 - **Outcome:** commit hash / PR
 - **Screenshot:** `docs/screenshots/code0-<n>.png`
+
+## My log
+
+### Task 1: Understand the screenshot import pipeline
+- **How I used Code0:** Code Graph (Files view) on `server/src/services/ingest.ts` and `services/insights.ts`, then
+  Chat (Claude provider) to map "importing a UPI screenshot" from the React page to MongoDB (1m 17s, 11 tool calls).
+- **What it got right / what I had to correct:** `ingest.ts` showed 1 dependent (`routes/imports.ts`) and 5
+  dependencies (`shared/index.ts`, `models/transaction.ts`, `parsers/extract.ts`, `parsers/sources.ts`,
+  `services/categorize.ts`), plus 3 symbols (`ingest`, `mergeIntoExisting`, `fallbackMerchant`). `insights.ts` showed
+  2 dependents and 3 dependencies. Everything matched the code. The graph doesn't say that the `sources.ts` edge is a
+  type-only import (`SourceText`): the OCR call actually happens in `routes/imports.ts` before `ingest` runs.
+- **What I verified independently:** compared each edge against the `import` lines in both files, and listed the
+  top-level functions in `ingest.ts`.
+- **Chat answer, checked:** all 14 file:line references it cited pointed at the right code (e.g. `ingest.ts:50` is the
+  E11000 catch, `transaction.ts:36` the unique `{userId, utr}` index, `imports.ts:59` the per-file OCR catch). It
+  correctly explained duplicate-by-hash vs merge-by-UTR vs the race handled by the unique index. One loose claim: "errors
+  anywhere throw HttpError". Unexpected errors are plain errors that the central handler turns into a 500.
+- **Bug it led me to:** the route accepts `image/heic` (iPhone photos), but sharp's prebuilt build can't decode HEVC.
+  I converted an image to HEIC and fed it to sharp: "Support for this compression format has not been built in: HEVC".
+  So an iPhone HEIC upload passes the filter and then fails as "Couldn't read this image". To fix in task 2.
+- **Ran myself:** `cd server && npx vitest run -t "concurrently"`: 1 passed, 52 skipped. This is the test that fires the
+  email and the screenshot of the same payment at the same time and expects exactly one transaction.
+- **Outcome:** understood the pipeline end to end; found the HEIC bug (task 2). No code change.
+- **Screenshots:** `docs/screenshots/code0-1.png` (graph), `docs/screenshots/code0-2.png` (chat answer)
