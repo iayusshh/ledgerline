@@ -1,0 +1,180 @@
+.auth-frame {
+  --auth-width: 1392px;
+  --auth-gutter: clamp(24px, 6vw, 94px);
+  min-height: 100svh;
+  max-width: var(--auth-width);
+  margin-inline: auto;
+}
+
+.auth-header {
+  min-height: 80px;
+  margin-inline: var(--auth-gutter);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1px solid var(--rule);
+}
+
+.auth-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+  min-height: calc(100svh - 81px);
+  padding-inline: var(--auth-gutter);
+}
+
+.auth-intro {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: clamp(28px, 5vh, 60px);
+  padding-block: clamp(48px, 8vh, 110px);
+  padding-right: clamp(24px, 5.5vw, 90px);
+}
+
+.auth-editorial h1 {
+  max-width: 9em;
+  margin: 0;
+  font: 400 clamp(3.5rem, 6.4vw, 6.15rem)/.91 var(--serif);
+  letter-spacing: -.058em;
+}
+
+.auth-editorial p {
+  max-width: 28rem;
+  margin: 21px 0 0;
+  color: var(--muted);
+  font-size: 1rem;
+  line-height: 1.65;
+  text-wrap: pretty;
+}
+
+.auth-account {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  border-left: 1px solid var(--rule);
+  padding: 48px 0 48px clamp(24px, 5vw, 74px);
+}
+
+.auth-account-inner {
+  width: min(100%, 370px);
+}
+
+.auth-account h2 {
+  margin: 0 0 29px;
+  font: 400 clamp(2.25rem, 3.5vw, 3.4rem)/1 var(--serif);
+  letter-spacing: -.045em;
+}
+
+.auth-account fieldset {
+  min-inline-size: 0;
+  padding: 0;
+  margin: 0;
+  border: 0;
+}
+
+.auth-account .auth-submit {
+  display: flex;
+  width: 100%;
+  justify-content: space-between;
+  min-height: 48px;
+  padding-inline: 16px;
+  margin-top: 6px;
+}
+
+.auth-switch {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 7px;
+  margin: 17px 0 0;
+  color: var(--muted);
+  font-size: .875rem;
+}
+
+.auth-switch button {
+  min-height: 36px;
+  color: var(--accent);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-decoration-color: color-mix(in srgb, var(--accent) 45%, transparent);
+}
+
+.passbook-specimen {
+  position: relative;
+  isolation: isolate;
+  width: min(100%, 477px);
+  padding: 16px clamp(16px, 3vw, 32px) 13px;
+  background: var(--surface);
+  border: 1px solid var(--rule);
+  border-radius: 7px;
+  box-shadow: 4px 4px 0 -1px var(--paper), 4px 4px 0 var(--rule),
+    8px 8px 0 -1px var(--paper), 8px 8px 0 var(--rule);
+}
+
+.specimen-masthead {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--rule);
+  color: var(--muted);
+  font-size: .675rem;
+  font-weight: 600;
+  letter-spacing: .07em;
+  text-transform: uppercase;
+}
+
+.specimen-total {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  padding-block: 17px 13px;
+  font-size: .76rem;
+  color: var(--muted);
+}
+
+.specimen-total .amount {
+  color: var(--ink);
+  font-size: clamp(1.8rem, 3.2vw, 2.75rem);
+  line-height: 1;
+  letter-spacing: -.05em;
+}
+
+.specimen-entry {
+  display: grid;
+  grid-template-columns: 53px minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 8px;
+  padding-block: 9px;
+  border-top: 1px solid var(--rule);
+  font-size: .8rem;
+}
+
+.specimen-entry .amount { font-size: 1.125rem; }
+.specimen-entry .specimen-credit { color: var(--accent); }
+.specimen-date, .specimen-merchant small { color: var(--muted); font-size: .72rem; }
+.specimen-merchant { font-weight: 550; }
+.specimen-merchant small { display: block; margin-top: 1px; font-weight: 400; }
+
+@media (max-width: 760px) {
+  .auth-header { min-height: 66px; }
+  .auth-layout { grid-template-columns: 1fr; min-height: auto; }
+  .auth-intro { padding: 44px 0 26px; }
+  .auth-editorial h1 { font-size: clamp(3.15rem, 9vw, 4.6rem); }
+  .auth-editorial p { margin-top: 14px; }
+  .passbook-specimen { display: none; }
+  .auth-account { border-left: 0; border-top: 1px solid var(--rule); justify-items: start; padding: 29px 0 44px; }
+  .auth-account h2 { margin-bottom: 21px; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .passbook-specimen { animation: passbook-arrive .5s ease-out both; }
+}
+
+@keyframes passbook-arrive {
+  from { opacity: 0; transform: translateY(5px); }
+  to { opacity: 1; transform: translateY(0); }
+}
