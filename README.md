@@ -110,6 +110,8 @@ npm run typecheck
 | PATCH / DELETE | `/api/transactions/:id` | Edit (category edits teach the merchant rule) / delete |
 | GET | `/api/transactions/export.csv?month=` | CSV export |
 | POST | `/api/imports/text` · `/emails` · `/screenshots` | Import pasted alerts / `.eml` files / images |
+| GET | `/api/rules` | Learned merchant → category rules, newest first |
+| DELETE | `/api/rules/:merchantKey` | Forget one rule (future imports only; 404 if there is none) |
 | GET | `/api/summary?month=` | Month overview with budget status |
 | GET | `/api/recurring` | Detected recurring payments |
 | GET / PUT / DELETE | `/api/budgets` | Per-category monthly limits |
