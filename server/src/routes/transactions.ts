@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { CATEGORIES, MODES, MODE_LABELS } from '@ledgerline/shared';
 import { HttpError } from '../lib/errors.ts';
+import { rupees } from '../lib/money.ts';
 import { MerchantRule } from '../models/merchantRule.ts';
 import { Transaction, toDTO } from '../models/transaction.ts';
 import { merchantKey } from '../parsers/extract.ts';
@@ -9,7 +10,6 @@ import { categorize } from '../services/categorize.ts';
 import { monthRange } from '../services/insights.ts';
 
 export const MONTH = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, 'Use YYYY-MM');
-const rupees = z.number().positive().max(10_000_000).transform((r) => Math.round(r * 100)); // client sends ₹, we store paise
 
 const listQuery = z.object({
   month: MONTH.optional(),

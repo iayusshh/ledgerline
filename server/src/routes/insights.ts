@@ -2,13 +2,14 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { CATEGORIES } from '@ledgerline/shared';
 import { HttpError } from '../lib/errors.ts';
+import { rupees } from '../lib/money.ts';
 import { Budget } from '../models/budget.ts';
 import { monthSummary, recurringFor } from '../services/insights.ts';
 import { MONTH } from './transactions.ts';
 
 const budgetBody = z.object({
   category: z.enum(CATEGORIES),
-  limit: z.number().positive().max(10_000_000), // ₹
+  limit: rupees,
 });
 
 export function insightsRouter(): Router {
@@ -30,8 +31,7 @@ export function insightsRouter(): Router {
 
   // PUT = upsert: one budget per category.
   router.put('/budgets', async (req, res) => {
-    const { category, limit } = budgetBody.parse(req.body);
-    const limitPaise = Math.round(limit * 100);
+    const { category, limit: limitPaise } = budgetBody.parse(req.body);
     await Budget.updateOne({ userId: req.userId, category }, { limitPaise }, { upsert: true, runValidators: true });
     res.json({ budget: { category, limitPaise } });
   });
