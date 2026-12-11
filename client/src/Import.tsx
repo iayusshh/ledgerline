@@ -262,6 +262,33 @@ function ImportReceipt({ results, month, gmail }: { results: ImportResult[]; mon
   );
 }
 
+// Saving an alert as a file isn't something most people have done, so spell it out per mail app.
+function EmlSteps() {
+  return (
+    <details className="eml-steps">
+      <summary>How do I save an email as a file?</summary>
+      <h3>Gmail on a computer</h3>
+      <ol>
+        <li>Open the bank alert email.</li>
+        <li>Click the <strong>⋮</strong> (More) button next to Reply, at the top right of the message.</li>
+        <li>Choose <strong>Download message</strong>. Gmail saves a <code>.eml</code> file to your Downloads folder.</li>
+        <li>Repeat for each alert, then choose those files here (up to {MAX_FILES} at a time).</li>
+      </ol>
+      <p className="muted">
+        The Gmail phone app can’t download emails. Use gmail.com on a computer, or connect Gmail under the Gmail tab.
+      </p>
+      <h3>Outlook.com</h3>
+      <ol>
+        <li>Open the email, click <strong>…</strong> (More actions), then <strong>Save as</strong>.</li>
+      </ol>
+      <h3>Apple Mail</h3>
+      <ol>
+        <li>Select the email, then drag it from the message list to your desktop, or use <strong>File → Save As</strong> with the format set to Raw Message Source.</li>
+      </ol>
+    </details>
+  );
+}
+
 export function Import() {
   const [month] = useMonth();
   const [params] = useSearchParams();
@@ -388,6 +415,7 @@ export function Import() {
               onError={setFileError}
             />
           )}
+          {mode === 'emails' && <EmlSteps />}
           </motion.div>
           </AnimatePresence>
           {fileError && <p className="inline-error" role="alert">{fileError}</p>}
