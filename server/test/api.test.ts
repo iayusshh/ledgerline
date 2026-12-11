@@ -442,3 +442,69 @@ describe('budgets and summary', () => {
     expect((await request(app).get('/api/budgets').set(h)).body.budgets).toEqual([]);
   });
 });
+
+describe('all time and trends', () => {
+  // Dates relative to today, so the "last N months" window always contains them.
+  const thisMonth = new Date(Date.now() + 5.5 * 3_600_000).toISOString().slice(0, 7);
+  const monthsAgo = (n: number) => {
+    const d = new Date(`${thisMonth}-15T00:00:00Z`);
+    d.setUTCMonth(d.getUTCMonth() - n);
+    return d.toISOString().slice(0, 7);
+  };
+  const lastDay = (month: string) => new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5)), 0)).getUTCDate();
+  const add = (h: Record<string, string>, body: Record<string, unknown>) =>
+    request(app).post('/api/transactions').set(h).send({ direction: 'debit', category: 'Food', ...body });
+  const trends = async (h: Record<string, string>, query = '') => (await request(app).get(`/api/trends${query}`).set(h)).body;
+
+  it('lists every month when no month is given and exports them all', async () => {
+    const h = await signUp();
+    await add(h, { amount: 100, merchant: 'Chai', occurredAt: `${monthsAgo(14)}-03` });
+    await add(h, { amount: 200, merchant: 'Lunch', occurredAt: `${thisMonth}-01T09:00:00+05:30` });
+    const list = (await request(app).get('/api/transactions').set(h)).body.transactions;
+    expect(list.map((t: { merchant: string }) => t.merchant)).toEqual(['Lunch', 'Chai']);
+    const csv = await request(app).get('/api/transactions/export.csv').set(h);
+    expect(csv.headers['content-disposition']).toContain('ledgerline-all.csv');
+    expect(csv.text.split('\n')).toHaveLength(3);
+  });
+
+  it('returns exactly N IST months ending this month, oldest first, zero-filled', async () => {
+    const h = await signUp();
+    const body = await trends(h);
+    expect(body.months).toEqual([5, 4, 3, 2, 1, 0].map((n) => ({ month: monthsAgo(n), spentPaise: 0 })));
+    expect(body.categories).toEqual([]);
+    expect((await trends(h, '?months=1')).months).toEqual([{ month: thisMonth, spentPaise: 0 }]);
+    expect((await trends(h, '?months=12')).months).toHaveLength(12);
+  });
+
+  it('counts your share, debits only, by IST month, without card repayments or older months', async () => {
+    const h = await signUp();
+    const prev = monthsAgo(1);
+    await add(h, { amount: 450, merchant: 'Late dinner', occurredAt: `${prev}-${lastDay(prev)}T23:30:00+05:30` }); // 18:00 UTC, same day
+    await add(h, { amount: 999, merchant: 'Midnight snack', occurredAt: `${thisMonth}-01T00:10:00+05:30` }); // still last month in UTC
+    await add(h, { amount: 900, share: 300, merchant: 'Split dinner', occurredAt: `${prev}-10` });
+    await add(h, { amount: 5000, category: 'Card repayment', merchant: 'CRED', occurredAt: `${prev}-12` });
+    await add(h, { amount: 2000, category: 'Self transfer', merchant: 'Own account', occurredAt: `${prev}-12` });
+    await add(h, { amount: 700, category: 'Shopping', merchant: 'Amazon', occurredAt: `${prev}-14` });
+    await add(h, { amount: 50000, direction: 'credit', category: 'Income', merchant: 'Salary', occurredAt: `${prev}-01` });
+    await add(h, { amount: 123, merchant: 'Too old', occurredAt: `${monthsAgo(6)}-15` });
+
+    const { months, categories } = await trends(h);
+    expect(months.at(-1)).toEqual({ month: thisMonth, spentPaise: 99900 });
+    expect(months.at(-2)).toEqual({ month: prev, spentPaise: 45000 + 30000 + 70000 });
+    expect(months.slice(0, 4).every((m: { spentPaise: number }) => m.spentPaise === 0)).toBe(true);
+    expect(categories).toEqual(['Food', 'Shopping']); // most spent first, whatever the filter
+
+    const shopping = await trends(h, '?category=Shopping');
+    expect(shopping.months.at(-2)).toEqual({ month: prev, spentPaise: 70000 });
+    expect(shopping.months.at(-1).spentPaise).toBe(0);
+    expect(shopping.categories).toEqual(['Food', 'Shopping']);
+  });
+
+  it('validates months and category', async () => {
+    const h = await signUp();
+    for (const query of ['?months=0', '?months=13', '?months=two', '?months=2.5', '?category=Pets', '?category=Card%20repayment']) {
+      expect((await request(app).get(`/api/trends${query}`).set(h)).status, query).toBe(400);
+    }
+    expect((await request(app).get('/api/trends')).status).toBe(401);
+  });
+});
