@@ -13,6 +13,7 @@ export interface SourceText {
   sentAt: Date | null;
   hash: string;
   subject?: string;
+  attachmentNames?: string[]; // file names only: card statements name the card and date in the PDF's name
 }
 
 const sha256 = (data: string | Buffer) => createHash('sha256').update(data).digest('hex');
@@ -48,6 +49,7 @@ export async function fromEml(file: Buffer): Promise<SourceText> {
     sentAt: mail.date ?? null,
     hash: sha256(normalize(body).toLowerCase()), // body only: re-forwarded copies get new subjects
     subject: mail.subject,
+    attachmentNames: mail.attachments.flatMap((a) => (a.filename ? [a.filename] : [])),
   };
 }
 

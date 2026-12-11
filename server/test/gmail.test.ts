@@ -4,6 +4,7 @@ import request from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AUTO_SYNC_MS } from '@ledgerline/shared';
 import { createApp, gmailConfig } from '../src/app.ts';
+import { CardStatement } from '../src/models/cardStatement.ts';
 import { GmailLink } from '../src/models/gmailLink.ts';
 import { Transaction } from '../src/models/transaction.ts';
 import { syncDueLinks, syncProgress } from '../src/services/gmail.ts';
@@ -37,13 +38,21 @@ const LOOKALIKE = eml(
   'Rs.999.00 has been debited from account **1234 to VPA reward@ybl on 10-12-26.',
   'HDFC Bank Rewards <offers@hdfc-rewards.example>',
 );
+// A card statement mail: amounts, credit, card, but no transaction. Counted apart from alerts.
+const STATEMENT = eml(
+  'Your Axis Bank Neo Credit Card Statement ending XX42 - November 2026',
+  'Tue, 01 Dec 2026 10:00:00 +0530',
+  'Total Amount Due INR | Minimum Amount Due (INR) | Payment Due Date (DD-MM-YYYY)\n4810.75 Dr | 250 Dr | 19/12/2026',
+  'Axis Bank <cc.statements@axis.bank.in>',
+);
 const MESSAGES: Record<string, { raw: string; internalDate: string }> = {
   m0: { raw: Buffer.from(LOOKALIKE).toString('base64url'), internalDate: String(Date.parse('2026-12-10T04:30:00Z')) },
   m1: { raw: Buffer.from(UPI_ALERT).toString('base64url'), internalDate: String(Date.parse('2026-12-10T15:03:00Z')) },
   m2: { raw: Buffer.from(OTP_MAIL).toString('base64url'), internalDate: String(Date.parse('2026-12-11T03:30:00Z')) },
+  m3: { raw: Buffer.from(STATEMENT).toString('base64url'), internalDate: String(Date.parse('2026-12-01T04:30:00Z')) },
 };
 
-let google: { refreshFails: boolean; refreshes: number; queries: string[]; revoked: string[]; rateLimited: number };
+let google: { refreshFails: boolean; refreshes: number; queries: string[]; revoked: string[]; rateLimited: number; listed: string[] };
 const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
 
 const fakeFetch = vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
@@ -64,7 +73,7 @@ const fakeFetch = vi.fn(async (input: string | URL | Request, init?: RequestInit
   if (path === '/profile') return json(200, { emailAddress: 'asha@gmail.com' });
   if (path === '/messages') {
     google.queries.push(url.searchParams.get('q') ?? '');
-    return json(200, { messages: [{ id: 'm2' }, { id: 'm1' }, { id: 'm0' }] }); // Gmail lists newest first
+    return json(200, { messages: google.listed.map((id) => ({ id })) }); // Gmail lists newest first
   }
   if (google.rateLimited > 0) {
     google.rateLimited -= 1;
@@ -87,7 +96,7 @@ afterAll(async () => {
   await mem.stop();
 });
 beforeEach(async () => {
-  google = { refreshFails: false, refreshes: 0, queries: [], revoked: [], rateLimited: 0 };
+  google = { refreshFails: false, refreshes: 0, queries: [], revoked: [], rateLimited: 0, listed: ['m2', 'm1', 'm0'] };
   await Promise.all(Object.values(mongoose.connection.collections).map((c) => c.deleteMany({})));
 });
 
@@ -190,6 +199,15 @@ describe('gmail linking', () => {
     const sync = await syncAndWait(h);
     expect(sync.counts).toMatchObject({ created: 0, duplicate: 1 });
     expect(await Transaction.countDocuments()).toBe(1);
+  });
+
+  it('counts card statements on their own and files them under the card', async () => {
+    const h = await signUp();
+    await connectGmail(h);
+    google.listed = ['m1', 'm3'];
+    const sync = await syncAndWait(h);
+    expect(sync.counts).toEqual({ created: 1, merged: 0, duplicate: 0, statement: 1, failed: 0 });
+    expect(await CardStatement.find().lean()).toMatchObject([{ bank: 'Axis Bank', cardHint: '42', totalDuePaise: 481075, minDuePaise: 25000 }]);
   });
 
   it("waits out Gmail's rate limit instead of stopping the sync", async () => {

@@ -87,6 +87,7 @@
 .import-outcome-created { color: color-mix(in srgb, var(--credit) 80%, var(--ink)); background: color-mix(in srgb, var(--credit) 14%, transparent); }
 .import-outcome-merged { color: color-mix(in srgb, var(--violet) 75%, var(--ink)); background: color-mix(in srgb, var(--violet) 14%, transparent); }
 .import-outcome-duplicate { color: var(--muted); background: var(--surface); }
+.import-outcome-statement { color: color-mix(in srgb, var(--accent) 75%, var(--ink)); background: color-mix(in srgb, var(--accent) 14%, transparent); }
 .import-outcome-failed { color: color-mix(in srgb, var(--danger) 80%, var(--ink)); background: color-mix(in srgb, var(--danger) 12%, transparent); }
 .import-ledger-link { display: inline-flex; align-items: center; gap: 6px; width: fit-content; color: var(--accent); font-weight: 600; text-decoration: none; }
 .import-ledger-link:hover { text-decoration: underline; }
