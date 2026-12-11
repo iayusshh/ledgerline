@@ -130,3 +130,33 @@
   .overview-category { padding: 13px; }
   .overview-category-amount { font-size: 1.05rem; }
 }
+
+/* Last 6 months */
+.overview-trends { display: grid; gap: 14px; min-width: 0; } /* the chip row scrolls instead of widening the page */
+.overview-trends .overview-section-heading { margin-bottom: 0; flex-wrap: wrap; }
+.overview-trends-total { color: var(--muted); font-size: .88rem; }
+.overview-trends-total .amount { color: var(--ink); font-size: 1rem; }
+.trend-chips { display: flex; gap: 6px; min-width: 0; margin: 0; padding: 4px; border: 0; overflow-x: auto; scrollbar-width: none; }
+.trend-chips::-webkit-scrollbar { display: none; }
+.trend-chip { position: relative; flex: none; cursor: pointer; }
+.trend-chip > span:last-child {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 40px;
+  padding: 0 14px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  color: var(--muted);
+  font-size: .86rem;
+  font-weight: 580;
+  white-space: nowrap;
+  transition: color 200ms ease, border-color 200ms ease;
+}
+.trend-chip > span:last-child:has(.cat-art) { padding-left: 6px; }
+.trend-chip:hover > span:last-child { color: var(--ink); }
+.trend-chip[data-active] > span:last-child { border-color: transparent; color: var(--on-lime); }
+.trend-chip-pill { position: absolute; inset: 0; border-radius: 999px; background: var(--lime); box-shadow: inset 0 0 0 1.5px var(--lime-edge); }
+.trend-chip:has(:focus-visible) { outline: 2px solid var(--accent); outline-offset: 1px; border-radius: 999px; }
+.overview-trends .overview-chart[aria-busy="true"] { opacity: .6; transition: opacity 200ms ease; }

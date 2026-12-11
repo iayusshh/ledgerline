@@ -1,8 +1,8 @@
-import { QueryClient, useMutation, useQuery } from '@tanstack/react-query';
+import { keepPreviousData, QueryClient, useMutation, useQuery } from '@tanstack/react-query';
 import { useSyncExternalStore } from 'react';
 import {
   AUTO_SYNC_MS, type Category, type Direction, type GmailStatus, type GmailSync, type ImportResult, type Mode,
-  type MonthSummary, type RecurringItem, type TransactionDTO, type UserDTO,
+  type MonthSummary, type RecurringItem, type TransactionDTO, type Trends, type UserDTO,
 } from '@ledgerline/shared';
 
 const apiBase = (import.meta.env.VITE_API_URL || 'http://localhost:4000').replace(/\/+$/, '');
@@ -156,6 +156,14 @@ export function useSummary(month: string) {
   });
 }
 
+export function useTrends(category?: Category) {
+  return useQuery({
+    queryKey: ['trends', category ?? null],
+    queryFn: ({ signal }) => api<Trends>(`/trends?${new URLSearchParams(category ? { category } : {})}`, { signal }),
+    placeholderData: keepPreviousData, // the bars stay up and animate to the next category
+  });
+}
+
 export function useRecurring() {
   return useQuery({
     queryKey: ['recurring'],
@@ -168,6 +176,7 @@ export function invalidateLedger() {
     queryClient.invalidateQueries({ queryKey: ['transactions'] }),
     queryClient.invalidateQueries({ queryKey: ['summary'] }),
     queryClient.invalidateQueries({ queryKey: ['recurring'] }),
+    queryClient.invalidateQueries({ queryKey: ['trends'] }),
   ]);
 }
 

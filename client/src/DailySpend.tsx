@@ -3,12 +3,28 @@ import { Bar, BarChart, CartesianGrid, Cell, ResponsiveContainer, Tooltip, XAxis
 import type { MonthSummary } from '@ledgerline/shared';
 import { dateLabel, money } from './format';
 
-const compactMoney = new Intl.NumberFormat('en-IN', {
+export const compactMoney = new Intl.NumberFormat('en-IN', {
   style: 'currency',
   currency: 'INR',
   notation: 'compact',
   maximumFractionDigits: 1,
 });
+
+// Shared with the monthly trend chart so both tooltips look the same.
+export const chartTooltip = {
+  isAnimationActive: false,
+  formatter: (paise: unknown) => typeof paise === 'number' ? money(paise) : '—',
+  cursor: { fill: 'var(--accent-soft)', radius: 8 },
+  contentStyle: {
+    background: 'var(--surface)',
+    border: '1px solid var(--line)',
+    borderRadius: 14,
+    boxShadow: 'var(--shadow)',
+    color: 'var(--ink)',
+    fontSize: 13,
+  },
+  itemStyle: { color: 'var(--ink)' },
+};
 
 export function DailySpend({ month, daily }: Pick<MonthSummary, 'month' | 'daily'>) {
   const lastDay = new Date(`${month}-01T00:00:00Z`);
@@ -61,21 +77,7 @@ export function DailySpend({ month, daily }: Pick<MonthSummary, 'month' | 'daily
                   axisLine={false}
                   tickMargin={8}
                 />
-                <Tooltip
-                  isAnimationActive={false}
-                  labelFormatter={(day: unknown) => typeof day === 'string' ? formatDate(day) : ''}
-                  formatter={(paise: unknown) => typeof paise === 'number' ? money(paise) : '—'}
-                  cursor={{ fill: 'var(--accent-soft)', radius: 8 }}
-                  contentStyle={{
-                    background: 'var(--surface)',
-                    border: '1px solid var(--line)',
-                    borderRadius: 14,
-                    boxShadow: 'var(--shadow)',
-                    color: 'var(--ink)',
-                    fontSize: 13,
-                  }}
-                  itemStyle={{ color: 'var(--ink)' }}
-                />
+                <Tooltip {...chartTooltip} labelFormatter={(day: unknown) => typeof day === 'string' ? formatDate(day) : ''} />
                 <Bar dataKey="paise" name="Spent" radius={[6, 6, 6, 6]} maxBarSize={14} isAnimationActive={!reduce} animationDuration={900} animationEasing="ease-out">
                   {days.map(({ day, paise }) => (
                     <Cell key={day} fill={paise === peak && peak > 0 ? 'var(--peak)' : 'url(#daily-bar)'} />
