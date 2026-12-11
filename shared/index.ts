@@ -18,9 +18,16 @@ export const CATEGORIES = [
   'Cash',
   'Income',
   'Refunds',
+  'Card repayment',
+  'Self transfer',
   'Other',
 ] as const;
 export type Category = (typeof CATEGORIES)[number];
+
+// Money moving between the user's own accounts and cards. It is not spending or income, so the
+// month totals, breakdowns and budgets leave it out; card repayments get their own total instead.
+export const OUTSIDE_TOTALS: readonly Category[] = ['Card repayment', 'Self transfer'];
+export const BUDGET_CATEGORIES = CATEGORIES.filter((c) => !OUTSIDE_TOTALS.includes(c));
 
 export const MODES = ['upi', 'credit_card', 'debit_card', 'neft', 'imps', 'rtgs', 'netbanking', 'atm', 'cash', 'other'] as const;
 export type Mode = (typeof MODES)[number];
@@ -77,6 +84,7 @@ export interface MonthSummary {
   month: string; // YYYY-MM
   spentPaise: number;
   receivedPaise: number;
+  repaidPaise: number; // paid towards credit card bills (outside spent)
   previousSpentPaise: number;
   byCategory: { category: Category; paise: number }[];
   byMode: { mode: Mode; paise: number }[];

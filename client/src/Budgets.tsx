@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { Pencil, Plus, Trash2 } from 'lucide-react';
-import { CATEGORIES, type BudgetProgress, type Category } from '@ledgerline/shared';
+import { BUDGET_CATEGORIES, type BudgetProgress, type Category } from '@ledgerline/shared';
 import { ApiError, errorMessage, useDeleteBudget, useSaveBudget, useSummary } from './api';
 import { currentMonth, monthLabel } from './format';
 import { motion } from 'motion/react';
@@ -50,7 +50,7 @@ function BudgetForm({ existing, available, onClose }: BudgetFormProps) {
               aria-describedby={categoryError ? 'budget-category-error' : undefined}
               value={category}
               onChange={(event) => {
-                setCategory(CATEGORIES.find((item) => item === event.target.value) ?? '');
+                setCategory(BUDGET_CATEGORIES.find((item) => item === event.target.value) ?? '');
                 if (save.isError) save.reset();
               }}
             >
@@ -122,7 +122,7 @@ export function Budgets() {
   const summary = useSummary(month);
   const [dialog, setDialog] = useState<BudgetDialog | null>(null);
   const budgets = summary.data?.budgets ?? [];
-  const available = CATEGORIES.filter((category) => !budgets.some((budget) => budget.category === category));
+  const available = BUDGET_CATEGORIES.filter((category) => !budgets.some((budget) => budget.category === category));
   const openNew = () => { haptic(); setDialog({ kind: 'new' }); };
   const allOnTrack = budgets.length > 0 && budgets.every(({ status }) => status === 'ok');
   const close = () => setDialog(null);

@@ -35,6 +35,12 @@ function SpendingStatement({ summary }: { summary: MonthSummary }) {
           <dt>Received</dt>
           <dd><Money paise={summary.receivedPaise} /></dd>
         </dl>
+        {summary.repaidPaise > 0 && (
+          <dl className="overview-received overview-repaid">
+            <dt>Repaid to cards</dt>
+            <dd><Money paise={summary.repaidPaise} /></dd>
+          </dl>
+        )}
       </section>
       <DailySpend month={summary.month} daily={summary.daily} />
     </motion.div>
