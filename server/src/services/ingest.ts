@@ -1,8 +1,10 @@
 import type { Category, ImportResult, SourceKind } from '@ledgerline/shared';
+import { CardStatement } from '../models/cardStatement.ts';
 import { Transaction, toDTO } from '../models/transaction.ts';
 import { User } from '../models/user.ts';
 import { fallbackMerchant, merchantKey, minorDigits, parseAlert, type ParsedAlert } from '../parsers/extract.ts';
 import type { SourceText } from '../parsers/sources.ts';
+import { parseStatement, type ParsedStatement } from '../parsers/statements.ts';
 import { categorize, isCardRepayment, isOwnName } from './categorize.ts';
 import { inrRate } from './fx.ts';
 
@@ -18,6 +20,10 @@ const IST_OFFSET_MS = 330 * 60_000;
 export async function ingest(userId: string, name: string, kind: SourceKind, src: SourceText): Promise<ImportResult> {
   const seen = await Transaction.findOne({ userId, 'sources.hash': src.hash });
   if (seen) return { name, outcome: 'duplicate', message: 'Already imported', transaction: toDTO(seen) };
+
+  // A card statement mentions credits and amounts too; it goes under its card, not the ledger.
+  const statement = parseStatement(src.text, src.sender, src.subject ?? '', src.attachmentNames ?? []);
+  if (statement) return saveStatement(userId, name, src, statement);
 
   const parsed = parseAlert(src.text, src.sender);
   if (!parsed.ok) return { name, outcome: 'failed', message: parsed.reason };
@@ -122,4 +128,21 @@ async function ownAccountName(userId: string, a: ParsedAlert): Promise<string | 
   // ponytail: last-4 only; a payee account sharing the last 4 digits of one of the user's own would be misread
   if (a.counterpartyLast4 && (await Transaction.exists({ userId, accountLast4: a.counterpartyLast4 }))) return user.name;
   return null;
+}
+
+const istDay = new Intl.DateTimeFormat('en-IN', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata' });
+
+async function saveStatement(userId: string, name: string, src: SourceText, s: ParsedStatement): Promise<ImportResult> {
+  if (await CardStatement.exists({ userId, hash: src.hash })) return { name, outcome: 'duplicate', message: 'Already imported' };
+  // Axis, Kotak and SBI send the email the day the statement is generated; its date stands in.
+  const sent = (s.statementDate ?? src.sentAt ?? new Date()).getTime();
+  const statementDate = new Date(Math.floor((sent + IST_OFFSET_MS) / DAY_MS) * DAY_MS - IST_OFFSET_MS); // IST midnight
+  try {
+    await CardStatement.create({ ...s, userId, statementDate, hash: src.hash });
+  } catch (err) {
+    if ((err as { code?: number }).code === 11000) return { name, outcome: 'duplicate', message: 'Already imported' };
+    throw err;
+  }
+  const due = s.dueDate ? `, due ${istDay.format(s.dueDate)}` : '';
+  return { name, outcome: 'statement', message: `${s.bank} card ••${s.cardHint}${due}` };
 }
