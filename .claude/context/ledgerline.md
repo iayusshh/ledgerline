@@ -117,3 +117,12 @@ into feat/v2 and audit (tests + live browser run) before the next wave. Append a
   `feat/v2-accounts` (CardStatement + statement parser + Accounts dock tab with balances and cards).
 - Shared files several chunks touch: shared/index.ts (TransactionDTO), server/src/models/transaction.ts (+toDTO).
   Add only your own fields, in the order given in research-v2.md "Data model", so merges stay mechanical.
+- 2026-12-12 feat/v2-parsers: `balancePaise` (first "bal/balance"-labelled amount after the transaction amount, same
+  sentence; limit/lmt/outstanding/due excluded; merge fills it if missing). Foreign spends: curated ISO list
+  (`CURRENCIES` in extract.ts), minor digits via Intl, parser returns amountPaise 0 + foreignCurrency/foreignAmountMinor,
+  `services/fx.ts` calls Frankfurter (IST day), failure = failed "Couldn't get the exchange rate, try again", rows
+  needsReview. Bare "Card" + "spent"/"Avl Limit" now reads as credit_card; "using card" is a debit word.
+  `splitPaste` (sources.ts) splits per line when every non-empty line is a whole alert (blank lines between SMS
+  allowed). All six documented SMS shapes pass. 151 tests. Not verified: real SMS/foreign alert wording (all [R]);
+  live Frankfurter only checked by hand for USD (AED returns 404 on v1 = ECB set, so AED imports fail with the rate
+  message); merchants like "NETFLIX.COM" prettify to "Netflix.Com". README still says foreign spends are rejected.
