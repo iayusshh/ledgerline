@@ -31,7 +31,12 @@ sync produces the same body hash and shows as "Already imported".
 
 ## Search query
 `from:(bank.in OR <known .bank.in senders> OR <card issuers' older domains>) -from:(<marketing domains>)
-{debited credited debit credit spent transaction UPI} smaller:1M after:<epoch seconds>`
+(((debited OR credited OR debit OR credit OR spent OR transaction OR UPI) smaller:1M) OR subject:statement)
+after:<epoch seconds>`
+
+Card statement emails carry their PDF and run past 1 MB (ICICI ~2.2 MB, SBI Card ~1.5 MB, checked in the owner's
+inbox 2026-12-12), so `subject:statement` is exempt from the size cap; this exact shape was tried against the
+real inbox through the Gmail connector and returned both statements and the usual alerts.
 
 Both halves must match (owner's choice: fewest false hits). Gmail matches whole words, so both
 "debited" and "debit" are listed. `from:bank.in` matches every bank's `.bank.in` subdomain (confirmed live:

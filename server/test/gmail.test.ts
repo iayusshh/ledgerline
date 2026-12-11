@@ -177,7 +177,7 @@ describe('gmail linking', () => {
     });
     const [tx] = (await Transaction.find().lean());
     expect(tx).toMatchObject({ amountPaise: 41200, merchant: 'Swiggy', bank: 'HDFC Bank', utr: '434512345678' });
-    expect(google.queries[0]).toMatch(/^from:\(bank\.in OR .*\) \{debited .*\} smaller:1M after:\d+$/);
+    expect(google.queries[0]).toMatch(/^from:\(bank\.in OR .*\) \(\(\(debited OR .*\) smaller:1M\) OR subject:statement\) after:\d+$/);
     for (const domain of [' hdfcbank.net ', ' sbicard.com ', ' aexp.com ']) expect(google.queries[0]).toContain(domain);
     const firstAfter = Number(google.queries[0].match(/after:(\d+)/)![1]);
     expect(Date.now() / 1000 - firstAfter).toBeGreaterThan(89 * 86_400);
