@@ -5,6 +5,7 @@ import { errorMessage, useRecurring, useSummary, useTransactions } from './api';
 import { dateLabel, dayKey, money, monthLabel, todayKey } from './format';
 import { BudgetMeter, CategoryArt, Loading, Money, MonthControl, PageHeading, rise, softSpring, Status, useMonth } from './ui';
 import { DailySpend } from './DailySpend';
+import { AccountsSummary } from './Accounts';
 import type { MonthSummary } from '@ledgerline/shared';
 import './overview.css';
 
@@ -179,6 +180,7 @@ export function Overview() {
       ) : data && (
         <>
           <SpendingStatement summary={data} />
+          <AccountsSummary />
           <ReviewNudge month={month} />
           {!data.spentPaise && !data.receivedPaise && (
             <Status

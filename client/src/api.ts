@@ -1,7 +1,7 @@
 import { QueryClient, useMutation, useQuery } from '@tanstack/react-query';
 import { useSyncExternalStore } from 'react';
 import {
-  AUTO_SYNC_MS, type Category, type Direction, type GmailStatus, type GmailSync, type ImportResult, type Mode,
+  type AccountsOverview, AUTO_SYNC_MS, type Category, type Direction, type GmailStatus, type GmailSync, type ImportResult, type Mode,
   type MonthSummary, type RecurringItem, type TransactionDTO, type UserDTO,
 } from '@ledgerline/shared';
 
@@ -162,8 +162,16 @@ export function useRecurring() {
   });
 }
 
+export function useAccounts() {
+  return useQuery({
+    queryKey: ['accounts'],
+    queryFn: ({ signal }) => api<AccountsOverview>('/accounts', { signal }),
+  });
+}
+
 export function invalidateLedger() {
   return Promise.all([
+    queryClient.invalidateQueries({ queryKey: ['accounts'] }),
     queryClient.invalidateQueries({ queryKey: ['transactions'] }),
     queryClient.invalidateQueries({ queryKey: ['summary'] }),
     queryClient.invalidateQueries({ queryKey: ['recurring'] }),

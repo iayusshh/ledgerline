@@ -1,8 +1,9 @@
-import { ChartNoAxesColumn, Import as ImportIcon, LogOut, ReceiptText, Wallet } from 'lucide-react';
+import { ChartNoAxesColumn, Import as ImportIcon, Landmark, LogOut, ReceiptText, Wallet } from 'lucide-react';
 import { motion } from 'motion/react';
 import { lazy, Suspense, useEffect } from 'react';
 import { Link, Navigate, NavLink, Outlet, Route, Routes, useLocation, useSearchParams } from 'react-router';
 import { autoSyncGmail, errorMessage, setSession, useMe, useSessionToken } from './api';
+import { Accounts } from './Accounts';
 import { Auth } from './Auth';
 import { Budgets } from './Budgets';
 import { Import } from './Import';
@@ -18,6 +19,7 @@ const Overview = lazy(async () => {
 const pages = [
   { name: 'Overview', path: '/', icon: ChartNoAxesColumn },
   { name: 'Ledger', path: '/transactions', icon: ReceiptText },
+  { name: 'Accounts', path: '/accounts', icon: Landmark },
   { name: 'Import', path: '/import', icon: ImportIcon },
   { name: 'Budgets', path: '/budgets', icon: Wallet },
 ];
@@ -111,6 +113,7 @@ export function App() {
       <Route element={<SessionLayout />}>
         <Route index element={<Overview />} />
         <Route path="/transactions" element={<Transactions />} />
+        <Route path="/accounts" element={<Accounts />} />
         <Route path="/import" element={<Import />} />
         <Route path="/budgets" element={<Budgets />} />
         <Route path="*" element={<Navigate to="/" replace />} />
