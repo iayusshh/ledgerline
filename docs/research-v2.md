@@ -97,8 +97,8 @@ Consequences:
 ## Automatic sync
 
 - `services/gmail.ts` already has `startSync(cfg, userId, rescan)` that returns the running sync if any.
-- Server: one `setInterval` (3 h) started from `index.ts` only when Gmail is configured; each tick syncs every
-  connected user whose `lastSyncedAt` is older than 3 h, one at a time. `unref()` the timer; skip under tests.
+- Server: one `setInterval` (every 15 min, so no link waits up to 6 h) started from `index.ts` only when Gmail is
+  configured; each tick syncs every connected user whose `lastSyncedAt` is older than 3 h, one at a time. `unref()` the timer; skip under tests.
 - Client: on app load (signed in), if `GET /gmail` says connected and `lastSyncedAt` is older than 3 h and no sync is
   running, `POST /gmail/sync` silently; the Gmail tab shows progress as it does now.
 - Expired access (7-day testing mode) already surfaces as `sync.error`; the timer must not retry a dropped link.
@@ -145,7 +145,14 @@ change *your spending*. Card cycle totals use `amountPaise`.
   match, so the All time line is right past 500 entries.
 - **Trends** returns `categories` (spending categories in the window) alongside `months`, for the chip row.
 - **Gmail query:** statement emails carry their PDF and exceed 1 MB (ICICI ~2.2 MB, SBI Card ~1.5 MB), so
-  `subject:statement` is exempt from `smaller:1M`. Sync still downloads `format=raw`; attachment bytes are parsed in
+  `subject:(card statement)` is exempt from `smaller:1M` (a bare `subject:statement` pulled account statements too). Sync still downloads `format=raw`; attachment bytes are parsed in
   memory and dropped, only filenames are used (HDFC's card digits and statement date).
-- **Card mode:** a bare "Card" alert with "spent" or "Avl Limit" is read as a credit card.
+- **Card mode:** a bare "Card" alert with "spent" or "Avl Limit" is read as a credit card (HDFC's card SMS).
+- **Accounts:** a card bill paid from a bank account can read as `credit_card` with the account's digits, so a
+  `Card repayment` debit stays with the bank account. Debit-card digits are listed as an account only when the alert
+  printed a balance (otherwise every card would show up as an account with no balance).
+- **Exchange rate outages:** an alert whose rate can't be fetched fails without storing its hash; Gmail sync keeps
+  its cursor before that message (`RATE_UNAVAILABLE`), so the next sync retries it.
+- **Currencies:** only ones `fx.ts` can convert are read (ECB list plus the USD-pegged Gulf ones). KWD, LKR, NPR, BDT,
+  VND and TWD were dropped: no ECB rate, so they could never convert.
 - **Dates:** `extractDate` now reads full month names ("December 20, 2026"), needed for ICICI statements.

@@ -45,7 +45,14 @@ const STATEMENT = eml(
   'Total Amount Due INR | Minimum Amount Due (INR) | Payment Due Date (DD-MM-YYYY)\n4810.75 Dr | 250 Dr | 19/12/2026',
   'Axis Bank <cc.statements@axis.bank.in>',
 );
+// A card spend in dollars: the fake fetch has no exchange-rate API, so its rate is never available.
+const USD_ALERT = eml(
+  'Alert: transaction on your credit card',
+  'Wed, 09 Dec 2026 12:00:00 +0530',
+  'USD 12.99 spent on your HDFC Bank Credit Card XX1234 at NETFLIX.COM on 09-12-26.',
+);
 const MESSAGES: Record<string, { raw: string; internalDate: string }> = {
+  m4: { raw: Buffer.from(USD_ALERT).toString('base64url'), internalDate: String(Date.parse('2026-12-09T06:30:00Z')) },
   m0: { raw: Buffer.from(LOOKALIKE).toString('base64url'), internalDate: String(Date.parse('2026-12-10T04:30:00Z')) },
   m1: { raw: Buffer.from(UPI_ALERT).toString('base64url'), internalDate: String(Date.parse('2026-12-10T15:03:00Z')) },
   m2: { raw: Buffer.from(OTP_MAIL).toString('base64url'), internalDate: String(Date.parse('2026-12-11T03:30:00Z')) },
@@ -177,7 +184,7 @@ describe('gmail linking', () => {
     });
     const [tx] = (await Transaction.find().lean());
     expect(tx).toMatchObject({ amountPaise: 41200, merchant: 'Swiggy', bank: 'HDFC Bank', utr: '434512345678' });
-    expect(google.queries[0]).toMatch(/^from:\(bank\.in OR .*\) \(\(\(debited OR .*\) smaller:1M\) OR subject:statement\) after:\d+$/);
+    expect(google.queries[0]).toMatch(/^from:\(bank\.in OR .*\) \(\(\(debited OR .*\) smaller:1M\) OR subject:\(card statement\)\) after:\d+$/);
     for (const domain of [' hdfcbank.net ', ' sbicard.com ', ' aexp.com ']) expect(google.queries[0]).toContain(domain);
     const firstAfter = Number(google.queries[0].match(/after:(\d+)/)![1]);
     expect(Date.now() / 1000 - firstAfter).toBeGreaterThan(89 * 86_400);
@@ -208,6 +215,16 @@ describe('gmail linking', () => {
     const sync = await syncAndWait(h);
     expect(sync.counts).toEqual({ created: 1, merged: 0, duplicate: 0, statement: 1, failed: 0 });
     expect(await CardStatement.find().lean()).toMatchObject([{ bank: 'Axis Bank', cardHint: '42', totalDuePaise: 481075, minDuePaise: 25000 }]);
+  });
+
+  it('keeps the cursor before a spend whose exchange rate was unavailable, so the next sync retries it', async () => {
+    const h = await signUp();
+    await connectGmail(h);
+    google.listed = ['m1', 'm4']; // newest first: the dollar spend is older than the UPI alert
+    const sync = await syncAndWait(h);
+    expect(sync.counts).toMatchObject({ created: 1, failed: 1 });
+    expect(sync.failed).toEqual([{ name: 'Alert: transaction on your credit card', message: "Couldn't get the exchange rate, try again" }]);
+    expect((await GmailLink.findOne().lean())!.syncedThrough).toBeNull();
   });
 
   it("waits out Gmail's rate limit instead of stopping the sync", async () => {

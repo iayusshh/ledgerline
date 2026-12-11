@@ -9,6 +9,7 @@ import { categorize, isCardRepayment, isOwnName } from './categorize.ts';
 import { inrRate } from './fx.ts';
 
 const DAY_MS = 86_400_000;
+export const RATE_UNAVAILABLE = "Couldn't get the exchange rate, try again";
 const IST_OFFSET_MS = 330 * 60_000;
 
 // Import pipeline for one source (an email or a screenshot):
@@ -40,7 +41,7 @@ export async function ingest(userId: string, name: string, kind: SourceKind, src
   if (a.foreignCurrency && a.foreignAmountMinor) {
     const day = new Date((a.occurredAt ?? src.sentAt ?? new Date()).getTime() + IST_OFFSET_MS).toISOString().slice(0, 10);
     fxRate = await inrRate(a.foreignCurrency, day);
-    if (!fxRate) return { name, outcome: 'failed', message: "Couldn't get the exchange rate, try again" };
+    if (!fxRate) return { name, outcome: 'failed', message: RATE_UNAVAILABLE };
     a.amountPaise = Math.max(1, Math.round((a.foreignAmountMinor / 10 ** minorDigits(a.foreignCurrency)) * fxRate * 100));
   }
 

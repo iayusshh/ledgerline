@@ -4,7 +4,7 @@ import { HttpError } from '../lib/errors.ts';
 import { GmailLink } from '../models/gmailLink.ts';
 import { isBankSender, isMarketingSender, LEGACY_DOMAINS, MARKETING_DOMAINS } from '../parsers/banks.ts';
 import { fromEml } from '../parsers/sources.ts';
-import { ingest } from './ingest.ts';
+import { ingest, RATE_UNAVAILABLE } from './ingest.ts';
 
 // Gmail import: OAuth (server-side refresh token) + a search for bank alerts, each message fed through
 // the same .eml path as an upload. Plain fetch against Google's REST endpoints; see docs/research-gmail.md.
@@ -34,8 +34,9 @@ const ALERT_WORDS = ['debited', 'credited', 'debit', 'credit', 'spent', 'transac
 export function alertQuery(since: Date): string {
   const after = Math.floor(since.getTime() / 1000);
   // Alerts are small; card statements carry their PDF (ICICI's run past 2 MB), so they skip the size cap.
+  // Account and loan statements don't: parseStatement only reads subjects naming both card and statement.
   const alerts = `((${ALERT_WORDS.join(' OR ')}) smaller:1M)`;
-  return `from:(${SENDER_DOMAINS.join(' OR ')}) -from:(${MARKETING_DOMAINS.join(' OR ')}) (${alerts} OR subject:statement) after:${after}`;
+  return `from:(${SENDER_DOMAINS.join(' OR ')}) -from:(${MARKETING_DOMAINS.join(' OR ')}) (${alerts} OR subject:(card statement)) after:${after}`;
 }
 
 export function seal(plain: string, key: Buffer): string {
@@ -251,6 +252,7 @@ async function runSync(cfg: GmailConfig, userId: string, state: GmailSync): Prom
   state.total = ids.length;
 
   let newest = link.syncedThrough;
+  let held = false; // a spend waiting on an exchange rate: the cursor stays before it so the next sync retries it
   for (let i = 0; i < ids.length; i += BATCH) {
     // format=raw is the whole message, so fromEml also sees attachment file names (HDFC statements need the
     // PDF's name). Attachments are parsed in memory and dropped with the rest; nothing but names is used.
@@ -277,8 +279,9 @@ async function runSync(cfg: GmailConfig, userId: string, state: GmailSync): Prom
         state.failed.push({ name: result.name, message: result.message ?? '' });
       }
       state.done += 1;
+      held ||= result.message === RATE_UNAVAILABLE;
       const at = new Date(Number(message.internalDate));
-      if (!newest || at > newest) newest = at;
+      if (!held && (!newest || at > newest)) newest = at;
     }
     // updateOne, not save(): a disconnect during the sync must not be undone.
     await GmailLink.updateOne({ _id: link._id }, { syncedThrough: newest });
