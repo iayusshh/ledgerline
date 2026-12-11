@@ -175,6 +175,17 @@ describe('foreign-currency spends', () => {
     });
   });
 
+  it('converts dollar-pegged currencies the ECB lacks (AED) through the USD rate', async () => {
+    const h = await signUp();
+    const fetch = frankfurter(85);
+    vi.stubGlobal('fetch', fetch);
+    const text = 'AED 100.00 spent on your HDFC Bank Credit Card XX1234 at DUBAI MALL on 05-12-26.';
+    const res = await request(app).post('/api/imports/text').set(h).send({ text });
+    expect(String(fetch.mock.calls[0][0])).toBe('https://api.frankfurter.dev/v1/2026-12-05?base=USD&symbols=INR');
+    // 85 / 3.6725 = 23.1450 rupees per dirham
+    expect(res.body.results[0].transaction).toMatchObject({ amountPaise: 231450, foreignCurrency: 'AED', foreignAmountMinor: 10000 });
+  });
+
   it('stores nothing when the rate is unavailable, so trying again works', async () => {
     const h = await signUp();
     vi.stubGlobal('fetch', frankfurter(null));
