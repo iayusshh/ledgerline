@@ -50,6 +50,9 @@ payment arriving as an email and a screenshot is stored once, matched on the 12-
   ImportResult.outcome: created | merged (UTR match) | duplicate (same source hash) | failed (with message)
 - GET /summary?month=YYYY-MM -> MonthSummary (spent, received, previous month, byCategory, byMode, daily, budgets with ok/warn/over)
 - GET /recurring -> {recurring: RecurringItem[]}
+- GET /trends?months=1..12 (default 6)&category=<spending category> -> Trends {months: [{month, spentPaise}] oldest first,
+  zero-filled, ending this IST month; categories: spending categories in the window, most first, ignoring the filter}.
+  Share-aware, debits only, OUTSIDE_TOTALS excluded (and rejected as `category`, 400).
 - GET /budgets; PUT /budgets {category, limit(₹)} (upsert); DELETE /budgets/:category
 
 ## Layout
@@ -135,3 +138,11 @@ into feat/v2 and audit (tests + live browser run) before the next wave. Append a
   allowed). All six documented SMS shapes pass. 151 tests. Not verified: real SMS/foreign alert wording (all [R]);
   live Frankfurter only checked by hand for USD (AED returns 404 on v1 = ECB set, so AED imports fail with the rate
   message); merchants like "NETFLIX.COM" prettify to "Netflix.Com". README still says foreign spends are rejected.
+- 2026-12-12 feat/v2-search-trends: Ledger has a Month / All time switch (`?month=all`; useMonth reads it as the current
+  month elsewhere, so Overview/Import/Budgets are unaffected). All time sends no month, groups month -> day in one pass,
+  and the meta line adds the share-aware spent total (`spentIn` in Transactions.tsx, also used for day + month totals).
+  The list keeps the server's 500 cap ("Showing the latest 500"; totals then cover only those). CSV exports
+  `ledgerline-all.csv`. GET /trends + `Trends` type; the response also carries `categories` for the chip row (the
+  months-only shape couldn't tell the client which categories had spending). Overview "Last 6 months" card
+  (Trends.tsx) between the statement and the category columns: recharts bars, current month in `--peak`, lime chip
+  pill with layoutId, keepPreviousData while switching, `<details>` monthly table. 165 tests. Browser not run.
