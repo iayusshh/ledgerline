@@ -116,6 +116,9 @@ export interface GmailStatus {
   sync: GmailSync | null; // the running or most recent sync since the server started
 }
 
+// Connected mailboxes sync when the last sync is older than this: a server timer, and the web app on open.
+export const AUTO_SYNC_MS = 3 * 60 * 60 * 1000;
+
 // A sync runs in the background; the client polls GET /api/gmail for this.
 export interface GmailSync {
   running: boolean;

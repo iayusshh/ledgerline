@@ -1,5 +1,5 @@
 import { createCipheriv, createDecipheriv, randomBytes } from 'node:crypto';
-import type { GmailStatus, GmailSync, ImportResult } from '@ledgerline/shared';
+import { AUTO_SYNC_MS, type GmailStatus, type GmailSync, type ImportResult } from '@ledgerline/shared';
 import { HttpError } from '../lib/errors.ts';
 import { GmailLink } from '../models/gmailLink.ts';
 import { isBankSender, isMarketingSender, LEGACY_DOMAINS, MARKETING_DOMAINS } from '../parsers/banks.ts';
@@ -164,6 +164,7 @@ export async function disconnect(cfg: GmailConfig | null, userId: string): Promi
 // small instance, so it runs in the background and the client polls GET /api/gmail for this.
 // ponytail: in-process state, fine for one API instance; a restart drops it and the cursor resumes the work.
 const progress = new Map<string, GmailSync>();
+const finished = new WeakMap<GmailSync, Promise<void>>(); // settles when that sync stops
 const MAX_FAILED_LISTED = 100;
 
 export const syncProgress = (userId: string): GmailSync | null => progress.get(userId) ?? null;
@@ -190,7 +191,7 @@ export async function startSync(cfg: GmailConfig, userId: string, rescan = false
     progress.delete(userId);
     throw err;
   }
-  runSync(cfg, userId, state)
+  const run = runSync(cfg, userId, state)
     .catch(async (err) => {
       if (err instanceof AccessLost) {
         await GmailLink.deleteOne({ userId });
@@ -204,7 +205,30 @@ export async function startSync(cfg: GmailConfig, userId: string, rescan = false
       state.running = false;
       state.finishedAt = new Date().toISOString();
     });
+  finished.set(state, run);
   return state;
+}
+
+/**
+ * The server's timer: syncs every mailbox whose last sync finished more than AUTO_SYNC_MS ago (or never),
+ * one at a time to stay well inside Gmail's quota. A link whose access expired is deleted by its sync, so
+ * it isn't retried. One user's failure is logged and the rest still sync.
+ */
+export async function syncDueLinks(cfg: GmailConfig, now = new Date()): Promise<void> {
+  const due = await GmailLink.find(
+    { $or: [{ lastSyncedAt: null }, { lastSyncedAt: { $lt: new Date(now.getTime() - AUTO_SYNC_MS) } }] },
+    { userId: 1 },
+  ).sort({ lastSyncedAt: 1, _id: 1 }).lean();
+  for (const { userId } of due) {
+    const id = String(userId);
+    if (progress.get(id)?.running) continue; // the user started one; it moves the cursor all the same
+    try {
+      await finished.get(await startSync(cfg, id));
+    } catch (err) {
+      // 409: disconnected after the query above. Anything else is unexpected.
+      if (!(err instanceof HttpError && err.status === 409)) console.error('Scheduled Gmail sync failed', id, err);
+    }
+  }
 }
 
 async function runSync(cfg: GmailConfig, userId: string, state: GmailSync): Promise<void> {
