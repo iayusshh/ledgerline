@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { ArrowRight, LoaderCircle, RefreshCw } from 'lucide-react';
-import type { GmailSync } from '@ledgerline/shared';
+import { AUTO_SYNC_MS, type GmailSync } from '@ledgerline/shared';
 import {
   errorMessage, finishGmailConnect, invalidateLedger, useConnectGmail, useDisconnectGmail, useGmail, useSyncGmail,
 } from './api';
@@ -133,6 +133,7 @@ export function GmailImport({ onSynced }: { onSynced: (sync: GmailSync) => void 
         <div><dt>Connected as</dt><dd>{gmail.email}</dd></div>
         <div><dt>Last synced</dt><dd>{gmail.lastSyncedAt ? dateTimeLabel(gmail.lastSyncedAt) : 'Not yet'}</dd></div>
       </dl>
+      <p className="gmail-note muted">Syncs automatically every {AUTO_SYNC_MS / 3_600_000} hours.</p>
       {progress?.running && <SyncProgress sync={progress} />}
       {progress && !progress.running && !progress.error && progress.total === 0 && (
         <p className="gmail-note muted">No new bank alerts since the last sync.</p>
