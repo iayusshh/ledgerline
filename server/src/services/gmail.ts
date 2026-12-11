@@ -66,18 +66,33 @@ export function consentUrl(cfg: GmailConfig, state: string): string {
 // The user revoked access, or a Testing-mode token hit its 7-day expiry.
 class AccessLost extends Error {}
 
+const RETRY_DELAYS_MS = [500, 1_000, 2_000, 4_000, 8_000];
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+// Gmail's per-user quota answers 429, or 403 with a rate-limit reason; 5xx and timeouts are transient too.
+const isRetryable = (status: number, body: { error?: { errors?: { reason?: string }[] } }) =>
+  status === 429 || status >= 500 || (status === 403 && /ratelimit/i.test(body?.error?.errors?.[0]?.reason ?? ''));
+
 async function google<T>(url: string, init: RequestInit = {}): Promise<T> {
-  let res: Response;
-  try {
-    res = await fetch(url, { ...init, signal: AbortSignal.timeout(15_000) });
-  } catch {
+  for (let attempt = 0; ; attempt++) {
+    const retry = attempt < RETRY_DELAYS_MS.length;
+    let res: Response;
+    try {
+      res = await fetch(url, { ...init, signal: AbortSignal.timeout(15_000) });
+    } catch {
+      if (retry) { await sleep(RETRY_DELAYS_MS[attempt]); continue; }
+      throw new HttpError(502, "Gmail didn't respond. Try again in a minute.");
+    }
+    const body = await res.json().catch(() => ({}));
+    if (res.ok) return body as T;
+    if (body?.error === 'invalid_grant' || res.status === 401) throw new AccessLost();
+    if (retry && isRetryable(res.status, body)) {
+      const after = Number(res.headers.get('retry-after')) * 1000;
+      await sleep(Math.min(after || RETRY_DELAYS_MS[attempt], 30_000));
+      continue;
+    }
+    console.error('Google API error', res.status, url.split('?')[0], body?.error);
     throw new HttpError(502, "Gmail didn't respond. Try again in a minute.");
   }
-  const body = await res.json().catch(() => ({}));
-  if (res.ok) return body as T;
-  if (body?.error === 'invalid_grant' || res.status === 401) throw new AccessLost();
-  console.error('Google API error', res.status, url.split('?')[0], body?.error);
-  throw new HttpError(502, "Gmail didn't respond. Try again in a minute.");
 }
 
 const tokenRequest = (cfg: GmailConfig, params: Record<string, string>) =>

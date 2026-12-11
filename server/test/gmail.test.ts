@@ -39,7 +39,7 @@ const MESSAGES: Record<string, { raw: string; internalDate: string }> = {
   m2: { raw: Buffer.from(OTP_MAIL).toString('base64url'), internalDate: String(Date.parse('2026-12-11T03:30:00Z')) },
 };
 
-let google: { refreshFails: boolean; queries: string[]; revoked: string[] };
+let google: { refreshFails: boolean; queries: string[]; revoked: string[]; rateLimited: number };
 const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
 
 const fakeFetch = vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
@@ -61,6 +61,10 @@ const fakeFetch = vi.fn(async (input: string | URL | Request, init?: RequestInit
     google.queries.push(url.searchParams.get('q') ?? '');
     return json(200, { messages: [{ id: 'm2' }, { id: 'm1' }, { id: 'm0' }] }); // Gmail lists newest first
   }
+  if (google.rateLimited > 0) {
+    google.rateLimited -= 1;
+    return json(429, { error: { code: 429, errors: [{ reason: 'rateLimitExceeded' }] } });
+  }
   const message = MESSAGES[path.replace('/messages/', '')];
   return message ? json(200, message) : json(404, { error: { code: 404 } });
 });
@@ -78,7 +82,7 @@ afterAll(async () => {
   await mem.stop();
 });
 beforeEach(async () => {
-  google = { refreshFails: false, queries: [], revoked: [] };
+  google = { refreshFails: false, queries: [], revoked: [], rateLimited: 0 };
   await Promise.all(Object.values(mongoose.connection.collections).map((c) => c.deleteMany({})));
 });
 
@@ -181,6 +185,14 @@ describe('gmail linking', () => {
     const sync = await syncAndWait(h);
     expect(sync.counts).toMatchObject({ created: 0, duplicate: 1 });
     expect(await Transaction.countDocuments()).toBe(1);
+  });
+
+  it("waits out Gmail's rate limit instead of stopping the sync", async () => {
+    const h = await signUp();
+    await connectGmail(h);
+    google.rateLimited = 2;
+    const sync = await syncAndWait(h);
+    expect(sync).toMatchObject({ error: null, done: 3, counts: { created: 1 } });
   });
 
   it('returns the running sync instead of starting a second one', async () => {
