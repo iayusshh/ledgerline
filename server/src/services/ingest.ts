@@ -59,6 +59,7 @@ export async function ingest(userId: string, name: string, kind: SourceKind, src
       utr: a.utr,
       // OCR and unusual formats can misread fields; flag what the user should eyeball.
       needsReview: !named || !occurredAt || (kind === 'screenshot' && !a.utr),
+      balancePaise: a.balancePaise,
       sources: [source],
     });
     return { name, outcome: 'created', transaction: toDTO(created) };
@@ -84,6 +85,7 @@ async function mergeIntoExisting(
   // Emails carry the bank and account; screenshots carry the friendly payee name. Keep the best of both.
   existing.bank ??= a.bank;
   existing.accountLast4 ??= a.accountLast4;
+  existing.balancePaise ??= a.balancePaise;
   if (a.merchant && existing.needsReview) {
     existing.merchant = a.merchant;
     existing.merchantKey = merchantKey(a.merchant);

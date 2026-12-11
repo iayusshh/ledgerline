@@ -26,6 +26,7 @@ const transactionSchema = new Schema(
     utr: { type: String, default: null },
     note: { type: String, default: '', maxlength: 500 },
     needsReview: { type: Boolean, default: false },
+    balancePaise: { type: Number, default: null }, // the account's "Avl Bal" printed in the alert, after this transaction
     sources: { type: [sourceSchema], default: [] },
   },
   { timestamps: true },
@@ -58,6 +59,7 @@ export function toDTO(t: TransactionDoc): TransactionDTO {
     utr: t.utr ?? null,
     note: t.note,
     needsReview: t.needsReview,
+    balancePaise: t.balancePaise ?? null,
     sources: [...new Set(t.sources.map((s) => s.kind))],
   };
 }

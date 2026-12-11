@@ -61,6 +61,7 @@ export interface TransactionDTO {
   utr: string | null;
   note: string;
   needsReview: boolean;
+  balancePaise: number | null; // account balance printed in the alert, after this transaction
   sources: SourceKind[];
 }
 
