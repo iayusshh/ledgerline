@@ -263,7 +263,7 @@ describe('budgets and summary', () => {
     const res = await request(app).post('/api/imports/text').set(h).send({ text: alerts.join('\n---\n') });
     expect(res.body.results.map((r: { transaction?: { category: string; merchant: string } }) => [r.transaction?.category, r.transaction?.merchant])).toEqual([
       ['Card repayment', 'CRED Club'],
-      ['Card repayment', 'Credit card credit'],
+      ['Card repayment', 'Card bill payment'],
       ['Self transfer', 'Asha Rao'],
       ['Food', 'Swiggy'],
     ]);
