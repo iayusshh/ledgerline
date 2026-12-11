@@ -1,4 +1,3 @@
-import { AUTO_SYNC_MS } from '@ledgerline/shared';
 import { createApp, gmailConfig } from './app.ts';
 import { loadEnv } from './config/env.ts';
 import { connectDb } from './db.ts';
@@ -18,5 +17,5 @@ if (gmail) {
     syncDueLinks(gmail).catch((err) => console.error('Scheduled Gmail sync failed', err));
   };
   setTimeout(tick, 60_000).unref();
-  setInterval(tick, AUTO_SYNC_MS).unref();
+  setInterval(tick, 15 * 60_000).unref(); // a link is due AUTO_SYNC_MS after its last sync, not on this beat
 }

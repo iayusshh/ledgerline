@@ -107,6 +107,27 @@ describe('GET /api/accounts', () => {
     ]);
   });
 
+  it('keeps a card bill paid from a bank account with that account, not as a card', async () => {
+    // "debited from A/c XX9999 towards HDFC Bank Credit Card" reads as credit_card mode with the account's digits
+    const { h, userId } = await signUp();
+    await tx(userId, {
+      bank: 'HDFC Bank', accountLast4: '9999', mode: 'credit_card', category: 'Card repayment', merchant: 'Credit card payment',
+      amountPaise: 500000, balancePaise: 1200000, occurredAt: ist('2026-12-10T10:00:00'),
+    });
+    const body = await accounts(h);
+    expect(body.cards).toEqual([]);
+    expect(body.accounts).toMatchObject([{ last4: '9999', balancePaise: 1200000 }]);
+  });
+
+  it('lists a debit card only when its alert printed a balance', async () => {
+    const { h, userId } = await signUp();
+    await tx(userId, { bank: 'HDFC Bank', accountLast4: '1234', balancePaise: 50000, occurredAt: ist('2026-12-01T10:00:00') });
+    await tx(userId, { bank: 'HDFC Bank', accountLast4: '5678', mode: 'debit_card', occurredAt: ist('2026-12-02T10:00:00') });
+    expect((await accounts(h)).accounts.map((a: { last4: string }) => a.last4)).toEqual(['1234']);
+    await tx(userId, { bank: 'HDFC Bank', accountLast4: '5678', mode: 'debit_card', balancePaise: 7000, occurredAt: ist('2026-12-03T10:00:00') });
+    expect((await accounts(h)).accounts.map((a: { last4: string }) => a.last4)).toEqual(['5678', '1234']);
+  });
+
   it('runs a card cycle from the day after its latest statement, at full amounts', async () => {
     const { h, userId } = await signUp();
     const card = { bank: 'Axis Bank', accountLast4: '9942', mode: 'credit_card' };

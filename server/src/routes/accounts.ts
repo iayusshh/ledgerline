@@ -21,7 +21,7 @@ export async function accountsFor(userId: string, now = new Date()): Promise<Acc
   const [txs, statements] = await Promise.all([
     Transaction.find(
       { userId, accountLast4: { $type: 'string' } },
-      { bank: 1, accountLast4: 1, mode: 1, direction: 1, amountPaise: 1, balancePaise: 1, occurredAt: 1 },
+      { bank: 1, accountLast4: 1, mode: 1, direction: 1, category: 1, amountPaise: 1, balancePaise: 1, occurredAt: 1 },
     ).sort({ occurredAt: -1 }).lean(),
     CardStatement.find({ userId }).sort({ statementDate: -1 }).lean(),
   ]);
@@ -32,12 +32,15 @@ export async function accountsFor(userId: string, now = new Date()): Promise<Acc
     const bank = t.bank ?? null;
     const last4 = t.accountLast4!;
     const key = `${bank}|${last4}`;
-    if (t.mode === 'credit_card') {
+    // A bill paid from a bank account reads "credit card" but names the account: it belongs to the account.
+    if (t.mode === 'credit_card' && !(t.direction === 'debit' && t.category === 'Card repayment')) {
       if (!cards.has(key)) cards.set(key, { bank, digits: last4, txs: [], statements: [] });
       cards.get(key)!.txs.push(t);
       continue;
     }
     let account = accounts.get(key);
+    // A debit card's digits aren't the account's: list them only when the alert printed a balance.
+    if (!account && t.mode === 'debit_card' && t.balancePaise == null) continue;
     if (!account) accounts.set(key, account = { bank, last4, balancePaise: null, balanceAt: null, lastActivityAt: t.occurredAt.toISOString() });
     if (account.balancePaise === null && t.balancePaise != null) {
       account.balancePaise = t.balancePaise;

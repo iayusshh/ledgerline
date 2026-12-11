@@ -78,9 +78,10 @@ export function extractAmount(text: string): number | null {
   return findAmount(text)?.paise ?? null;
 }
 
-// Currencies a card spend abroad or on a foreign site is likely to show. Rupees always win when present.
+// Currencies a card spend abroad or on a foreign site is likely to show, limited to those services/fx.ts can
+// convert (ECB rates, plus the USD-pegged Gulf ones). Rupees always win when present.
 const CURRENCIES = new Set(
-  'USD EUR GBP AED SGD AUD CAD CHF JPY CNY HKD NZD SEK NOK DKK THB MYR IDR PHP KRW ZAR SAR QAR OMR KWD BHD LKR NPR BDT TRY BRL MXN PLN CZK HUF ILS ISK RON VND TWD'.split(' '),
+  'USD EUR GBP AED SGD AUD CAD CHF JPY CNY HKD NZD SEK NOK DKK THB MYR IDR PHP KRW ZAR SAR QAR OMR BHD TRY BRL MXN PLN CZK HUF ILS ISK RON'.split(' '),
 );
 const FOREIGN_MONEY = /(?<![A-Za-z0-9])([A-Z]{3})\s?([0-9][0-9,]*(?:\.[0-9]{1,3})?)(?![\d])/g;
 
