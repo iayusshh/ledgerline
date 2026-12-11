@@ -177,6 +177,29 @@ describe('merchant rules', () => {
     return created.body.transaction.id as string;
   }
 
+  it('never learns a category from a placeholder name like "UPI payment"', async () => {
+    const h = await signUp();
+    const alert = (utr: string) =>
+      `Rs 2,000.00 debited from your A/c XX1234 on 05-12-26 via UPI. UPI Ref No ${utr}.`;
+    const first = (await request(app).post('/api/imports/text').set(h).send({ text: alert('634512345678') })).body.results[0].transaction;
+    expect(first.merchant).toBe('UPI payment');
+
+    const patched = await request(app).patch(`/api/transactions/${first.id}`).set(h)
+      .send({ category: 'Self transfer', applyToMerchant: true });
+    expect(patched.body.transaction).toMatchObject({ category: 'Self transfer', needsReview: false });
+    expect((await request(app).get('/api/rules').set(h)).body.rules).toEqual([]);
+
+    // the next unnamed UPI payment is not filed as a self transfer
+    const next = (await request(app).post('/api/imports/text').set(h).send({ text: alert('634599999999') })).body.results[0].transaction;
+    expect(next).toMatchObject({ merchant: 'UPI payment', category: 'Other' });
+
+    // renaming to a real payee in the same edit still teaches the rule
+    await request(app).patch(`/api/transactions/${next.id}`).set(h).send({ merchant: 'Ramesh Tiffin', category: 'Food' });
+    expect((await request(app).get('/api/rules').set(h)).body.rules).toEqual([
+      { merchantKey: 'rameshtiffin', category: 'Food', updatedAt: expect.any(String) },
+    ]);
+  });
+
   it('lists the rules the app has learned, newest first', async () => {
     const h = await signUp();
     await teach(h, 'Ramesh Tiffin', 'Food');

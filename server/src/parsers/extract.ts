@@ -1,4 +1,4 @@
-import type { Direction, Mode } from '@ledgerline/shared';
+import { MODE_LABELS, type Direction, type Mode } from '@ledgerline/shared';
 import { ISSUERS, senderDomain } from './banks.ts';
 
 // Field extractors for Indian bank alerts and UPI app receipts.
@@ -229,6 +229,26 @@ export function extractBank(text: string, sender = ''): string | null {
 /** Key used to group a merchant across transactions and to learn category rules. */
 export function merchantKey(merchant: string): string {
   return merchant.toLowerCase().replace(/@.*/, '').replace(/[^a-z]/g, '').slice(0, 40) || 'unknown';
+}
+
+// No trustworthy payee name: name the other account if the alert shows it, never guess from prose.
+export function fallbackMerchant(a: Pick<ParsedAlert, 'counterpartyLast4' | 'mode' | 'direction'>): string {
+  if (a.counterpartyLast4) return `A/c ••${a.counterpartyLast4}`;
+  const label = a.mode === 'other' ? 'Bank' : MODE_LABELS[a.mode];
+  return `${label} ${a.direction === 'credit' ? 'credit' : 'payment'}`;
+}
+
+const PLACEHOLDER_LABELS = [...Object.values(MODE_LABELS), 'Bank', 'Card bill'].map((l) => l.toLowerCase());
+
+/**
+ * Names the importer makes up when an alert names no payee ("UPI payment", "A/c ••1234", "Card bill
+ * payment"). Many unrelated payments share them, so a category is never learned from one.
+ */
+export function isPlaceholderMerchant(name: string): boolean {
+  const n = name.trim().toLowerCase();
+  if (/^a\/c ••\d{4}$/.test(n)) return true;
+  const m = n.match(/^(.+) (payment|credit)$/);
+  return m !== null && PLACEHOLDER_LABELS.includes(m[1]);
 }
 
 // Messages that mention an amount but are not a completed payment.

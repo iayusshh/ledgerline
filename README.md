@@ -31,6 +31,7 @@ payment. An email and a screenshot of the same payment become **one** transactio
   merchant, date (IST), bank, account last-4 and UPI reference.
 - **Rejects non-payments:** OTPs, e-mandate reminders, declined transactions and EMI offers are not saved.
 - **Learns categories:** re-categorise a merchant once, and future imports follow (optionally re-tags past payments too).
+  Placeholder names for alerts without a payee ("UPI payment", "A/c ••1234") never teach a rule.
 - **Monthly overview:** spent vs received, change vs last month, by category, by payment mode, daily spend.
   Credit card bill payments (CRED included) and transfers between your own accounts are kept out of spent and
   received; card repayments show as their own "Repaid to cards" figure.
