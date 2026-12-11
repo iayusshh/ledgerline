@@ -291,17 +291,17 @@ export function Transactions() {
             action={<button type="button" className="button" onClick={() => void entries.refetch()}>Try again</button>}
           />
         )}
-        {entries.isSuccess && (entries.data.length > 0 ? (
+        {entries.isSuccess && (entries.data.count > 0 ? (
           <>
             <div className="transaction-list-meta">
               <p className="muted" role="status">
-                {entries.data.length === 500 ? 'Showing the latest ' : ''}
-                {entries.data.length} {entries.data.length === 1 ? 'entry' : 'entries'}
-                {allTime && <> · <span className="amount transaction-list-spent">{money(spentIn(entries.data))}</span> spent</>}
+                {entries.data.count} {entries.data.count === 1 ? 'entry' : 'entries'}
+                {allTime && <> · <span className="amount transaction-list-spent">{money(entries.data.spentPaise)}</span> spent</>}
+                {entries.data.transactions.length < entries.data.count && <> · showing the latest {entries.data.transactions.length}</>}
               </p>
               {filtered && <button type="button" className="button button-quiet" onClick={clearFilters}>Clear filters</button>}
             </div>
-            <TransactionList entries={entries.data} byMonth={allTime} onEdit={(entry) => setEditor({ entry })} />
+            <TransactionList entries={entries.data.transactions} byMonth={allTime} onEdit={(entry) => setEditor({ entry })} />
           </>
         ) : (
           <Status

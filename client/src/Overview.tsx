@@ -58,7 +58,7 @@ function ReviewNudge({ month }: { month: string }) {
       </p>
     );
   }
-  const count = review.data?.length ?? 0;
+  const count = review.data?.count ?? 0;
   if (!count) return null;
   const label = count === 500 ? '500+ transactions to review' : `${count} to review`;
 

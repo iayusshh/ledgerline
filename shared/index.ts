@@ -69,6 +69,13 @@ export interface TransactionDTO {
   sources: SourceKind[];
 }
 
+// GET /transactions: at most 500 rows, newest first; count and spentPaise cover every match.
+export interface TransactionList {
+  transactions: TransactionDTO[];
+  count: number;
+  spentPaise: number; // debits at your share, card repayments and self transfers left out
+}
+
 export type ImportOutcome = 'created' | 'merged' | 'duplicate' | 'failed';
 
 export interface ImportResult {

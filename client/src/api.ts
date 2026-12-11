@@ -2,7 +2,7 @@ import { keepPreviousData, QueryClient, useMutation, useQuery } from '@tanstack/
 import { useSyncExternalStore } from 'react';
 import {
   AUTO_SYNC_MS, type Category, type Direction, type GmailStatus, type GmailSync, type ImportResult, type Mode,
-  type MonthSummary, type RecurringItem, type TransactionDTO, type Trends, type UserDTO,
+  type MonthSummary, type RecurringItem, type TransactionDTO, type TransactionList, type Trends, type UserDTO,
 } from '@ledgerline/shared';
 
 const apiBase = (import.meta.env.VITE_API_URL || 'http://localhost:4000').replace(/\/+$/, '');
@@ -145,7 +145,7 @@ export function useTransactions({ month, category, mode, direction, q, review }:
   if (review) params.set('review', 'true');
   return useQuery({
     queryKey: ['transactions', params.toString()],
-    queryFn: async ({ signal }) => (await api<{ transactions: TransactionDTO[] }>(`/transactions?${params}`, { signal })).transactions,
+    queryFn: ({ signal }) => api<TransactionList>(`/transactions?${params}`, { signal }),
   });
 }
 
