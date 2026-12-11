@@ -60,6 +60,7 @@ export interface TransactionDTO {
   accountLast4: string | null;
   utr: string | null;
   note: string;
+  sharePaise: number | null; // your part of a split debit; null = the whole amount is yours
   needsReview: boolean;
   sources: SourceKind[];
 }

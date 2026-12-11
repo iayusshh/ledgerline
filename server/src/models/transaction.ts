@@ -25,6 +25,8 @@ const transactionSchema = new Schema(
     accountLast4: { type: String, default: null },
     utr: { type: String, default: null },
     note: { type: String, default: '', maxlength: 500 },
+    // Your part of a split payment; null = the whole amount is yours. Spending totals use this instead of amountPaise.
+    sharePaise: { type: Number, default: null, min: 1, validate: (v: number | null) => v === null || Number.isInteger(v) },
     needsReview: { type: Boolean, default: false },
     sources: { type: [sourceSchema], default: [] },
   },
@@ -57,6 +59,7 @@ export function toDTO(t: TransactionDoc): TransactionDTO {
     accountLast4: t.accountLast4 ?? null,
     utr: t.utr ?? null,
     note: t.note,
+    sharePaise: t.sharePaise ?? null,
     needsReview: t.needsReview,
     sources: [...new Set(t.sources.map((s) => s.kind))],
   };

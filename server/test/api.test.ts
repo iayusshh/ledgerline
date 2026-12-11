@@ -250,6 +250,64 @@ describe('merchant rules', () => {
   });
 });
 
+describe('splits: only your share counts', () => {
+  const add = (h: Record<string, string>, body: Record<string, unknown>) =>
+    request(app).post('/api/transactions').set(h).send({ direction: 'debit', category: 'Food', ...body });
+
+  it('counts only your share in spent, categories, modes, daily, previous month and budgets', async () => {
+    const h = await signUp();
+    await request(app).put('/api/budgets').set(h).send({ category: 'Food', limit: 500 });
+    const dinner = await add(h, { amount: 900, share: 300, merchant: 'Dinner', occurredAt: '2026-12-05' });
+    expect(dinner.status).toBe(201);
+    expect(dinner.body.transaction).toMatchObject({ amountPaise: 90000, sharePaise: 30000 });
+    await add(h, { amount: 200, merchant: 'Chai', occurredAt: '2026-12-05' });
+    await add(h, { amount: 1000, share: 250, merchant: 'Pizza', occurredAt: '2026-11-20' });
+
+    const s = (await request(app).get('/api/summary?month=2026-12').set(h)).body;
+    expect(s).toMatchObject({ spentPaise: 50000, previousSpentPaise: 25000 });
+    expect(s.byCategory).toEqual([{ category: 'Food', paise: 50000 }]);
+    expect(s.byMode).toEqual([{ mode: 'cash', paise: 50000 }]);
+    expect(s.daily).toEqual([{ day: '2026-12-05', paise: 50000 }]);
+    expect(s.budgets).toEqual([{ category: 'Food', limitPaise: 50000, spentPaise: 50000, status: 'over' }]);
+  });
+
+  it('exports your share in its own column, empty when not split', async () => {
+    const h = await signUp();
+    await add(h, { amount: 900, share: 300, merchant: 'Dinner', occurredAt: '2026-12-05' });
+    await add(h, { amount: 200, merchant: 'Chai', occurredAt: '2026-12-06' });
+    const [header, split, whole] = (await request(app).get('/api/transactions/export.csv?month=2026-12').set(h)).text.split('\n');
+    const col = header.split(',').indexOf('Your share (INR)');
+    expect(col).toBeGreaterThan(header.split(',').indexOf('Amount (INR)'));
+    expect(split.split(',')[col]).toBe('300.00');
+    expect(whole.split(',')[col]).toBe('');
+  });
+
+  it('validates the share: debits only, above zero, at most the amount', async () => {
+    const h = await signUp();
+    const t = (await add(h, { amount: 900, merchant: 'Dinner', occurredAt: '2026-12-05' })).body.transaction;
+    const patch = (body: Record<string, unknown>) => request(app).patch(`/api/transactions/${t.id}`).set(h).send(body);
+
+    for (const share of [0, -5, 0.001, 900.01, 'half']) expect((await patch({ share })).status).toBe(400);
+    expect((await add(h, { amount: 100, share: 50, direction: 'credit', merchant: 'Refund', occurredAt: '2026-12-05' })).status).toBe(400);
+
+    expect((await patch({ share: 450.5 })).body.transaction.sharePaise).toBe(45050);
+    const tooLow = await patch({ amount: 400 });
+    expect(tooLow.status).toBe(400);
+    expect(tooLow.body.error).toMatch(/less than your share/);
+    expect((await patch({ amount: 400, share: 200 })).body.transaction).toMatchObject({ amountPaise: 40000, sharePaise: 20000 });
+    expect((await patch({ share: null })).body.transaction.sharePaise).toBeNull();
+  });
+
+  it('refuses a share on a credit', async () => {
+    const h = await signUp();
+    const t = (await add(h, { amount: 500, direction: 'credit', merchant: 'Refund', occurredAt: '2026-12-05' })).body.transaction;
+    expect(t.sharePaise).toBeNull();
+    const res = await request(app).patch(`/api/transactions/${t.id}`).set(h).send({ share: 100 });
+    expect(res.status).toBe(400);
+    expect(res.body.error).toMatch(/only.*payments you made/i);
+  });
+});
+
 describe('budgets and summary', () => {
   it('totals the month by IST calendar and flags budgets at 80% and 100%', async () => {
     const h = await signUp();

@@ -5,6 +5,8 @@ import { Transaction } from '../models/transaction.ts';
 
 const IST = '+05:30';
 const DAY_MS = 86_400_000;
+// Spending counts only your share of a split payment. Shares exist on debits only, so credits sum the full amount.
+const SPENT = { $ifNull: ['$sharePaise', '$amountPaise'] };
 
 /** "2026-12" -> [start, end) as instants, using Indian calendar months. */
 export function monthRange(month: string): [Date, Date] {
@@ -35,16 +37,16 @@ export async function monthSummary(userId: string, month: string): Promise<Month
         // Everything below counts spending and income only, not money moved between own accounts.
         totals: [
           { $match: { category: { $nin: OUTSIDE_TOTALS } } },
-          { $group: { _id: '$direction', paise: { $sum: '$amountPaise' } } },
+          { $group: { _id: '$direction', paise: { $sum: SPENT } } },
         ],
         byCategory: [
           { $match: { direction: 'debit', category: { $nin: OUTSIDE_TOTALS } } },
-          { $group: { _id: '$category', paise: { $sum: '$amountPaise' } } },
+          { $group: { _id: '$category', paise: { $sum: SPENT } } },
           { $sort: { paise: -1 } },
         ],
         byMode: [
           { $match: { direction: 'debit', category: { $nin: OUTSIDE_TOTALS } } },
-          { $group: { _id: '$mode', paise: { $sum: '$amountPaise' } } },
+          { $group: { _id: '$mode', paise: { $sum: SPENT } } },
           { $sort: { paise: -1 } },
         ],
         daily: [
@@ -52,7 +54,7 @@ export async function monthSummary(userId: string, month: string): Promise<Month
           {
             $group: {
               _id: { $dateToString: { format: '%Y-%m-%d', date: '$occurredAt', timezone: IST } },
-              paise: { $sum: '$amountPaise' },
+              paise: { $sum: SPENT },
             },
           },
           { $sort: { _id: 1 } },
@@ -62,7 +64,7 @@ export async function monthSummary(userId: string, month: string): Promise<Month
   ]);
   const [prev] = await Transaction.aggregate([
     { $match: { userId: uid, direction: 'debit', category: { $nin: OUTSIDE_TOTALS }, occurredAt: { $gte: prevStart, $lt: start } } },
-    { $group: { _id: null, paise: { $sum: '$amountPaise' } } },
+    { $group: { _id: null, paise: { $sum: SPENT } } },
   ]);
 
   const total = (dir: string) => facets.totals.find((t: { _id: string }) => t._id === dir)?.paise ?? 0;
