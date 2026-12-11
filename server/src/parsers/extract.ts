@@ -56,7 +56,10 @@ export function extractAmount(text: string): number | null {
   }
   // SBI UPI alerts omit the currency: "A/C X1234 debited by 412.0 on date 10Dec26"
   const bare = text.match(/(?:debited|credited|spent|sent|paid|received)\s+(?:by|for|of|with)?\s*([0-9][0-9,]*\.[0-9]{1,2})\b/i);
-  return bare ? toPaise(bare[1]) : null;
+  if (bare) return toPaise(bare[1]);
+  // OCR can drop a large "₹" glyph entirely, leaving the receipt's "Amount" label over a bare number (Paytm)
+  const labelled = text.match(/\bamount\s*:?\s*\n?\s*([0-9][0-9,]*(?:\.[0-9]{1,2})?)(?![\d,])/i);
+  return labelled ? toPaise(labelled[1]) : null;
 }
 
 const DEBIT_WORDS = /\b(debited|debit|spent|sent|paid|withdrawn|used|using your|done at|completed|purchase|charged|transferred to|payment of)\b/i;
@@ -178,7 +181,7 @@ const MERCHANT_PATTERNS: RegExp[] = [
   /\b(?:at|towards|on account of)\s+\.*([A-Za-z0-9][\w &.'*\-/]{1,60}?)\s+on\b/i, // cards: at AMAZON on
   /\bon \d[\w\-/]+ on ([A-Za-z][\w &.'\-]{1,40}?)(?:\.|\s+Avl|$)/i, // ICICI card SMS: on 06-Sep-25 on Swiggy.
   /\bPaid to\s*\n?\s*([^\n]+)/i, // GPay / PhonePe receipts
-  /\b(?:Sent to|To|Received from|From)\s*:?\s*\n?\s*([A-Z][A-Za-z0-9 &.'\-]{1,50})\s*\n/, // Paytm "To: Swiggy"
+  /\b(?:Sent to|To|Received from|From)\s*:?\s*\n?\s*([A-Z][A-Za-z0-9 &.'\-]{1,50}?)(?: [Il|])?\s*\n/, // Paytm "To: Swiggy"; " I" = verified badge
   /\bto\s+([A-Za-z][A-Za-z0-9 &.'\-]{1,50}?)\s+on\b/i, // "From A/C *1234 To NAME On 01/01/26"
   /\bfrom\s+([A-Za-z][A-Za-z0-9 &.'\-]{2,60}?)(?:\s*\.(?:\s|$)|\s+on\b|\n|$)/i, // credits: received from NAME
   /\bby\s+(?:a\/c linked to VPA\s+)?([A-Za-z][\w &.'\-]{2,50}?)(?:\s+on\b|\.|\n|$)/i, // credits: by ACME CORP
