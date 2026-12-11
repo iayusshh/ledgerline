@@ -111,6 +111,9 @@ const FIXTURES: [string, string, Expect][] = [
   ['Paytm receipt [R]',
     'Paid Successfully\n₹500\nTo: Sharma Kirana Store\nUPI ID: sharmakirana@ptys\nFrom: Asha\nHDFC Bank - 1234\nUPI Ref No: 534812345678\n10 Dec 2026, 04:05 PM',
     { amountPaise: 50000, direction: 'debit', mode: 'upi', merchant: 'Sharma Kirana Store', accountLast4: '1234', utr: '534812345678', at: '2026-12-10 16:05' }],
+  ['Paytm "Sent Successfully", real OCR: ₹ dropped, badge read as "I" [V]',
+    '< Sent Successfully Share Help\nAmount\n1,00,000\nRupees One Lakh Only\n£s1 Money Transfer Edit\nTo\nRiya Sen I\nUPI ID: ******1234@ptsbi on PAYTIM\nFrom\nMr Asha Rao -~\nUPI ID: asha@ptyes\nIndian Bank - 1234 ©\nPaid at 01:49 PM, 10 Dec 2026\nUPI Ref No: 534912345678 Copy\nPayment Details Vv\nView Payment Location\nEy\nPaytm | ~: LJP | ~/ YES BANK',
+    { amountPaise: 10000000, direction: 'debit', mode: 'upi', merchant: 'Riya Sen', accountLast4: '1234', utr: '534912345678', at: '2026-12-10 13:49' }],
 ];
 
 const NOT_PAYMENTS: [string, string][] = [
