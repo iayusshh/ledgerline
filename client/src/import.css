@@ -82,7 +82,7 @@
 .import-results li { display: grid; gap: 4px; padding: 12px 14px; border-radius: 16px; background: var(--raised); }
 .import-results li p { color: var(--muted); font-size: .82rem; }
 .import-result-title { display: flex; justify-content: space-between; gap: 10px; font-weight: 600; }
-.import-result-title .amount { font-size: .95rem; }
+.import-result-title .amount { font-size: .95rem; white-space: nowrap; }
 .import-outcome { display: inline-flex; align-items: center; gap: 5px; width: fit-content; padding: 1px 9px; border-radius: 999px; font-size: .72rem; font-weight: 650; }
 .import-outcome-created { color: color-mix(in srgb, var(--credit) 80%, var(--ink)); background: color-mix(in srgb, var(--credit) 14%, transparent); }
 .import-outcome-merged { color: color-mix(in srgb, var(--violet) 75%, var(--ink)); background: color-mix(in srgb, var(--violet) 14%, transparent); }
