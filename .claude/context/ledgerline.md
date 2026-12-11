@@ -47,7 +47,10 @@ payment arriving as an email and a screenshot is stored once, matched on the 12-
 - POST /imports/text {text} (several alerts separated by a `---` line) -> {results: ImportResult[]}
 - POST /imports/emails multipart `files` (.eml) -> {results}
 - POST /imports/screenshots multipart `files` (png/jpeg/webp) -> {results}
-  ImportResult.outcome: created | merged (UTR match) | duplicate (same source hash) | failed (with message)
+  ImportResult.outcome: created | merged (UTR match) | duplicate (same source hash) | statement (card statement
+  email, stored as a CardStatement, message "<bank> card ••<digits>, due <date>") | failed (with message)
+- GET /accounts -> {accounts: BankAccount[], cards: Card[]} (shared/index.ts): balance = newest alert with one;
+  card cycle from the day after its latest statement (or the IST month's 1st), full amounts, credits on the card
 - GET /summary?month=YYYY-MM -> MonthSummary (spent, received, previous month, byCategory, byMode, daily, budgets with ok/warn/over)
 - GET /recurring -> {recurring: RecurringItem[]}
 - GET /budgets; PUT /budgets {category, limit(₹)} (upsert); DELETE /budgets/:category
@@ -135,3 +138,13 @@ into feat/v2 and audit (tests + live browser run) before the next wave. Append a
   allowed). All six documented SMS shapes pass. 151 tests. Not verified: real SMS/foreign alert wording (all [R]);
   live Frankfurter only checked by hand for USD (AED returns 404 on v1 = ECB set, so AED imports fail with the rate
   message); merchants like "NETFLIX.COM" prettify to "Netflix.Com". README still says foreign spends are rejected.
+- 2026-12-12 feat/v2-accounts: `parsers/statements.ts` parseStatement (bank sender + subject with "statement" and
+  "card" + card digits + a due date, amount due or statement date; labels paired with values in reading order, so
+  Axis's header row and Kotak/SBI label-then-value both read; ICICI period from the subject; HDFC card + date from
+  the PDF name). `CardStatement` model, ingest tries it before parseAlert -> outcome `statement` (dup by body hash),
+  GmailSync.counts.statement. `SourceText.attachmentNames` from mailparser (Gmail sync already fetches format=raw,
+  so names come along; content is dropped). extractDate now reads full month names ("December 20, 2026").
+  GET /api/accounts (routes/accounts.ts). Client: Accounts dock tab (between Ledger and Import, tighter dock under
+  400px), Overview AccountsSummary right after the statement card. 226 tests, typecheck + build green. Not verified:
+  browser run, real statement emails beyond the doc's wording, whether every issuer's PDF stays under Gmail's
+  `smaller:1M` query filter.
