@@ -19,14 +19,19 @@ const KEYWORDS: [RegExp, Category][] = [
 
 // Paying a credit card bill moves money between the user's own products: the bank side is a debit
 // to CRED / the card issuer, the card side is a "payment received" credit. Neither is spending or income.
-const CARD_REPAYMENT_DEBIT =
-  /\bcred(?:\s?club)?\b|credit\s?card\s+(?:bill|dues|repayment)|\bcard\s?bill\b|\bcc\s?(?:bill|payment)\b|sbicardp|bbps[^.]{0,40}\bcard\b|towards\s+(?:your\s+)?credit\s?card/i;
-const CARD_REPAYMENT_CREDIT =
+// Bank-side debits are judged by the payee only: card alert footers ("pay your credit card bill…") made
+// whole-body matching file ordinary card purchases as repayments.
+const CARD_PAYEE = /\bcred\b|^club$|credit\s?card\s?(?:bill|payment|dues|repayment)|\bcard\s?bill\b|\bcc\s?(?:bill|payment)\b|sbicard/i;
+const CARD_PAYMENT_RECEIVED =
   /payment\s+(?:of\s+(?:rs\.?|inr|₹)\s*[\d,.]+\s+)?(?:has\s+been\s+)?(?:received|credited|posted)[^\n]{0,60}\bcard\b|thank\s+you\s+for\s+(?:your\s+|the\s+)?payment/i;
+const CARD_REFUND = /refund|revers|cashback|chargeback/i;
 
-export function isCardRepayment(text: string, merchant: string, direction: Direction): boolean {
-  const haystack = `${merchant}\n${text}`;
-  return direction === 'debit' ? CARD_REPAYMENT_DEBIT.test(haystack) : CARD_REPAYMENT_CREDIT.test(text);
+export function isCardRepayment(text: string, merchant: string | null, direction: Direction, mode: Mode): boolean {
+  // Spending on a card is never paying it off.
+  if (direction === 'debit') return mode !== 'credit_card' && merchant !== null && CARD_PAYEE.test(merchant);
+  if (mode !== 'credit_card') return false;
+  // Money into a credit card is a bill payment unless it is a refund.
+  return CARD_PAYMENT_RECEIVED.test(text) || (!merchant && !CARD_REFUND.test(text));
 }
 
 const nameTokens = (name: string) => name.toLowerCase().replace(/[^a-z ]/g, ' ').split(/\s+/).filter(Boolean);
