@@ -1,8 +1,11 @@
-import type { ImportResult, SourceKind } from '@ledgerline/shared';
+import { MODE_LABELS, type Category, type ImportResult, type SourceKind } from '@ledgerline/shared';
 import { Transaction, toDTO } from '../models/transaction.ts';
+import { User } from '../models/user.ts';
 import { merchantKey, parseAlert, type ParsedAlert } from '../parsers/extract.ts';
 import type { SourceText } from '../parsers/sources.ts';
-import { categorize } from './categorize.ts';
+import { categorize, isCardRepayment, isOwnName } from './categorize.ts';
+
+const DAY_MS = 86_400_000;
 
 // Import pipeline for one source (an email or a screenshot):
 //   1. same content hash already imported          -> "duplicate", nothing written
@@ -18,15 +21,26 @@ export async function ingest(userId: string, name: string, kind: SourceKind, src
   if (!parsed.ok) return { name, outcome: 'failed', message: parsed.reason };
   const a = parsed.alert;
   const source = { kind, hash: src.hash };
+  // An alert can't report a payment dated after it was sent: that date is an offer expiry or a due date.
+  if (a.occurredAt && a.occurredAt.getTime() > (src.sentAt ?? new Date()).getTime() + DAY_MS) {
+    return { name, outcome: 'failed', message: 'Dated after the email was sent, so it looks like an offer or reminder' };
+  }
 
   if (a.utr) {
     const merged = await mergeIntoExisting(userId, a.utr, source, a);
     if (merged) return { name, outcome: 'merged', message: 'Matched an existing payment by UPI reference', transaction: toDTO(merged) };
   }
 
-  const merchant = a.merchant ?? fallbackMerchant(a.mode, a.direction);
+  // Own-account transfers carry the user's real name, not the bank's truncation of it.
+  const ownName = await ownAccountName(userId, a);
+  const merchant = ownName ?? a.merchant ?? fallbackMerchant(a);
   const key = merchantKey(merchant);
   const occurredAt = a.occurredAt ?? src.sentAt;
+  const category: Category = ownName
+    ? 'Self transfer'
+    : isCardRepayment(src.text, merchant, a.direction)
+      ? 'Card repayment'
+      : await categorize(userId, key, merchant, a.direction, a.mode, src.text);
   try {
     const created = await Transaction.create({
       userId,
@@ -35,13 +49,13 @@ export async function ingest(userId: string, name: string, kind: SourceKind, src
       mode: a.mode,
       merchant,
       merchantKey: key,
-      category: await categorize(userId, key, merchant, a.direction, a.mode, src.text),
+      category,
       occurredAt: occurredAt ?? new Date(),
       bank: a.bank,
       accountLast4: a.accountLast4,
       utr: a.utr,
       // OCR and unusual formats can misread fields; flag what the user should eyeball.
-      needsReview: !a.merchant || !occurredAt || (kind === 'screenshot' && !a.utr),
+      needsReview: (!a.merchant && !ownName) || !occurredAt || (kind === 'screenshot' && !a.utr),
       sources: [source],
     });
     return { name, outcome: 'created', transaction: toDTO(created) };
@@ -80,7 +94,19 @@ async function mergeIntoExisting(
   return existing;
 }
 
-function fallbackMerchant(mode: string, direction: string): string {
-  const label = mode === 'other' ? 'Bank' : mode.replace('_', ' ').toUpperCase();
-  return `${label} ${direction === 'credit' ? 'credit' : 'payment'}`;
+/** The user's name when the other side is the user: their own name as payee, or one of their accounts. */
+async function ownAccountName(userId: string, a: ParsedAlert): Promise<string | null> {
+  const user = await User.findById(userId, { name: 1 }).lean();
+  if (!user) return null;
+  if (a.merchant && isOwnName(a.merchant, user.name)) return user.name;
+  // ponytail: last-4 only; a payee account sharing the last 4 digits of one of the user's own would be misread
+  if (a.counterpartyLast4 && (await Transaction.exists({ userId, accountLast4: a.counterpartyLast4 }))) return user.name;
+  return null;
+}
+
+// No trustworthy payee name: name the other account if the alert shows it, never guess from prose.
+function fallbackMerchant(a: ParsedAlert): string {
+  if (a.counterpartyLast4) return `A/c ••${a.counterpartyLast4}`;
+  const label = a.mode === 'other' ? 'Bank' : MODE_LABELS[a.mode];
+  return `${label} ${a.direction === 'credit' ? 'credit' : 'payment'}`;
 }
