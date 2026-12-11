@@ -115,3 +115,10 @@
 .gmail-progress-label { display: inline-flex; align-items: center; gap: 8px; font-size: .88rem; font-variant-numeric: tabular-nums; }
 @keyframes gmail-sweep { from { transform: translateX(-100%); } to { transform: translateX(340%); } }
 @media (prefers-reduced-motion: reduce) { .gmail-progress-track[data-indeterminate] > span { animation: none; width: 100%; opacity: .4; } }
+.eml-steps { margin-top: 14px; font-size: .9rem; line-height: 1.55; }
+.eml-steps summary { cursor: pointer; width: fit-content; font-weight: 600; }
+.eml-steps h3 { margin: 14px 0 4px; font-size: .9rem; font-weight: 650; }
+.eml-steps ol { margin: 0; padding-left: 1.4em; max-width: 60ch; list-style: decimal; }
+.eml-steps li::marker { color: var(--muted); font-variant-numeric: tabular-nums; }
+.eml-steps li + li { margin-top: 4px; }
+.eml-steps p { margin: 8px 0 0; max-width: 60ch; }
