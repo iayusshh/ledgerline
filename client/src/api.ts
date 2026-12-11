@@ -127,7 +127,7 @@ export function useAuthenticate() {
 }
 
 type TransactionFilters = {
-  month: string;
+  month?: string; // none = all time
   category?: Category;
   mode?: Mode;
   direction?: Direction;
@@ -136,7 +136,8 @@ type TransactionFilters = {
 };
 
 export function useTransactions({ month, category, mode, direction, q, review }: TransactionFilters) {
-  const params = new URLSearchParams({ month });
+  const params = new URLSearchParams();
+  if (month) params.set('month', month);
   if (category) params.set('category', category);
   if (mode) params.set('mode', mode);
   if (direction) params.set('direction', direction);
@@ -205,8 +206,8 @@ export function useDeleteTransaction() {
   });
 }
 
-export function exportTransactions(month: string) {
-  return api<Blob>(`/transactions/export.csv?${new URLSearchParams({ month })}`, { download: true });
+export function exportTransactions(month?: string) {
+  return api<Blob>(`/transactions/export.csv?${new URLSearchParams(month ? { month } : {})}`, { download: true });
 }
 
 type ImportInput = { kind: 'text'; text: string } | { kind: 'emails' | 'screenshots'; files: File[] };
