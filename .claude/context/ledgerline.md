@@ -101,3 +101,7 @@ payment arriving as an email and a screenshot is stored once, matched on the 12-
   (VPA: **id)" and "towards VPA **id (NAME)" templates, now parsed -> Self transfer). ₹3,00,000 / ₹54,938 rows were
   ICICI marketing mails (balance-transfer offer, scam quiz); marketing senders are excluded. Real alert senders
   are listed in docs/research-banks.md.
+- 2026-12-11 review fixes: card-side "payment received" needs a card in the same sentence (outgoing NEFT "credited to
+  the beneficiary" stays a debit); own-name match ignores bare initials ("AYUSH A"); old "NETBANKING payment" rows count
+  as placeholders; a DB error before a sync starts no longer leaves it stuck running; the expired-access message shows
+  on the Connect screen and is cleared on reconnect.

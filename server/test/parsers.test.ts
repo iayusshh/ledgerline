@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { extractBank, parseAlert, type ParsedAlert } from '../src/parsers/extract.ts';
+import { extractBank, isPlaceholderMerchant, parseAlert, type ParsedAlert } from '../src/parsers/extract.ts';
 import { isBankSender, isMarketingSender } from '../src/parsers/banks.ts';
+import { isOwnName } from '../src/services/categorize.ts';
 
 // Templates collected in docs/research-ingestion.md. [V] = wording taken from open-source parser fixtures
 // of real alerts, [R] = reconstructed and unverified. Personal data replaced with placeholders.
@@ -9,6 +10,9 @@ import { isBankSender, isMarketingSender } from '../src/parsers/banks.ts';
 type Expect = Partial<Omit<ParsedAlert, 'occurredAt'>> & { at?: string };
 
 const FIXTURES: [string, string, Expect][] = [
+  ['outgoing NEFT "payment credited to the beneficiary" [R]',
+    'Dear Customer, your NEFT payment of Rs 25,000.00 has been credited to the beneficiary account. Your A/c XX1234 was debited on 05-12-26.',
+    { amountPaise: 2500000, direction: 'debit' }],
   // [I] = wording from the owner's inbox, Dec 2026, name/account/VPA replaced
   ['HDFC UPI credit, "Sender: NAME (VPA: **id)" [I]',
     "Dear Customer, Greetings from HDFC Bank! We're writing to inform you that Rs.902.00 has been successfully credited to your HDFC Bank account ending in 1234. Transaction Details: a. Date: 04-12-26 b. Sender: PRIYA SHARMA (VPA: **priya@ptyes) c. UPI Reference No.: 222020667207 Need Help?",
@@ -200,5 +204,31 @@ describe('banks and card issuers (RBI lists, docs/research-banks.md)', () => {
     ['', 'Rs 199.00 debited from A/c XX1234 to Paytm', null], // Paytm is the merchant, not the bank
   ])('bank from sender %j and text %j', (sender, text, expected) => {
     expect(extractBank(text, sender)).toBe(expected);
+  });
+});
+
+describe('own name and placeholder payees', () => {
+  it.each([
+    ['AYUSH ANAND', true],
+    ['AYUSH ANA', true], // bank truncation
+    ['Ayush Anand Kumar', false],
+    ['AYUSH A', false], // too short to tell from Ayush Agarwal
+    ['AYUSH AGARWAL', false],
+    ['AYUSH', false],
+  ])('%s is Ayush Anand: %s', (payee, expected) => {
+    expect(isOwnName(payee, 'Ayush Anand')).toBe(expected);
+  });
+
+  it.each([
+    ['UPI payment', true],
+    ['Net banking payment', true],
+    ['NETBANKING payment', true], // named before the labels changed
+    ['CREDIT CARD payment', true],
+    ['A/c ••1234', true],
+    ['Card bill payment', true],
+    ['Swiggy', false],
+    ['Rent payment', false],
+  ])('%s is a placeholder: %s', (name, expected) => {
+    expect(isPlaceholderMerchant(name)).toBe(expected);
   });
 });

@@ -41,13 +41,14 @@ const nameTokens = (name: string) => name.toLowerCase().replace(/[^a-z ]/g, ' ')
 
 /**
  * True when a payee name is the user's own name, allowing the truncation banks apply ("AYUSH ANA" for
- * Ayush Anand): at least two words, the first equal, each later one a prefix of the matching full word.
+ * Ayush Anand): at least two words, the first equal, each later one the full word or a prefix of 2+
+ * letters. A bare initial ("AYUSH A") fits anyone with that first name and initial, so it doesn't count.
  */
 export function isOwnName(payee: string, fullName: string): boolean {
   const p = nameTokens(payee);
   const f = nameTokens(fullName);
   if (p.length < 2 || f.length < 2 || p.length > f.length || p[0] !== f[0]) return false;
-  return p.every((token, i) => f[i].startsWith(token));
+  return p.every((token, i) => token === f[i] || (token.length >= 2 && f[i].startsWith(token)));
 }
 
 export function defaultCategory(merchant: string, direction: Direction, mode: Mode, text = ''): Category {

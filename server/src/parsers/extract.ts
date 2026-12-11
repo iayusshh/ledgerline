@@ -1,4 +1,4 @@
-import { MODE_LABELS, type Direction, type Mode } from '@ledgerline/shared';
+import { MODE_LABELS, MODES, type Direction, type Mode } from '@ledgerline/shared';
 import { ISSUERS, senderDomain } from './banks.ts';
 
 // Field extractors for Indian bank alerts and UPI app receipts.
@@ -63,8 +63,9 @@ const DEBIT_WORDS = /\b(debited|debit|spent|sent|paid|withdrawn|used|using your|
 const CREDIT_WORDS = /\b(credited|credit|received|deposited|refund(ed)?|reversed|reversal|cashback)\b/i;
 
 export function extractDirection(text: string): Direction | null {
-  // A card bill payment seen from the card side: "payment of Rs X has been received on your card".
-  if (/\bpayment\s+(?:of\s+(?:rs\.?|inr|₹)\s*[\d,.]+\s+)?(?:has\s+been\s+)?(?:received|credited|posted)\b/i.test(text)) return 'credit';
+  // A card bill payment seen from the card side: "payment of Rs X has been received on your card". The card
+  // must follow in the same sentence: "NEFT payment … credited to the beneficiary" is money going out.
+  if (/\bpayment\s+(?:of\s+(?:rs\.?|inr|₹)\s*[\d,.]+\s+)?(?:has\s+been\s+)?(?:received|credited|posted)\b[^.\n]{0,60}\bcard\b/i.test(text)) return 'credit';
   // "credit card" / "debit card" describe the instrument, not the money flow.
   const t = text.replace(/\b(credit|debit)\s+card\b/gi, 'card');
   const d = t.search(DEBIT_WORDS);
@@ -239,7 +240,9 @@ export function fallbackMerchant(a: Pick<ParsedAlert, 'counterpartyLast4' | 'mod
   return `${label} ${a.direction === 'credit' ? 'credit' : 'payment'}`;
 }
 
-const PLACEHOLDER_LABELS = [...Object.values(MODE_LABELS), 'Bank', 'Card bill'].map((l) => l.toLowerCase());
+// Includes the raw mode ids: rows imported before the labels were used read "NETBANKING payment".
+const PLACEHOLDER_LABELS = [...Object.values(MODE_LABELS), ...MODES.map((m) => m.replace('_', ' ')), 'Bank', 'Card bill']
+  .map((l) => l.toLowerCase());
 
 /**
  * Names the importer makes up when an alert names no payee ("UPI payment", "A/c ••1234", "Card bill

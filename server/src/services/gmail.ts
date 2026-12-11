@@ -141,6 +141,8 @@ export async function connect(cfg: GmailConfig, userId: string, code: string): P
     },
     { upsert: true, returnDocument: 'after' },
   );
+  // A fresh link: drop the last sync's "access expired" so it isn't shown on the connected screen.
+  if (!progress.get(userId)?.running) progress.delete(userId);
   return statusOf(cfg, userId, link);
 }
 
@@ -181,11 +183,13 @@ export async function startSync(cfg: GmailConfig, userId: string, rescan = false
     finishedAt: null,
   };
   progress.set(userId, state);
-  if (!(await GmailLink.exists({ userId }))) {
+  try {
+    if (!(await GmailLink.exists({ userId }))) throw new HttpError(409, 'Connect Gmail first');
+    if (rescan) await GmailLink.updateOne({ userId }, { syncedThrough: null });
+  } catch (err) {
     progress.delete(userId);
-    throw new HttpError(409, 'Connect Gmail first');
+    throw err;
   }
-  if (rescan) await GmailLink.updateOne({ userId }, { syncedThrough: null });
   runSync(cfg, userId, state)
     .catch(async (err) => {
       if (err instanceof AccessLost) {
