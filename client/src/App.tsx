@@ -2,7 +2,7 @@ import { ChartNoAxesColumn, Import as ImportIcon, LogOut, ReceiptText, Wallet } 
 import { motion } from 'motion/react';
 import { lazy, Suspense, useEffect } from 'react';
 import { Link, Navigate, NavLink, Outlet, Route, Routes, useLocation, useSearchParams } from 'react-router';
-import { errorMessage, setSession, useMe, useSessionToken } from './api';
+import { autoSyncGmail, errorMessage, setSession, useMe, useSessionToken } from './api';
 import { Auth } from './Auth';
 import { Budgets } from './Budgets';
 import { Import } from './Import';
@@ -29,6 +29,8 @@ function SessionLayout() {
   const [params] = useSearchParams();
   const month = params.get('month');
   const search = month ? `?${new URLSearchParams({ month })}` : '';
+  const signedIn = me.isSuccess;
+  useEffect(() => { if (signedIn) void autoSyncGmail(); }, [signedIn]);
 
   if (!token) return <Navigate to="/sign-in" state={{ from: location.pathname + location.search }} replace />;
   if (me.isPending) return <main className="session-status"><Brand /><Loading label="Opening your ledger…" /></main>;
