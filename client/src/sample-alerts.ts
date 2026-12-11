@@ -12,4 +12,6 @@ Dear UPI user A/C X7788 debited by 1,240.0 on date 04Dec26 trf to BIGBASKET Refn
 ---
 INR 599.00 debited from A/c no. XX2468 on 03-12-2026 at 10:15:00 IST. Info- UPI/P2M/434511122233/AIRTEL.
 ---
+Rs 9,155.18 has been debited from your A/c no. XX2468 on 02-12-26 towards UPI/P2M/434533344455/CRED Club. Axis Bank
+---
 Dear Customer, Rs.1,299.00 has been credited to your account **1234 towards refund from MYNTRA on 06-12-26. HDFC Bank`;
