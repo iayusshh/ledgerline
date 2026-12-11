@@ -88,3 +88,7 @@ payment arriving as an email and a screenshot is stored once, matched on the 12-
   categories out of totals + "Repaid to cards"; parser drops prose payee names, reads the other side's masked
   account, rejects fraud-awareness and future-dated mails; .eml save steps on the Email files tab. 73 tests.
   Pending: exact-sender allowlist from the owner's inbox (Gmail connector was disconnected).
+- 2026-12-11 live rescan (469 emails → 305 rows, 160 rejected): card repayments now 23 real bill payments (was 72 with
+  purchases mixed in), 40 self transfers. Open: two ICICI ₹3,00,000 and two ₹54,938 "Credit card payment" rows are
+  credit limits read as spends (flagged for review; wording unknown), "Twan"/"Datwan" credits (31, Income) unverified.
+  Both need real samples from the Gmail connector, as does the exact-sender allowlist.

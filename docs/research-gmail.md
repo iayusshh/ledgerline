@@ -55,7 +55,8 @@ never a wrong one. Spam and trash are excluded by default.
 Real inboxes showed money moving between the user's own accounts and cards, and it was inflating spend:
 - **Card repayment**: bank-side debits whose *payee* is CRED, an SBI Card biller or "credit card payment",
   and money into a credit card that isn't a refund ("payment … received"). Kept out of spent and received;
-  the Overview shows it as "Repaid to cards". A spend on a credit card is never a repayment. The first
+  the Overview shows it as "Repaid to cards". The payee decides, not the mode: Axis words a bill paid from
+  the bank as "CreditCard Payment XX 8886", which reads as a card spend. The first
   version matched the whole email, and ICICI's footer ("pay your credit card bill…") filed 72 card purchases
   as repayments, so debits are now judged by the payee alone.
 - **Self transfer**: the payee is the user's own name (banks truncate it: "AYUSH ANA" matches Ayush Anand,
