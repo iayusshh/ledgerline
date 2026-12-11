@@ -89,7 +89,8 @@ from a fintech domain this list doesn't cover.
 
 ## Live check (owner's inbox, 11 Dec 2026)
 A 90-day rescan with the new query listed 479 emails, against 469 with the old six-bank domain list. One
-new alert was imported: a Bank of India IMPS debit dated 5 Dec, which the old query never listed. Every
+new alert was imported: a Bank of India IMPS debit dated 5 Dec, which the old query never listed. The
+owner confirmed it is a genuine transaction of theirs. Every
 listed email passed the sender check (no "Not sent from a bank's email address"). Gmail's `from:bank.in`
 very likely matches bank subdomains, but which term matched that email isn't visible from here.
 
