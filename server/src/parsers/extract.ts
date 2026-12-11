@@ -187,7 +187,7 @@ const NOT_A_NAME =
 // Sentence fragments a loose pattern can grab from boilerplate ("we inform you that", "the information
 // set out herein"). A payee name never contains these words, so the row gets the UPI ID or account instead.
 const PROSE =
-  /\b(you|your|we|our|us|that|this|these|them|they|herein|hereby|information|inform|e-?mail|please|kindly|dear|customer|fraud\w*|beware|share|details|link|click|call|is|are|was|will|has|have)\b/i;
+  /\b(you|your|we|our|us|that|this|these|them|they|herein|hereby|information|inform|e-?mail|please|using|continue|availing|benefits?|kindly|dear|customer|fraud\w*|beware|share|details|link|click|call|is|are|was|will|has|have)\b/i;
 
 function prettify(name: string): string {
   const cleaned = name.replace(/\s+/g, ' ').replace(/[\s.,:;\-]+$/, '').trim();

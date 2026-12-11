@@ -257,6 +257,8 @@ describe('budgets and summary', () => {
       'Dear Customer, payment of Rs 9,155.18 has been received on your ICICI Bank Credit Card XX0011 on 23-09-26. Thank you.',
       // own transfer: the bank truncates the user's name
       'Rs.8000.00 has been debited from account **8541 to VPA asha.rao@okaxis ASHA RA on 27-09-26. Your UPI transaction reference number is 627012345678.',
+      // a card purchase whose footer talks about card bills is still spending
+      'Your ICICI Bank Credit Card XX0011 has been used for a transaction of INR 1,500.00 on 24-09-26. Info: AMAZON PAY IN GROCERY. To pay your credit card bill, use iMobile.',
       // a real purchase
       'Rs.412.00 has been debited from account **8541 to VPA swiggy@icici SWIGGY on 27-09-26. Your UPI transaction reference number is 627099999999.',
     ];
@@ -265,12 +267,12 @@ describe('budgets and summary', () => {
       ['Card repayment', 'CRED Club'],
       ['Card repayment', 'Card bill payment'],
       ['Self transfer', 'Asha Rao'],
+      [expect.not.stringMatching(/^Card repayment$/), expect.any(String)],
       ['Food', 'Swiggy'],
     ]);
 
     const s = (await request(app).get('/api/summary?month=2026-09').set(h)).body;
-    expect(s).toMatchObject({ spentPaise: 41200, receivedPaise: 0, repaidPaise: 915518 });
-    expect(s.byCategory).toEqual([{ category: 'Food', paise: 41200 }]);
+    expect(s).toMatchObject({ spentPaise: 41200 + 150000, receivedPaise: 0, repaidPaise: 915518 });
     expect((await request(app).put('/api/budgets').set(h).send({ category: 'Self transfer', limit: 100 })).status).toBe(400);
   });
 

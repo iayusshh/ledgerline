@@ -134,6 +134,8 @@ describe('parseAlert: real-world templates', () => {
     for (const text of [
       'We wish to inform you that Rs 7,817.97 has been debited from your A/c no. XX8541 on 11-10-26.',
       'Rs 621.00 credited to your account XX1234 on 03-10-26. The information set out herein is entirely at your own risk.',
+      'Payment of Rs 5,000.00 has been received on your ICICI Bank Credit Card XX0011 from using ICICI Bank iMobile on 03-10-26.',
+      'Rs 2,100.00 credited to your account XX1234 on 03-10-26 to continue availing insurance benefits.',
     ]) {
       const r = parseAlert(text);
       expect(r.ok && r.alert.merchant).toBeNull();

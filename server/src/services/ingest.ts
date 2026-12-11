@@ -33,7 +33,7 @@ export async function ingest(userId: string, name: string, kind: SourceKind, src
 
   // Own-account transfers carry the user's real name, not the bank's truncation of it.
   const ownName = await ownAccountName(userId, a);
-  const repayment = !ownName && isCardRepayment(src.text, a.merchant ?? '', a.direction);
+  const repayment = !ownName && isCardRepayment(src.text, a.merchant, a.direction, a.mode);
   // The card side of a bill payment names no payee; it is the bill payment itself.
   const named = ownName ?? a.merchant ?? (repayment && a.direction === 'credit' ? 'Card bill payment' : null);
   const merchant = named ?? fallbackMerchant(a);
