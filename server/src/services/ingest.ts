@@ -33,12 +33,15 @@ export async function ingest(userId: string, name: string, kind: SourceKind, src
 
   // Own-account transfers carry the user's real name, not the bank's truncation of it.
   const ownName = await ownAccountName(userId, a);
-  const merchant = ownName ?? a.merchant ?? fallbackMerchant(a);
+  const repayment = !ownName && isCardRepayment(src.text, a.merchant ?? '', a.direction);
+  // The card side of a bill payment names no payee; it is the bill payment itself.
+  const named = ownName ?? a.merchant ?? (repayment && a.direction === 'credit' ? 'Card bill payment' : null);
+  const merchant = named ?? fallbackMerchant(a);
   const key = merchantKey(merchant);
   const occurredAt = a.occurredAt ?? src.sentAt;
   const category: Category = ownName
     ? 'Self transfer'
-    : isCardRepayment(src.text, merchant, a.direction)
+    : repayment
       ? 'Card repayment'
       : await categorize(userId, key, merchant, a.direction, a.mode, src.text);
   try {
@@ -55,7 +58,7 @@ export async function ingest(userId: string, name: string, kind: SourceKind, src
       accountLast4: a.accountLast4,
       utr: a.utr,
       // OCR and unusual formats can misread fields; flag what the user should eyeball.
-      needsReview: (!a.merchant && !ownName) || !occurredAt || (kind === 'screenshot' && !a.utr),
+      needsReview: !named || !occurredAt || (kind === 'screenshot' && !a.utr),
       sources: [source],
     });
     return { name, outcome: 'created', transaction: toDTO(created) };
