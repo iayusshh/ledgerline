@@ -18,7 +18,8 @@ payment. An email and a screenshot of the same payment become **one** transactio
 ## Features
 - **Import alerts:** paste one or many alert emails (separated by `---`) or upload `.eml` files.
 - **Gmail linking:** connect Gmail (read-only) and press **Sync now** to pull bank alerts straight from the inbox.
-  The first sync looks back 90 days, each sync handles up to 200 emails and the next one resumes where it stopped.
+  The first sync looks back 90 days and takes the whole backlog in the background with a progress bar;
+  the next sync resumes where the last one stopped (or rescans the 90 days on request).
   Gmail messages go through the same pipeline as `.eml` uploads, so an email you already uploaded is not counted twice.
 - **Import UPI screenshots:** OCR with Tesseract, preprocessed with sharp.
 - **No double counting:**
@@ -29,6 +30,8 @@ payment. An email and a screenshot of the same payment become **one** transactio
 - **Rejects non-payments:** OTPs, e-mandate reminders, declined transactions and EMI offers are not saved.
 - **Learns categories:** re-categorise a merchant once, and future imports follow (optionally re-tags past payments too).
 - **Monthly overview:** spent vs received, change vs last month, by category, by payment mode, daily spend.
+  Credit card bill payments (CRED included) and transfers between your own accounts are kept out of spent and
+  received; card repayments show as their own "Repaid to cards" figure.
 - **Budgets** per category, with warnings at 80% and 100%.
 - **Recurring payment detection:** weekly or monthly merchants with stable amounts, and when the next one is due.
 - **Manual entries** for cash, editing, deletion, and **CSV export** per month.
@@ -119,9 +122,9 @@ npm run typecheck
 | PATCH / DELETE | `/api/transactions/:id` | Edit (category edits teach the merchant rule) / delete |
 | GET | `/api/transactions/export.csv?month=` | CSV export |
 | POST | `/api/imports/text` · `/emails` · `/screenshots` | Import pasted alerts / `.eml` files / images |
-| GET | `/api/gmail` | Gmail link status `{ configured, connected, email, lastSyncedAt }` |
+| GET | `/api/gmail` | Gmail link status `{ configured, connected, email, lastSyncedAt, sync }` (`sync` = progress) |
 | POST | `/api/gmail/connect` · `/callback` | Get Google's consent URL / finish with `{ code, state }` |
-| POST | `/api/gmail/sync` | Import new bank alerts → `{ results, remaining }` |
+| POST | `/api/gmail/sync` | Start a background sync (`{ rescan: true }` = back to 90 days) → 202 with progress |
 | DELETE | `/api/gmail` | Disconnect: revoke at Google, keep transactions |
 | GET | `/api/rules` | Learned merchant → category rules, newest first |
 | DELETE | `/api/rules/:merchantKey` | Forget one rule (future imports only; 404 if there is none) |

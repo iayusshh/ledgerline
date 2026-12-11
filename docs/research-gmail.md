@@ -38,13 +38,30 @@ come from `alerts@axis.bank.in`, HDFC from `@hdfc.bank.in`), so old and new doma
 ICICI/SBI/Kotak/IDFC `.bank.in` domains are an assumption; an unlisted domain only means a missed email,
 never a wrong one. Spam and trash are excluded by default.
 
-## Sync window and cap
+## Sync window and progress
 - First sync looks back **90 days**. Later syncs start at `syncedThrough`, the newest Gmail
-  `internalDate` already processed.
-- At most **200** emails per sync. We list all matching ids, process them **oldest first**, and move
-  `syncedThrough` forward after each batch, so a capped or interrupted sync resumes where it stopped.
-  The response says how many are `remaining`.
-- A per-user in-memory lock refuses a second sync while one is running (single Render instance).
+  `internalDate` already processed. `POST /api/gmail/sync {rescan: true}` resets it to the 90-day window
+  (already-imported emails come back as duplicates by hash).
+- One sync takes the whole backlog (listing stops at 2,000 ids). It runs **in the background**: `POST /sync`
+  answers 202 at once, and the web app polls `GET /api/gmail` every second for `sync` progress
+  (`total`, `done`, outcome counts, up to 100 failed emails, `error`) to draw a progress bar. ~200 emails took
+  about 145 s on Render's free instance, too long to hold one HTTP request open.
+- Emails are processed **oldest first** and `syncedThrough` moves forward after each batch of 10, so a sync
+  cut short by a restart or deploy resumes where it stopped on the next press.
+- Progress lives in process memory per user, which also stops a second sync from starting while one runs
+  (single Render instance). A restart forgets it; the cursor keeps the work.
+
+## What counts as spending
+Real inboxes showed money moving between the user's own accounts and cards, and it was inflating spend:
+- **Card repayment**: CRED / BBPS / "credit card bill" debits from the bank, and the card's own
+  "payment … received" credit. Kept out of spent and received; the Overview shows it as "Repaid to cards".
+- **Self transfer**: the payee is the user's own name (banks truncate it: "AYUSH ANA" matches Ayush Anand,
+  first word equal, later words prefixes), or the other side's masked account is one of the user's own
+  (an account last-4 already seen in their alerts). Named with the user's name, kept out of all totals.
+- No payee name from prose: a capture containing words like "you", "that", "information", "e-mail" is
+  dropped and the row falls back to the other side's masked account (`A/c ••1234`) or "UPI payment",
+  marked for review. Fraud-awareness mails ("beware of fraudsters") and alerts dated more than a day
+  after the email was sent (offer expiries, due dates) are rejected.
 
 ## OAuth flow and why the redirect lands on the web app
 1. `POST /api/gmail/connect` (signed in) returns Google's consent URL. Its `state` is a 10-minute JWT
@@ -83,6 +100,12 @@ is `<first CLIENT_ORIGIN>/import`.
    `GMAIL_TOKEN_KEY` from `node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"`.
 
 ## FAQ
+**Why not pull the backlog 200 at a time?** It was first built that way; the owner asked for one sync with a
+progress bar instead. A background job plus polling needs no new infrastructure on one instance.
+
+**Is a sender allowlist used?** Not yet: the query matches bank domains. Exact alert addresses are to be
+taken from the owner's inbox and confirmed before they're added.
+
 **Why not the browser-popup flow with no stored token?** Owner chose server-side refresh tokens so
 "Sync now" works without a Google popup each time.
 
