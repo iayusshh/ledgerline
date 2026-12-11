@@ -33,7 +33,9 @@ const ALERT_WORDS = ['debited', 'credited', 'debit', 'credit', 'spent', 'transac
 
 export function alertQuery(since: Date): string {
   const after = Math.floor(since.getTime() / 1000);
-  return `from:(${SENDER_DOMAINS.join(' OR ')}) -from:(${MARKETING_DOMAINS.join(' OR ')}) {${ALERT_WORDS.join(' ')}} smaller:1M after:${after}`;
+  // Alerts are small; card statements carry their PDF (ICICI's run past 2 MB), so they skip the size cap.
+  const alerts = `((${ALERT_WORDS.join(' OR ')}) smaller:1M)`;
+  return `from:(${SENDER_DOMAINS.join(' OR ')}) -from:(${MARKETING_DOMAINS.join(' OR ')}) (${alerts} OR subject:statement) after:${after}`;
 }
 
 export function seal(plain: string, key: Buffer): string {
