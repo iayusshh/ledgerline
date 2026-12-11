@@ -53,10 +53,13 @@ function EntryRow({ entry, index, onEdit }: { entry: TransactionDTO; index: numb
             </span>
           </span>
         </span>
-        <span className={credit ? 'transaction-amount amount transaction-credit' : 'transaction-amount amount'}>
-          <span aria-hidden="true">{credit ? '+' : '−'}</span>
-          <span className="sr-only">{credit ? 'Credit ' : 'Debit '}</span>
-          {money(entry.amountPaise)}
+        <span className="transaction-figures">
+          <span className={credit ? 'transaction-amount amount transaction-credit' : 'transaction-amount amount'}>
+            <span aria-hidden="true">{credit ? '+' : '−'}</span>
+            <span className="sr-only">{credit ? 'Credit ' : 'Debit '}</span>
+            {money(entry.amountPaise)}
+          </span>
+          {entry.sharePaise !== null && <span className="transaction-share">Your share {money(entry.sharePaise)}</span>}
         </span>
         <ChevronRight className="transaction-chevron" size={16} aria-hidden="true" />
       </button>
@@ -86,7 +89,7 @@ function TransactionList({
         <section key={day} className="transaction-day card" aria-labelledby={`entries-${day}`}>
           <h2 id={`entries-${day}`}>
             <time dateTime={day}>{dateLabel(day)}</time>
-            <span className="amount"><span className="sr-only">Spent </span>{money(items.reduce((total, { direction, category, amountPaise }) => total + (direction === 'debit' && !OUTSIDE_TOTALS.includes(category) ? amountPaise : 0), 0))}</span>
+            <span className="amount"><span className="sr-only">Spent </span>{money(items.reduce((total, { direction, category, amountPaise, sharePaise }) => total + (direction === 'debit' && !OUTSIDE_TOTALS.includes(category) ? sharePaise ?? amountPaise : 0), 0))}</span>
           </h2>
           <ul className="ledger-list">
             <AnimatePresence initial={false}>
