@@ -5,6 +5,7 @@ import { errorMessage, useRecurring, useSummary, useTransactions } from './api';
 import { dateLabel, dayKey, money, monthLabel, todayKey } from './format';
 import { BudgetMeter, CategoryArt, Loading, Money, MonthControl, PageHeading, rise, softSpring, Status, useMonth } from './ui';
 import { DailySpend } from './DailySpend';
+import { Trends } from './Trends';
 import type { MonthSummary } from '@ledgerline/shared';
 import './overview.css';
 
@@ -188,6 +189,7 @@ export function Overview() {
               action={<Link className="button button-primary" to="/import">Import alerts <ArrowRight size={16} aria-hidden="true" /></Link>}
             />
           )}
+          <Trends />
           <div className="overview-columns">
             <Categories summary={data} />
             <div className="overview-aside">

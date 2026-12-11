@@ -1,5 +1,5 @@
 import { Types } from 'mongoose';
-import { OUTSIDE_TOTALS, type BudgetProgress, type Category, type MonthSummary, type Mode, type RecurringItem } from '@ledgerline/shared';
+import { OUTSIDE_TOTALS, type BudgetProgress, type Category, type MonthSummary, type Mode, type RecurringItem, type Trends } from '@ledgerline/shared';
 import { Budget } from '../models/budget.ts';
 import { Transaction } from '../models/transaction.ts';
 
@@ -15,15 +15,16 @@ export function monthRange(month: string): [Date, Date] {
   return [new Date(`${month}-01T00:00:00${IST}`), new Date(`${next}-01T00:00:00${IST}`)];
 }
 
-function previousMonth(month: string): string {
-  const [y, m] = month.split('-').map(Number);
-  return m === 1 ? `${y - 1}-12` : `${y}-${String(m - 1).padStart(2, '0')}`;
-}
+const shiftMonth = (month: string, offset: number) => {
+  const d = new Date(`${month}-15T00:00:00Z`);
+  d.setUTCMonth(d.getUTCMonth() + offset);
+  return d.toISOString().slice(0, 7);
+};
 
 export async function monthSummary(userId: string, month: string): Promise<MonthSummary> {
   const uid = new Types.ObjectId(userId);
   const [start, end] = monthRange(month);
-  const [prevStart] = monthRange(previousMonth(month));
+  const [prevStart] = monthRange(shiftMonth(month, -1));
 
   // One round trip: every breakdown is a branch of the same $facet over this month's rows.
   const [facets] = await Transaction.aggregate([
@@ -87,6 +88,44 @@ export async function monthSummary(userId: string, month: string): Promise<Month
     byMode: facets.byMode.map((r: { _id: Mode; paise: number }) => ({ mode: r._id, paise: r.paise })),
     daily: facets.daily.map((r: { _id: string; paise: number }) => ({ day: r._id, paise: r.paise })),
     budgets: progress,
+  };
+}
+
+/** Spending per IST month for the last `count` months (this one included), optionally one category. */
+export async function trends(userId: string, count: number, category?: Category, now = new Date()): Promise<Trends> {
+  const current = new Date(now.getTime() + 5.5 * 3_600_000).toISOString().slice(0, 7);
+  const months = Array.from({ length: count }, (_, i) => shiftMonth(current, i - count + 1));
+  const [start] = monthRange(months[0]);
+  const [, end] = monthRange(current);
+
+  const [facets] = await Transaction.aggregate([
+    {
+      $match: {
+        userId: new Types.ObjectId(userId),
+        direction: 'debit',
+        category: { $nin: OUTSIDE_TOTALS },
+        occurredAt: { $gte: start, $lt: end },
+      },
+    },
+    {
+      $facet: {
+        months: [
+          ...(category ? [{ $match: { category } }] : []),
+          {
+            $group: {
+              _id: { $dateToString: { format: '%Y-%m', date: '$occurredAt', timezone: IST } },
+              paise: { $sum: SPENT },
+            },
+          },
+        ],
+        categories: [{ $group: { _id: '$category', paise: { $sum: SPENT } } }, { $sort: { paise: -1, _id: 1 } }],
+      },
+    },
+  ]);
+  const spent = new Map<string, number>(facets.months.map((r: { _id: string; paise: number }) => [r._id, r.paise]));
+  return {
+    months: months.map((month) => ({ month, spentPaise: spent.get(month) ?? 0 })),
+    categories: facets.categories.map((r: { _id: Category }) => r._id),
   };
 }
 

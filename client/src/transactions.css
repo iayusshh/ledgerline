@@ -33,10 +33,32 @@
 .transaction-filter-review[data-on] { background: var(--violet); border-color: var(--violet); color: light-dark(#fff, #12100a); }
 .transaction-filter-review:has(:focus-visible) { outline: 2px solid var(--accent); outline-offset: 3px; }
 
+.ledger-period-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.ledger-period { display: inline-flex; gap: 2px; margin: 0; padding: 3px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); }
+.ledger-period-option { position: relative; cursor: pointer; }
+.ledger-period-option > span:last-child { position: relative; display: grid; place-items: center; min-height: 38px; padding: 0 14px; color: var(--muted); font-size: .9rem; font-weight: 580; white-space: nowrap; transition: color 200ms ease; }
+.ledger-period-option:hover > span:last-child { color: var(--ink); }
+.ledger-period-option[data-active] > span:last-child { color: var(--on-lime); }
+.ledger-period-pill { position: absolute; inset: 0; border-radius: 999px; background: var(--lime); box-shadow: inset 0 0 0 1.5px var(--lime-edge); }
+.ledger-period-option:has(:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 999px; }
+
 .transaction-list-meta { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+.transaction-list-spent { color: var(--ink); font-size: inherit; letter-spacing: 0; }
 .transaction-list { display: grid; gap: 16px; }
+.transaction-month { display: grid; gap: 12px; }
+.transaction-month + .transaction-month { margin-top: 14px; }
+.transaction-month > h2 {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  padding: 0 6px;
+  font: 500 1.05rem/1.2 var(--display);
+  letter-spacing: -.02em;
+}
+.transaction-month > h2 .amount { font-size: 1rem; }
 .transaction-day { padding: 8px; box-shadow: none; }
-.transaction-day h2 {
+.transaction-day :is(h2, h3) {
   display: flex;
   justify-content: space-between;
   padding: 10px 12px 8px;
@@ -44,7 +66,7 @@
   font-size: .8rem;
   font-weight: 600;
 }
-.transaction-day h2 .amount { font-size: .8rem; letter-spacing: 0; }
+.transaction-day :is(h2, h3) .amount { font-size: .8rem; letter-spacing: 0; }
 
 .transaction-row {
   display: flex;

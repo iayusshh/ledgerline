@@ -4,12 +4,16 @@ import { CATEGORIES, OUTSIDE_TOTALS } from '@ledgerline/shared';
 import { HttpError } from '../lib/errors.ts';
 import { rupees } from '../lib/money.ts';
 import { Budget } from '../models/budget.ts';
-import { monthSummary, recurringFor } from '../services/insights.ts';
+import { monthSummary, recurringFor, trends } from '../services/insights.ts';
 import { MONTH } from './transactions.ts';
 
-const budgetBody = z.object({
-  category: z.enum(CATEGORIES).refine((c) => !OUTSIDE_TOTALS.includes(c), 'Transfers between your own accounts have no budget'),
-  limit: rupees,
+const spendingCategory = z.enum(CATEGORIES).refine((c) => !OUTSIDE_TOTALS.includes(c), 'Transfers between your own accounts are not spending');
+
+const budgetBody = z.object({ category: spendingCategory, limit: rupees });
+
+const trendsQuery = z.object({
+  months: z.coerce.number().int().min(1).max(12).default(6),
+  category: spendingCategory.optional(),
 });
 
 export function insightsRouter(): Router {
@@ -18,6 +22,11 @@ export function insightsRouter(): Router {
   router.get('/summary', async (req, res) => {
     const { month } = z.object({ month: MONTH }).parse(req.query);
     res.json(await monthSummary(req.userId, month));
+  });
+
+  router.get('/trends', async (req, res) => {
+    const { months, category } = trendsQuery.parse(req.query);
+    res.json(await trends(req.userId, months, category));
   });
 
   router.get('/recurring', async (req, res) => {
