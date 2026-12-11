@@ -166,7 +166,8 @@ const VPA = /\b([a-z0-9][a-z0-9.\-_]{1,60}@[a-z]{2,20})\b(?!\.)/i;
 
 // Ordered from most to least specific. Each captures the counterparty in group 1.
 const MERCHANT_PATTERNS: RegExp[] = [
-  /\bVPA\s+[\w.\-]+@\w+\s+\(?([A-Za-z][A-Za-z0-9 &.'\-]{1,60}?)\)?\s+on\b/i, // HDFC: to/towards/by VPA x@y (NAME) on
+  /\b(?:Sender|Recipient|Beneficiary|Payee)\s*:\s*([A-Za-z][A-Za-z0-9 &.'\-]{1,60}?)\s*\(VPA\b/i, // HDFC: Sender: NAME (VPA: **x@y)
+  /\bVPA\s+\**[\w.\-]+@\w+\s+\(?([A-Za-z][A-Za-z0-9 &.'\-]{1,60}?)\)?\s+on\b/i, // HDFC: to/towards/by VPA [**]x@y (NAME) on
   /UPI\/P2[AM]\/\d{12}\/([^\n/.]+)/i, // Axis: UPI/P2M/434512345678/SWIGGY
   /;\s*([A-Za-z][^;.\n]{1,60}?)\s+credited\b/i, // ICICI / IDFC UPI debit: "...; NAME credited"
   /NEFT[ -](?:Cr-)?[A-Z0-9]{6,}-([A-Za-z][A-Za-z0-9 .&]{1,50}?)(?:-|\.\s|\.$|\n|$)/, // NEFT narration: NEFT-REF-PAYER
@@ -253,7 +254,7 @@ export function isPlaceholderMerchant(name: string): boolean {
 
 // Messages that mention an amount but are not a completed payment.
 const NOT_A_PAYMENT =
-  /(?<!without )\b(otp|one[- ]time password)\b[^.]{0,60}?\b(is|for)\b|will be (debited|charged)|upcoming|e-?mandate|\bdeclined\b|unsuccessful|minimum amount due|smart ?emi|\bfraudsters\b|\bbeware\b|\bconvert\b[^.]{0,40}\b(emi|spent)\b/i;
+  /(?<!without )\b(otp|one[- ]time password)\b[^.]{0,60}?\b(is|for)\b|will be (debited|charged)|upcoming|e-?mandate|\bdeclined\b|unsuccessful|minimum amount due|smart ?emi|limited[- ]time offer|offer details|\bfraudsters\b|\bbeware\b|\bconvert\b[^.]{0,40}\b(emi|spent)\b/i;
 
 export type ParseResult = { ok: true; alert: ParsedAlert } | { ok: false; reason: string };
 

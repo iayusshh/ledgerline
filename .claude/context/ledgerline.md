@@ -97,3 +97,7 @@ payment arriving as an email and a screenshot is stored once, matched on the 12-
   bank's email address") and bank-name detection. Legacy domains beyond HDFC's are unconfirmed.
 - 2026-12-11 category learning skips placeholder payee names (isPlaceholderMerchant in parsers/extract.ts, next to
   fallbackMerchant): PATCH saves no rule and ignores applyToMerchant for them; categorize() ignores old rules under them.
+- 2026-12-11 with real inbox samples: "Twan"/"Datwan" were the owner's own Paytm UPI IDs (HDFC "Sender: NAME
+  (VPA: **id)" and "towards VPA **id (NAME)" templates, now parsed -> Self transfer). ₹3,00,000 / ₹54,938 rows were
+  ICICI marketing mails (balance-transfer offer, scam quiz); marketing senders are excluded. Real alert senders
+  are listed in docs/research-banks.md.

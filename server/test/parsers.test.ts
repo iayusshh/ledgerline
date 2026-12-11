@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { extractBank, parseAlert, type ParsedAlert } from '../src/parsers/extract.ts';
-import { isBankSender } from '../src/parsers/banks.ts';
+import { isBankSender, isMarketingSender } from '../src/parsers/banks.ts';
 
 // Templates collected in docs/research-ingestion.md. [V] = wording taken from open-source parser fixtures
 // of real alerts, [R] = reconstructed and unverified. Personal data replaced with placeholders.
@@ -9,6 +9,13 @@ import { isBankSender } from '../src/parsers/banks.ts';
 type Expect = Partial<Omit<ParsedAlert, 'occurredAt'>> & { at?: string };
 
 const FIXTURES: [string, string, Expect][] = [
+  // [I] = wording from the owner's inbox, Dec 2026, name/account/VPA replaced
+  ['HDFC UPI credit, "Sender: NAME (VPA: **id)" [I]',
+    "Dear Customer, Greetings from HDFC Bank! We're writing to inform you that Rs.902.00 has been successfully credited to your HDFC Bank account ending in 1234. Transaction Details: a. Date: 04-12-26 b. Sender: PRIYA SHARMA (VPA: **priya@ptyes) c. UPI Reference No.: 222020667207 Need Help?",
+    { amountPaise: 90200, direction: 'credit', merchant: 'Priya Sharma', accountLast4: '1234', utr: '222020667207', at: '2026-12-04 00:00' }],
+  ['HDFC UPI debit to a masked VPA [I]',
+    'Dear Customer, Greetings from HDFC Bank! Rs.469.00 is debited from your account ending 1234 towards VPA **priya@ptyes (PRIYA SHARMA) on 05-11-26. UPI transaction reference no.: 219775967945.',
+    { amountPaise: 46900, direction: 'debit', merchant: 'Priya Sharma', utr: '219775967945', at: '2026-11-05 00:00' }],
   // HDFC
   ['HDFC UPI debit, new wording [V]',
     'Rs.1902.00 is debited from your account ending 1234 towards VPA ramesh.k@ibl (RAMESH KUMAR) on 13-10-26. Your UPI transaction reference number is 529812345678.',
@@ -103,6 +110,7 @@ const FIXTURES: [string, string, Expect][] = [
 ];
 
 const NOT_PAYMENTS: [string, string][] = [
+  ['card balance-transfer offer [I]', 'Transfer your balance and pay smarter, limited time offer! Move your outstanding balance to an ICICI Bank Credit Card. Offer details: Minimum Outstanding Amount: ₹15,000. Maximum Transfer Amount: ₹3,00,000.'],
   ['fraud awareness mail', 'Beware of fraudsters! Customers lost Rs 54,938 after sharing card details. Never share your OTP. Your A/c XX1234 is safe.'],
   ['OTP', 'OTP for the transaction of INR 2,000.00 at AMAZON on your HDFC Bank Credit Card is 482913. Do not share it with anyone.'],
   ['e-mandate reminder', 'Your e-mandate: Rs.649.00 will be debited from your account on 15-12-26 towards NETFLIX.'],
@@ -167,6 +175,19 @@ describe('banks and card issuers (RBI lists, docs/research-banks.md)', () => {
     ['', false],
   ])('sender %s is a bank: %s', (from, expected) => {
     expect(isBankSender(from)).toBe(expected);
+  });
+
+  it.each([
+    ['ICICI Bank <services@customer.icici.bank.in>', true],
+    ['ICICI Bank <services@custcomm.icici.bank.in>', true],
+    ['promotional@communications.bankofindia.bank.in', true],
+    // real alert senders from the owner's inbox
+    ['ICICI Bank <credit_cards@icici.bank.in>', false],
+    ['Kotak Bank <creditcardalerts@kotak.bank.in>', false],
+    ['hoboiomni@bankofindia.bank.in', false],
+    ['SBI Card <onlinesbicard@sbicard.com>', false],
+  ])('sender %s is marketing: %s', (from, expected) => {
+    expect(isMarketingSender(from)).toBe(expected);
   });
 
   it.each([
