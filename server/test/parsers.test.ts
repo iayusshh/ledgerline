@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { extractBank, isPlaceholderMerchant, parseAlert, type ParsedAlert } from '../src/parsers/extract.ts';
 import { isBankSender, isMarketingSender } from '../src/parsers/banks.ts';
+import { splitPaste } from '../src/parsers/sources.ts';
 import { isOwnName } from '../src/services/categorize.ts';
 
 // Templates collected in docs/research-ingestion.md. [V] = wording taken from open-source parser fixtures
@@ -100,6 +101,26 @@ const FIXTURES: [string, string, Expect][] = [
   ['IDFC NEFT credit, NEFT ref is not a UTR [V]',
     'Your A/C XXXXXXX1234 has been credited with INR 32,729.33 on 21-10-2026 17:02:09 vide NEFT payment reference CMS2942643026507 received from GLOBEX LTD . New balance is INR 503,881.33CR',
     { amountPaise: 3272933, direction: 'credit', mode: 'neft', merchant: 'Globex Ltd', utr: null, at: '2026-10-21 17:02' }],
+
+  // SMS, documented wording from docs/research-v2.md "SMS" [R]. Pasted SMS have no sender.
+  ['HDFC UPI SMS "Sent Rs. From A/C To NAME On" [R]',
+    'Sent Rs.412.00 From HDFC Bank A/C *1234 To SWIGGY On 08/12/26 Ref 434512345678',
+    { amountPaise: 41200, direction: 'debit', mode: 'upi', merchant: 'Swiggy', accountLast4: '1234', utr: '434512345678', bank: 'HDFC Bank', at: '2026-12-08 00:00' }],
+  ['ICICI UPI SMS "; NAME credited" [R]',
+    'ICICI Bank Acct XX567 debited for Rs 1,240.00 on 04-Dec-26; BIGBASKET credited. UPI:433212345678',
+    { amountPaise: 124000, direction: 'debit', mode: 'upi', merchant: 'Bigbasket', accountLast4: '567', utr: '433212345678', bank: 'ICICI Bank', at: '2026-12-04 00:00' }],
+  ['SBI UPI SMS without "UPI" or a currency [R]',
+    'A/C X1234 debited by 412.0 on date 10Dec26 trf to SWIGGY Refno 434512345678',
+    { amountPaise: 41200, direction: 'debit', mode: 'upi', merchant: 'Swiggy', accountLast4: '1234', utr: '434512345678', at: '2026-12-10 00:00' }],
+  ['Axis UPI SMS "UPI/P2M/ref/NAME" [R]',
+    'INR 649.00 debited A/c no. XX1234 05-12-26 UPI/P2M/433112345678/NETFLIX',
+    { amountPaise: 64900, direction: 'debit', mode: 'upi', merchant: 'Netflix', accountLast4: '1234', utr: '433112345678', at: '2026-12-05 00:00' }],
+  ['Kotak UPI SMS to a VPA [R]',
+    'Sent Rs.250.00 from Kotak Bank AC X1234 to uber@ybl on 06-12-26.UPI Ref 433012345678',
+    { amountPaise: 25000, direction: 'debit', mode: 'upi', merchant: 'Uber', accountLast4: '1234', utr: '433012345678', bank: 'Kotak Bank', at: '2026-12-06 00:00' }],
+  ['card SMS "spent on Bank Card" is a credit card [R]',
+    'Rs.2199.00 spent on HDFC Bank Card x9876 at AMAZON on 2026-12-07',
+    { amountPaise: 219900, direction: 'debit', mode: 'credit_card', merchant: 'Amazon', accountLast4: '9876', utr: null, bank: 'HDFC Bank', at: '2026-12-07 00:00' }],
 
   // Foreign-currency card spends: the parser keeps the original; ingest converts it to rupees [R]
   ['USD card spend [R]',
@@ -213,6 +234,36 @@ describe('parseAlert: real-world templates', () => {
   it('does not take the bank from the merchant\'s UPI handle', () => {
     const r = parseAlert('Rs.412.00 has been debited from account **1234 to VPA swiggy@icici SWIGGY on 10-12-26. UPI ref 434512345678.', 'HDFC Bank InstaAlerts <alerts@hdfcbank.bank.in>');
     expect(r.ok && r.alert.bank).toBe('HDFC Bank');
+  });
+});
+
+const SMS = [
+  'Sent Rs.412.00 From HDFC Bank A/C *1234 To SWIGGY On 08/12/26 Ref 434512345678',
+  'ICICI Bank Acct XX567 debited for Rs 1,240.00 on 04-Dec-26; BIGBASKET credited. UPI:433212345678',
+  'A/C X1234 debited by 412.0 on date 10Dec26 trf to SWIGGY Refno 434512345678',
+  'INR 649.00 debited A/c no. XX1234 05-12-26 UPI/P2M/433112345678/NETFLIX',
+  'Sent Rs.250.00 from Kotak Bank AC X1234 to uber@ybl on 06-12-26.UPI Ref 433012345678',
+  'Rs.2199.00 spent on HDFC Bank Card x9876 at AMAZON on 2026-12-07',
+];
+
+describe('splitting a paste into alerts', () => {
+  it('splits SMS pasted one per line', () => {
+    expect(splitPaste(SMS.join('\n'))).toEqual(SMS);
+  });
+
+  it('splits SMS with blank lines between them', () => {
+    expect(splitPaste(SMS.slice(0, 3).join('\n\n'))).toEqual(SMS.slice(0, 3));
+  });
+
+  it('keeps an email whose lines are parts of one alert together', () => {
+    const axis = 'INR 81.8 spent on credit card no. XX1234\nTransaction Amount: INR 81.8\nMerchant Name: BLINKIT\nAxis Bank Credit Card No. XX1234';
+    const hdfc = 'Dear Customer,\nRs.412.00 has been debited from account **1234 to VPA swiggy@icici SWIGGY on 10-12-26.\nYour UPI transaction reference number is 434512345678.\nWarm Regards, HDFC Bank';
+    expect(splitPaste(axis)).toEqual([axis]);
+    expect(splitPaste(hdfc)).toEqual([hdfc]);
+  });
+
+  it('still splits on a line of dashes', () => {
+    expect(splitPaste(`${SMS[0]}\n---\n${SMS[1]}`)).toEqual([SMS[0], SMS[1]]);
   });
 });
 

@@ -124,6 +124,17 @@ describe('imports and de-duplication', () => {
     expect(res.body.results.map((r: { outcome: string }) => r.outcome)).toEqual(['created', 'created']);
   });
 
+  it('imports SMS pasted one per line as separate alerts', async () => {
+    const h = await signUp();
+    const sms = [
+      'Sent Rs.412.00 From HDFC Bank A/C *1234 To SWIGGY On 08/12/26 Ref 434512345678',
+      'ICICI Bank Acct XX567 debited for Rs 1,240.00 on 04-Dec-26; BIGBASKET credited. UPI:433212345678',
+      'Rs.2199.00 spent on HDFC Bank Card x9876 at AMAZON on 2026-12-07',
+    ];
+    const res = await request(app).post('/api/imports/text').set(h).send({ text: sms.join('\n') });
+    expect(res.body.results.map((r: { transaction: { amountPaise: number } }) => r.transaction.amountPaise)).toEqual([41200, 124000, 219900]);
+  });
+
   it('rejects uploads with the wrong file type', async () => {
     const h = await signUp();
     const res = await request(app).post('/api/imports/screenshots').set(h).attach('files', Buffer.from('hello'), 'notes.txt');
