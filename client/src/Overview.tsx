@@ -5,6 +5,8 @@ import { errorMessage, useRecurring, useSummary, useTransactions } from './api';
 import { dateLabel, dayKey, money, monthLabel, todayKey } from './format';
 import { BudgetMeter, CategoryArt, Loading, Money, MonthControl, PageHeading, rise, softSpring, Status, useMonth } from './ui';
 import { DailySpend } from './DailySpend';
+import { AccountsSummary } from './Accounts';
+import { Trends } from './Trends';
 import type { MonthSummary } from '@ledgerline/shared';
 import './overview.css';
 
@@ -57,7 +59,7 @@ function ReviewNudge({ month }: { month: string }) {
       </p>
     );
   }
-  const count = review.data?.length ?? 0;
+  const count = review.data?.count ?? 0;
   if (!count) return null;
   const label = count === 500 ? '500+ transactions to review' : `${count} to review`;
 
@@ -179,6 +181,7 @@ export function Overview() {
       ) : data && (
         <>
           <SpendingStatement summary={data} />
+          <AccountsSummary />
           <ReviewNudge month={month} />
           {!data.spentPaise && !data.receivedPaise && (
             <Status
@@ -188,6 +191,7 @@ export function Overview() {
               action={<Link className="button button-primary" to="/import">Import alerts <ArrowRight size={16} aria-hidden="true" /></Link>}
             />
           )}
+          <Trends />
           <div className="overview-columns">
             <Categories summary={data} />
             <div className="overview-aside">

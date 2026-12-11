@@ -1,0 +1,58 @@
+.accounts-page { display: grid; gap: 30px; }
+.accounts-page > .page-heading { margin-bottom: 0; }
+.accounts-section-title { margin-bottom: 14px; }
+.accounts-section-empty { color: var(--muted); font-size: .92rem; }
+.accounts-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 14px; align-items: start; list-style: none; margin: 0; padding: 0; }
+
+.accounts-name { flex: 1; display: grid; gap: 1px; }
+.accounts-name strong { font-weight: 600; }
+.accounts-digits { color: var(--muted); font-size: .84rem; font-variant-numeric: tabular-nums; letter-spacing: .04em; }
+
+/* Bank account */
+.accounts-row { display: flex; align-items: center; gap: 14px; padding: 14px 16px; box-shadow: none; }
+.accounts-figure { display: grid; justify-items: end; gap: 2px; text-align: right; }
+.accounts-figure .amount { font-size: 1.2rem; }
+.accounts-figure small { color: var(--muted); font-size: .8rem; }
+
+/* Credit card */
+.accounts-card { display: grid; gap: 16px; padding: 18px; box-shadow: none; transition: border-color 200ms ease; }
+.accounts-card[data-due="soon"] { border-color: color-mix(in srgb, var(--warn) 45%, transparent); }
+.accounts-card[data-due="overdue"] { border-color: color-mix(in srgb, var(--danger) 55%, transparent); }
+.accounts-card-head { display: flex; align-items: center; gap: 14px; }
+.accounts-cycle { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 8px 18px; margin: 0; }
+.accounts-cycle dt { color: var(--muted); font-size: .8rem; }
+.accounts-cycle dd { margin: 2px 0 0; }
+.accounts-spent { font-size: 1.7rem; line-height: 1.1; letter-spacing: -.05em; }
+.accounts-credit { color: var(--credit); font-size: 1rem; }
+.accounts-statement { display: grid; justify-items: start; gap: 8px; padding: 12px 14px; border-radius: 16px; background: var(--raised); }
+.accounts-statement .muted { font-size: .9rem; }
+.accounts-due-amount .amount { font-size: 1.15rem; }
+.accounts-due-amount small { color: var(--muted); }
+.accounts-due { background: var(--surface); }
+.accounts-due[data-tone="soon"] { color: color-mix(in srgb, var(--warn) 80%, var(--ink)); background: color-mix(in srgb, var(--warn) 16%, var(--surface)); }
+.accounts-due[data-tone="overdue"] { color: color-mix(in srgb, var(--danger) 80%, var(--ink)); background: color-mix(in srgb, var(--danger) 14%, var(--surface)); }
+.accounts-due[data-tone="paid"] { color: color-mix(in srgb, var(--credit) 80%, var(--ink)); background: color-mix(in srgb, var(--credit) 14%, var(--surface)); }
+
+/* Overview summary */
+.accounts-summary {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 12px 18px 12px 12px;
+  color: var(--ink);
+  text-decoration: none;
+  box-shadow: none;
+  transition: border-color 200ms ease, transform 200ms var(--ease-out);
+}
+.accounts-summary:hover { border-color: color-mix(in srgb, var(--accent) 45%, transparent); transform: translateY(-2px); }
+.accounts-summary dl { flex: 1; display: flex; flex-wrap: wrap; gap: 6px 36px; margin: 0; }
+.accounts-summary dt { color: var(--muted); font-size: .8rem; }
+.accounts-summary dd { margin: 0; font-weight: 600; }
+.accounts-summary dd .amount { font-size: 1.2rem; }
+.accounts-summary small { color: var(--muted); font-size: .84rem; font-weight: 500; }
+
+@media (max-width: 520px) {
+  .accounts-list { grid-template-columns: 1fr; }
+  .accounts-summary { padding-left: 16px; }
+  .accounts-summary .cat-art { display: none; }
+}

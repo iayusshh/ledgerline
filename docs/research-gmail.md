@@ -31,7 +31,14 @@ sync produces the same body hash and shows as "Already imported".
 
 ## Search query
 `from:(bank.in OR <known .bank.in senders> OR <card issuers' older domains>) -from:(<marketing domains>)
-{debited credited debit credit spent transaction UPI} smaller:1M after:<epoch seconds>`
+(((debited OR credited OR debit OR credit OR spent OR transaction OR UPI) smaller:1M) OR subject:(card statement))
+after:<epoch seconds>`
+
+Card statement emails carry their PDF and run past 1 MB (ICICI ~2.2 MB, SBI Card ~1.5 MB, checked in the owner's
+inbox 2026-12-12), so card statements are exempt from the size cap; the shape was tried against the real inbox
+through the Gmail connector and returned both statements and the usual alerts. The subject must name both card
+and statement (as `parseStatement` requires): a bare `subject:statement` also pulled account and loan statements,
+multi-MB mails that no card parser reads and whose summary lines ("Total debits Rs …") could pass for an alert.
 
 Both halves must match (owner's choice: fewest false hits). Gmail matches whole words, so both
 "debited" and "debit" are listed. `from:bank.in` matches every bank's `.bank.in` subdomain (confirmed live:
@@ -118,8 +125,9 @@ taken from the owner's inbox and confirmed before they're added.
 **Why not the browser-popup flow with no stored token?** Owner chose server-side refresh tokens so
 "Sync now" works without a Google popup each time.
 
-**Why not sync automatically in the background?** Render's free tier sleeps, so a cron is unreliable;
-the owner chose a manual button.
+**Does it sync automatically?** Since v2, yes: every 3 hours (`AUTO_SYNC_MS`), from a server timer
+(`syncDueLinks`, one mailbox at a time) and from the web app on open, because Render's free tier sleeps through
+the timer. "Sync now" stays. See docs/research-v2.md "Automatic sync".
 
 **Why does Gmail ask me to reconnect every week?** Testing-mode apps get 7-day refresh tokens. Only a
 verified production app avoids that.

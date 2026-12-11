@@ -1,8 +1,8 @@
-import { QueryClient, useMutation, useQuery } from '@tanstack/react-query';
+import { keepPreviousData, QueryClient, useMutation, useQuery } from '@tanstack/react-query';
 import { useSyncExternalStore } from 'react';
-import type {
-  Category, Direction, GmailStatus, GmailSync, ImportResult, Mode, MonthSummary, RecurringItem,
-  TransactionDTO, UserDTO,
+import {
+  type AccountsOverview, AUTO_SYNC_MS, type Category, type Direction, type GmailStatus, type GmailSync, type ImportResult, type Mode,
+  type MonthSummary, type RecurringItem, type TransactionDTO, type TransactionList, type Trends, type UserDTO,
 } from '@ledgerline/shared';
 
 const apiBase = (import.meta.env.VITE_API_URL || 'http://localhost:4000').replace(/\/+$/, '');
@@ -127,7 +127,7 @@ export function useAuthenticate() {
 }
 
 type TransactionFilters = {
-  month: string;
+  month?: string; // none = all time
   category?: Category;
   mode?: Mode;
   direction?: Direction;
@@ -136,7 +136,8 @@ type TransactionFilters = {
 };
 
 export function useTransactions({ month, category, mode, direction, q, review }: TransactionFilters) {
-  const params = new URLSearchParams({ month });
+  const params = new URLSearchParams();
+  if (month) params.set('month', month);
   if (category) params.set('category', category);
   if (mode) params.set('mode', mode);
   if (direction) params.set('direction', direction);
@@ -144,7 +145,7 @@ export function useTransactions({ month, category, mode, direction, q, review }:
   if (review) params.set('review', 'true');
   return useQuery({
     queryKey: ['transactions', params.toString()],
-    queryFn: async ({ signal }) => (await api<{ transactions: TransactionDTO[] }>(`/transactions?${params}`, { signal })).transactions,
+    queryFn: ({ signal }) => api<TransactionList>(`/transactions?${params}`, { signal }),
   });
 }
 
@@ -155,6 +156,14 @@ export function useSummary(month: string) {
   });
 }
 
+export function useTrends(category?: Category) {
+  return useQuery({
+    queryKey: ['trends', category ?? null],
+    queryFn: ({ signal }) => api<Trends>(`/trends?${new URLSearchParams(category ? { category } : {})}`, { signal }),
+    placeholderData: keepPreviousData, // the bars stay up and animate to the next category
+  });
+}
+
 export function useRecurring() {
   return useQuery({
     queryKey: ['recurring'],
@@ -162,11 +171,20 @@ export function useRecurring() {
   });
 }
 
+export function useAccounts() {
+  return useQuery({
+    queryKey: ['accounts'],
+    queryFn: ({ signal }) => api<AccountsOverview>('/accounts', { signal }),
+  });
+}
+
 export function invalidateLedger() {
   return Promise.all([
+    queryClient.invalidateQueries({ queryKey: ['accounts'] }),
     queryClient.invalidateQueries({ queryKey: ['transactions'] }),
     queryClient.invalidateQueries({ queryKey: ['summary'] }),
     queryClient.invalidateQueries({ queryKey: ['recurring'] }),
+    queryClient.invalidateQueries({ queryKey: ['trends'] }),
   ]);
 }
 
@@ -176,6 +194,7 @@ type TransactionEdit = {
   category?: Category;
   occurredAt?: string;
   note?: string;
+  share?: number | null; // rupees; null clears a split
   applyToMerchant?: boolean;
 };
 type TransactionCreate = TransactionEdit & {
@@ -204,8 +223,8 @@ export function useDeleteTransaction() {
   });
 }
 
-export function exportTransactions(month: string) {
-  return api<Blob>(`/transactions/export.csv?${new URLSearchParams({ month })}`, { download: true });
+export function exportTransactions(month?: string) {
+  return api<Blob>(`/transactions/export.csv?${new URLSearchParams(month ? { month } : {})}`, { download: true });
 }
 
 type ImportInput = { kind: 'text'; text: string } | { kind: 'emails' | 'screenshots'; files: File[] };
@@ -236,6 +255,29 @@ export function useGmail() {
     queryFn: ({ signal }) => api<GmailStatus>('/gmail', { signal }),
     refetchInterval: (query) => (query.state.data?.sync?.running ? 1000 : false), // progress while syncing
   });
+}
+
+// Once per app load and sign-in: start a Gmail sync if the last one is older than AUTO_SYNC_MS, then refresh
+// the ledger when it ends. Silent on purpose: the Gmail tab shows the progress and any sync error from the cache.
+// The server timer covers always-on hosts; this covers one that slept through it.
+let autoSyncedFor: string | null = null;
+export async function autoSyncGmail() {
+  const session = token;
+  if (!session || autoSyncedFor === session) return; // also StrictMode's second effect run
+  autoSyncedFor = session;
+  const fetchStatus = () => queryClient.fetchQuery({ queryKey: gmailKey, queryFn: () => api<GmailStatus>('/gmail') });
+  try {
+    const status = await fetchStatus();
+    const last = status.lastSyncedAt ? Date.parse(status.lastSyncedAt) : 0;
+    if (!status.connected || status.sync?.running || Date.now() - last < AUTO_SYNC_MS) return;
+    const sync = await api<GmailSync>('/gmail/sync', { method: 'POST' });
+    queryClient.setQueryData<GmailStatus>(gmailKey, (current) => current && { ...current, sync });
+    for (let running = sync.running; running && token === session;) {
+      await new Promise((resolve) => setTimeout(resolve, 2000));
+      running = Boolean((await fetchStatus()).sync?.running);
+    }
+    if (token === session) void invalidateLedger();
+  } catch { /* the Gmail tab shows what went wrong */ }
 }
 
 // Leaves the app for Google's consent screen, which redirects back to /import?code=…&state=….

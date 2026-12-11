@@ -47,9 +47,15 @@ payment arriving as an email and a screenshot is stored once, matched on the 12-
 - POST /imports/text {text} (several alerts separated by a `---` line) -> {results: ImportResult[]}
 - POST /imports/emails multipart `files` (.eml) -> {results}
 - POST /imports/screenshots multipart `files` (png/jpeg/webp) -> {results}
-  ImportResult.outcome: created | merged (UTR match) | duplicate (same source hash) | failed (with message)
+  ImportResult.outcome: created | merged (UTR match) | duplicate (same source hash) | statement (card statement
+  email, stored as a CardStatement, message "<bank> card ••<digits>, due <date>") | failed (with message)
+- GET /accounts -> {accounts: BankAccount[], cards: Card[]} (shared/index.ts): balance = newest alert with one;
+  card cycle from the day after its latest statement (or the IST month's 1st), full amounts, credits on the card
 - GET /summary?month=YYYY-MM -> MonthSummary (spent, received, previous month, byCategory, byMode, daily, budgets with ok/warn/over)
 - GET /recurring -> {recurring: RecurringItem[]}
+- GET /trends?months=1..12 (default 6)&category=<spending category> -> Trends {months: [{month, spentPaise}] oldest first,
+  zero-filled, ending this IST month; categories: spending categories in the window, most first, ignoring the filter}.
+  Share-aware, debits only, OUTSIDE_TOTALS excluded (and rejected as `category`, 400).
 - GET /budgets; PUT /budgets {category, limit(₹)} (upsert); DELETE /budgets/:category
 
 ## Layout
@@ -107,3 +113,49 @@ payment arriving as an email and a screenshot is stored once, matched on the 12-
   on the Connect screen and is cleared on reconnect.
 - 2026-12-11 docs pass: README (banks, review fixes, UI added since the redesign, 115 tests), research-gmail query,
   research-ingestion gotchas, research-redesign "Screens added", CLAUDE.md SHARED_ART rule; CRED payment added to sample alerts.
+
+## v2 (2026-12-12): eight features, see docs/research-v2.md
+Integration branch `feat/v2` (off feat/banks). Each chunk works on its own branch in its own worktree, then I merge
+into feat/v2 and audit (tests + live browser run) before the next wave. Append a Log line when you finish.
+- Wave 1 (parallel): `feat/v2-parsers` (SMS paste, foreign currency + Frankfurter, balancePaise from Avl Bal),
+  `feat/v2-splits` (sharePaise, share-aware totals/budgets/CSV, sheet UI), `feat/v2-autosync` (3 h timer + on-open).
+- Wave 2 (parallel, after wave 1 is merged): `feat/v2-search-trends` (All time on Ledger, /trends + Overview section),
+  `feat/v2-accounts` (CardStatement + statement parser + Accounts dock tab with balances and cards).
+- Shared files several chunks touch: shared/index.ts (TransactionDTO), server/src/models/transaction.ts (+toDTO).
+  Add only your own fields, in the order given in research-v2.md "Data model", so merges stay mechanical.
+- 2026-12-12 feat/v2-autosync: AUTO_SYNC_MS (3 h) in shared; syncDueLinks(cfg, now) in services/gmail.ts syncs due links
+  one at a time (awaits each, skips running, logs and continues on errors; expired links are deleted by their sync),
+  started from index.ts (1 min after boot, then every 3 h, unref'd, only when Gmail is configured). Client:
+  autoSyncGmail() in api.ts once per load+token from SessionLayout, silent, polls to the end then refreshes the ledger.
+  4 new tests (120 total), typecheck + client build green. Not verified against a real Google account.
+- 2026-12-12 feat/v2-splits: `sharePaise` (before `needsReview`), POST/PATCH `share` in ₹ (null clears; debit only, ≥ ₹0.01,
+  ≤ amount; amount edited below a share = 400, no clamping). Share-aware: summary spent, byCategory, byMode, daily,
+  previous month, budget progress, ledger day totals. Unchanged: repaid, received, recurring. CSV `Your share (INR)`.
+  Sheet: Not split / Equally (2–10) / Custom + "Your share ₹X of ₹Y"; row shows "Your share ₹X". 120 tests. Browser not run.
+- 2026-12-12 feat/v2-parsers: `balancePaise` (first "bal/balance"-labelled amount after the transaction amount, same
+  sentence; limit/lmt/outstanding/due excluded; merge fills it if missing). Foreign spends: curated ISO list
+  (`CURRENCIES` in extract.ts), minor digits via Intl, parser returns amountPaise 0 + foreignCurrency/foreignAmountMinor,
+  `services/fx.ts` calls Frankfurter (IST day), failure = failed "Couldn't get the exchange rate, try again", rows
+  needsReview. Bare "Card" + "spent"/"Avl Limit" now reads as credit_card; "using card" is a debit word.
+  `splitPaste` (sources.ts) splits per line when every non-empty line is a whole alert (blank lines between SMS
+  allowed). All six documented SMS shapes pass. 151 tests. Not verified: real SMS/foreign alert wording (all [R]);
+  live Frankfurter only checked by hand for USD (AED returns 404 on v1 = ECB set, so AED imports fail with the rate
+  message); merchants like "NETFLIX.COM" prettify to "Netflix.Com". README still says foreign spends are rejected.
+- 2026-12-12 feat/v2-search-trends: Ledger has a Month / All time switch (`?month=all`; useMonth reads it as the current
+  month elsewhere, so Overview/Import/Budgets are unaffected). All time sends no month, groups month -> day in one pass,
+  and the meta line adds the share-aware spent total (`spentIn` in Transactions.tsx, also used for day + month totals).
+  The list keeps the server's 500 cap ("Showing the latest 500"; totals then cover only those). CSV exports
+  `ledgerline-all.csv`. GET /trends + `Trends` type; the response also carries `categories` for the chip row (the
+  months-only shape couldn't tell the client which categories had spending). Overview "Last 6 months" card
+  (Trends.tsx) between the statement and the category columns: recharts bars, current month in `--peak`, lime chip
+  pill with layoutId, keepPreviousData while switching, `<details>` monthly table. 165 tests. Browser not run.
+- 2026-12-12 feat/v2-accounts: `parsers/statements.ts` parseStatement (bank sender + subject with "statement" and
+  "card" + card digits + a due date, amount due or statement date; labels paired with values in reading order, so
+  Axis's header row and Kotak/SBI label-then-value both read; ICICI period from the subject; HDFC card + date from
+  the PDF name). `CardStatement` model, ingest tries it before parseAlert -> outcome `statement` (dup by body hash),
+  GmailSync.counts.statement. `SourceText.attachmentNames` from mailparser (Gmail sync already fetches format=raw,
+  so names come along; content is dropped). extractDate now reads full month names ("December 20, 2026").
+  GET /api/accounts (routes/accounts.ts). Client: Accounts dock tab (between Ledger and Import, tighter dock under
+  400px), Overview AccountsSummary right after the statement card. 226 tests, typecheck + build green. Not verified:
+  browser run, real statement emails beyond the doc's wording, whether every issuer's PDF stays under Gmail's
+  `smaller:1M` query filter.

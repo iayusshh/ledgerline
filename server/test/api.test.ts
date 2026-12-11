@@ -1,7 +1,7 @@
 import { MongoMemoryServer } from 'mongodb-memory-server';
 import mongoose from 'mongoose';
 import request from 'supertest';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../src/app.ts';
 
 const app = createApp({ JWT_SECRET: 'x'.repeat(32), CLIENT_ORIGIN: 'http://localhost:5173', NODE_ENV: 'test' });
@@ -86,6 +86,14 @@ describe('imports and de-duplication', () => {
     expect(list).toHaveLength(1);
   });
 
+  it('stores the balance after the payment, and a merge keeps it when the newer source has none', async () => {
+    const h = await signUp();
+    const first = await request(app).post('/api/imports/text').set(h).send({ text: GPAY_RECEIPT });
+    expect(first.body.results[0].transaction.balancePaise).toBeNull();
+    const email = await request(app).post('/api/imports/text').set(h).send({ text: `${HDFC_UPI} Avl bal: INR 5,588.00` });
+    expect(email.body.results[0]).toMatchObject({ outcome: 'merged', transaction: { amountPaise: 41200, balancePaise: 558800 } });
+  });
+
   it('keeps one row when the same UTR is imported concurrently', async () => {
     const h = await signUp();
     await Promise.all([
@@ -116,6 +124,17 @@ describe('imports and de-duplication', () => {
     expect(res.body.results.map((r: { outcome: string }) => r.outcome)).toEqual(['created', 'created']);
   });
 
+  it('imports SMS pasted one per line as separate alerts', async () => {
+    const h = await signUp();
+    const sms = [
+      'Sent Rs.412.00 From HDFC Bank A/C *1234 To SWIGGY On 08/12/26 Ref 434512345678',
+      'ICICI Bank Acct XX567 debited for Rs 1,240.00 on 04-Dec-26; BIGBASKET credited. UPI:433212345678',
+      'Rs.2199.00 spent on HDFC Bank Card x9876 at AMAZON on 2026-12-07',
+    ];
+    const res = await request(app).post('/api/imports/text').set(h).send({ text: sms.join('\n') });
+    expect(res.body.results.map((r: { transaction: { amountPaise: number } }) => r.transaction.amountPaise)).toEqual([41200, 124000, 219900]);
+  });
+
   it('rejects uploads with the wrong file type', async () => {
     const h = await signUp();
     const res = await request(app).post('/api/imports/screenshots').set(h).attach('files', Buffer.from('hello'), 'notes.txt');
@@ -129,6 +148,54 @@ describe('imports and de-duplication', () => {
       outcome: 'failed',
       message: 'HEIC is not supported. Send a PNG or JPEG screenshot instead',
     });
+  });
+});
+
+describe('foreign-currency spends', () => {
+  const USD_SPEND = 'USD 12.99 spent on your HDFC Bank Credit Card XX1234 at NETFLIX.COM on 05-12-26.';
+  // Frankfurter is faked at fetch, like Google in gmail.test.ts.
+  const frankfurter = (rate: number | null) =>
+    vi.fn(async (_url: string | URL | Request) =>
+      rate === null
+        ? new Response('{"message":"not found"}', { status: 404 })
+        : Response.json({ amount: 1, base: 'USD', date: '2026-12-04', rates: { INR: rate } }));
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("converts at that day's rate, keeps the original and flags it for review", async () => {
+    const h = await signUp();
+    const fetch = frankfurter(85);
+    vi.stubGlobal('fetch', fetch);
+    const res = await request(app).post('/api/imports/text').set(h).send({ text: USD_SPEND });
+    expect(String(fetch.mock.calls[0][0])).toBe('https://api.frankfurter.dev/v1/2026-12-05?base=USD&symbols=INR');
+    expect(res.body.results[0]).toMatchObject({
+      outcome: 'created',
+      transaction: { amountPaise: 110415, foreignCurrency: 'USD', foreignAmountMinor: 1299, fxRate: 85, needsReview: true, mode: 'credit_card' },
+    });
+  });
+
+  it('converts dollar-pegged currencies the ECB lacks (AED) through the USD rate', async () => {
+    const h = await signUp();
+    const fetch = frankfurter(85);
+    vi.stubGlobal('fetch', fetch);
+    const text = 'AED 100.00 spent on your HDFC Bank Credit Card XX1234 at DUBAI MALL on 05-12-26.';
+    const res = await request(app).post('/api/imports/text').set(h).send({ text });
+    expect(String(fetch.mock.calls[0][0])).toBe('https://api.frankfurter.dev/v1/2026-12-05?base=USD&symbols=INR');
+    // 85 / 3.6725 = 23.1450 rupees per dirham
+    expect(res.body.results[0].transaction).toMatchObject({ amountPaise: 231450, foreignCurrency: 'AED', foreignAmountMinor: 10000 });
+  });
+
+  it('stores nothing when the rate is unavailable, so trying again works', async () => {
+    const h = await signUp();
+    vi.stubGlobal('fetch', frankfurter(null));
+    const failed = await request(app).post('/api/imports/text').set(h).send({ text: USD_SPEND });
+    expect(failed.body.results[0]).toEqual({ name: 'Pasted alert', outcome: 'failed', message: "Couldn't get the exchange rate, try again" });
+    vi.stubGlobal('fetch', vi.fn(async () => { throw new TypeError('fetch failed'); }));
+    expect((await request(app).post('/api/imports/text').set(h).send({ text: USD_SPEND })).body.results[0].outcome).toBe('failed');
+    expect((await request(app).get('/api/transactions').set(h)).body.transactions).toHaveLength(0);
+    vi.stubGlobal('fetch', frankfurter(85));
+    expect((await request(app).post('/api/imports/text').set(h).send({ text: USD_SPEND })).body.results[0].outcome).toBe('created');
   });
 });
 
@@ -250,6 +317,64 @@ describe('merchant rules', () => {
   });
 });
 
+describe('splits: only your share counts', () => {
+  const add = (h: Record<string, string>, body: Record<string, unknown>) =>
+    request(app).post('/api/transactions').set(h).send({ direction: 'debit', category: 'Food', ...body });
+
+  it('counts only your share in spent, categories, modes, daily, previous month and budgets', async () => {
+    const h = await signUp();
+    await request(app).put('/api/budgets').set(h).send({ category: 'Food', limit: 500 });
+    const dinner = await add(h, { amount: 900, share: 300, merchant: 'Dinner', occurredAt: '2026-12-05' });
+    expect(dinner.status).toBe(201);
+    expect(dinner.body.transaction).toMatchObject({ amountPaise: 90000, sharePaise: 30000 });
+    await add(h, { amount: 200, merchant: 'Chai', occurredAt: '2026-12-05' });
+    await add(h, { amount: 1000, share: 250, merchant: 'Pizza', occurredAt: '2026-11-20' });
+
+    const s = (await request(app).get('/api/summary?month=2026-12').set(h)).body;
+    expect(s).toMatchObject({ spentPaise: 50000, previousSpentPaise: 25000 });
+    expect(s.byCategory).toEqual([{ category: 'Food', paise: 50000 }]);
+    expect(s.byMode).toEqual([{ mode: 'cash', paise: 50000 }]);
+    expect(s.daily).toEqual([{ day: '2026-12-05', paise: 50000 }]);
+    expect(s.budgets).toEqual([{ category: 'Food', limitPaise: 50000, spentPaise: 50000, status: 'over' }]);
+  });
+
+  it('exports your share in its own column, empty when not split', async () => {
+    const h = await signUp();
+    await add(h, { amount: 900, share: 300, merchant: 'Dinner', occurredAt: '2026-12-05' });
+    await add(h, { amount: 200, merchant: 'Chai', occurredAt: '2026-12-06' });
+    const [header, split, whole] = (await request(app).get('/api/transactions/export.csv?month=2026-12').set(h)).text.split('\n');
+    const col = header.split(',').indexOf('Your share (INR)');
+    expect(col).toBeGreaterThan(header.split(',').indexOf('Amount (INR)'));
+    expect(split.split(',')[col]).toBe('300.00');
+    expect(whole.split(',')[col]).toBe('');
+  });
+
+  it('validates the share: debits only, above zero, at most the amount', async () => {
+    const h = await signUp();
+    const t = (await add(h, { amount: 900, merchant: 'Dinner', occurredAt: '2026-12-05' })).body.transaction;
+    const patch = (body: Record<string, unknown>) => request(app).patch(`/api/transactions/${t.id}`).set(h).send(body);
+
+    for (const share of [0, -5, 0.001, 900.01, 'half']) expect((await patch({ share })).status).toBe(400);
+    expect((await add(h, { amount: 100, share: 50, direction: 'credit', merchant: 'Refund', occurredAt: '2026-12-05' })).status).toBe(400);
+
+    expect((await patch({ share: 450.5 })).body.transaction.sharePaise).toBe(45050);
+    const tooLow = await patch({ amount: 400 });
+    expect(tooLow.status).toBe(400);
+    expect(tooLow.body.error).toMatch(/less than your share/);
+    expect((await patch({ amount: 400, share: 200 })).body.transaction).toMatchObject({ amountPaise: 40000, sharePaise: 20000 });
+    expect((await patch({ share: null })).body.transaction.sharePaise).toBeNull();
+  });
+
+  it('refuses a share on a credit', async () => {
+    const h = await signUp();
+    const t = (await add(h, { amount: 500, direction: 'credit', merchant: 'Refund', occurredAt: '2026-12-05' })).body.transaction;
+    expect(t.sharePaise).toBeNull();
+    const res = await request(app).patch(`/api/transactions/${t.id}`).set(h).send({ share: 100 });
+    expect(res.status).toBe(400);
+    expect(res.body.error).toMatch(/only.*payments you made/i);
+  });
+});
+
 describe('budgets and summary', () => {
   it('totals the month by IST calendar and flags budgets at 80% and 100%', async () => {
     const h = await signUp();
@@ -315,5 +440,85 @@ describe('budgets and summary', () => {
       expect((await request(app).put('/api/budgets').set(h).send({ category: 'Food', limit })).status).toBe(400);
     }
     expect((await request(app).get('/api/budgets').set(h)).body.budgets).toEqual([]);
+  });
+});
+
+describe('all time and trends', () => {
+  // Dates relative to today, so the "last N months" window always contains them.
+  const thisMonth = new Date(Date.now() + 5.5 * 3_600_000).toISOString().slice(0, 7);
+  const monthsAgo = (n: number) => {
+    const d = new Date(`${thisMonth}-15T00:00:00Z`);
+    d.setUTCMonth(d.getUTCMonth() - n);
+    return d.toISOString().slice(0, 7);
+  };
+  const lastDay = (month: string) => new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5)), 0)).getUTCDate();
+  const add = (h: Record<string, string>, body: Record<string, unknown>) =>
+    request(app).post('/api/transactions').set(h).send({ direction: 'debit', category: 'Food', ...body });
+  const trends = async (h: Record<string, string>, query = '') => (await request(app).get(`/api/trends${query}`).set(h)).body;
+
+  it('lists every month when no month is given and exports them all', async () => {
+    const h = await signUp();
+    await add(h, { amount: 100, merchant: 'Chai', occurredAt: `${monthsAgo(14)}-03` });
+    await add(h, { amount: 200, merchant: 'Lunch', occurredAt: `${thisMonth}-01T09:00:00+05:30` });
+    const list = (await request(app).get('/api/transactions').set(h)).body.transactions;
+    expect(list.map((t: { merchant: string }) => t.merchant)).toEqual(['Lunch', 'Chai']);
+    const csv = await request(app).get('/api/transactions/export.csv').set(h);
+    expect(csv.headers['content-disposition']).toContain('ledgerline-all.csv');
+    expect(csv.text.split('\n')).toHaveLength(3);
+  });
+
+  it('counts and totals every match, not just the rows it returns', async () => {
+    const h = await signUp();
+    await add(h, { amount: 1200, merchant: 'Dinner', occurredAt: `${monthsAgo(3)}-03`, share: 400 });
+    await add(h, { amount: 300, merchant: 'Lunch', occurredAt: `${thisMonth}-01T09:00:00+05:30` });
+    await add(h, { amount: 9000, merchant: 'CRED', category: 'Card repayment', occurredAt: `${thisMonth}-01T10:00:00+05:30` });
+    await add(h, { amount: 500, merchant: 'Refund', direction: 'credit', category: 'Refunds', occurredAt: `${thisMonth}-01T11:00:00+05:30` });
+    const all = (await request(app).get('/api/transactions').set(h)).body;
+    expect(all).toMatchObject({ count: 4, spentPaise: 70000 }); // ₹400 share + ₹300; repayment and credit left out
+    const credits = (await request(app).get('/api/transactions?direction=credit').set(h)).body;
+    expect(credits).toMatchObject({ count: 1, spentPaise: 0 });
+    const lunch = (await request(app).get('/api/transactions?q=lun').set(h)).body;
+    expect(lunch).toMatchObject({ count: 1, spentPaise: 30000 });
+  });
+
+  it('returns exactly N IST months ending this month, oldest first, zero-filled', async () => {
+    const h = await signUp();
+    const body = await trends(h);
+    expect(body.months).toEqual([5, 4, 3, 2, 1, 0].map((n) => ({ month: monthsAgo(n), spentPaise: 0 })));
+    expect(body.categories).toEqual([]);
+    expect((await trends(h, '?months=1')).months).toEqual([{ month: thisMonth, spentPaise: 0 }]);
+    expect((await trends(h, '?months=12')).months).toHaveLength(12);
+  });
+
+  it('counts your share, debits only, by IST month, without card repayments or older months', async () => {
+    const h = await signUp();
+    const prev = monthsAgo(1);
+    await add(h, { amount: 450, merchant: 'Late dinner', occurredAt: `${prev}-${lastDay(prev)}T23:30:00+05:30` }); // 18:00 UTC, same day
+    await add(h, { amount: 999, merchant: 'Midnight snack', occurredAt: `${thisMonth}-01T00:10:00+05:30` }); // still last month in UTC
+    await add(h, { amount: 900, share: 300, merchant: 'Split dinner', occurredAt: `${prev}-10` });
+    await add(h, { amount: 5000, category: 'Card repayment', merchant: 'CRED', occurredAt: `${prev}-12` });
+    await add(h, { amount: 2000, category: 'Self transfer', merchant: 'Own account', occurredAt: `${prev}-12` });
+    await add(h, { amount: 700, category: 'Shopping', merchant: 'Amazon', occurredAt: `${prev}-14` });
+    await add(h, { amount: 50000, direction: 'credit', category: 'Income', merchant: 'Salary', occurredAt: `${prev}-01` });
+    await add(h, { amount: 123, merchant: 'Too old', occurredAt: `${monthsAgo(6)}-15` });
+
+    const { months, categories } = await trends(h);
+    expect(months.at(-1)).toEqual({ month: thisMonth, spentPaise: 99900 });
+    expect(months.at(-2)).toEqual({ month: prev, spentPaise: 45000 + 30000 + 70000 });
+    expect(months.slice(0, 4).every((m: { spentPaise: number }) => m.spentPaise === 0)).toBe(true);
+    expect(categories).toEqual(['Food', 'Shopping']); // most spent first, whatever the filter
+
+    const shopping = await trends(h, '?category=Shopping');
+    expect(shopping.months.at(-2)).toEqual({ month: prev, spentPaise: 70000 });
+    expect(shopping.months.at(-1).spentPaise).toBe(0);
+    expect(shopping.categories).toEqual(['Food', 'Shopping']);
+  });
+
+  it('validates months and category', async () => {
+    const h = await signUp();
+    for (const query of ['?months=0', '?months=13', '?months=two', '?months=2.5', '?category=Pets', '?category=Card%20repayment']) {
+      expect((await request(app).get(`/api/trends${query}`).set(h)).status, query).toBe(400);
+    }
+    expect((await request(app).get('/api/trends')).status).toBe(401);
   });
 });
