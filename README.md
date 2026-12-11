@@ -16,8 +16,9 @@ Ledgerline uses what you already receive and treats the **UPI reference number**
 payment. An email and a screenshot of the same payment become **one** transaction.
 
 ## Features
-- **Import alerts:** paste one or many alert emails (separated by `---`) or upload `.eml` files.
-- **Gmail linking:** connect Gmail (read-only) and press **Sync now** to pull bank alerts straight from the inbox.
+- **Import alerts:** paste one or many alert emails (separated by `---`) or bank SMS (one per line), or upload `.eml` files.
+- **Gmail linking:** connect Gmail (read-only) to pull bank alerts straight from the inbox. It syncs every 3 hours
+  (server timer, plus on open when the server slept) and on **Sync now**.
   The first sync looks back 90 days and takes the whole backlog in the background with a progress bar;
   the next sync resumes where the last one stopped (or rescans the 90 days on request).
   Gmail messages go through the same pipeline as `.eml` uploads, so an email you already uploaded is not counted twice.
@@ -38,6 +39,15 @@ payment. An email and a screenshot of the same payment become **one** transactio
   for review.
 - **Learns categories:** re-categorise a merchant once, and future imports follow (optionally re-tags past payments too).
   Placeholder names for alerts without a payee ("UPI payment", "A/c ••1234") never teach a rule.
+- **Foreign-currency spends:** `USD 12.99 spent…` is converted at that day's ECB rate (Frankfurter API), keeps the
+  original currency and amount, and is flagged for review so you can correct it to the statement's figure. Dirham,
+  riyal and the other dollar-pegged Gulf currencies convert through the USD rate.
+- **Accounts tab:** each bank account's latest balance (read from the "Avl Bal" in its alerts) and each credit card's
+  current cycle: spend since the last statement, payments, and the statement's amount and due date. Statements come
+  from the issuers' statement emails (Axis, HDFC, ICICI, Kotak, SBI Card); HDFC and ICICI put the amount only in the
+  password-protected PDF, so those cards show the due date alone.
+- **Split payments:** mark a payment as split equally or with a custom share; only your share counts in spending,
+  categories, budgets and trends. The full amount stays on the row and in the card's cycle.
 - **Monthly overview:** spent vs received, change vs last month, by category, by payment mode, daily spend.
   Credit card bill payments (CRED included) and transfers between your own accounts are kept out of spent and
   received; card repayments show as their own "Repaid to cards" figure. A transfer counts as your own when the
@@ -45,7 +55,9 @@ payment. An email and a screenshot of the same payment become **one** transactio
   renamed to your name.
 - **Budgets** per category, with warnings at 80% and 100%.
 - **Recurring payment detection:** weekly or monthly merchants with stable amounts, and when the next one is due.
-- **Manual entries** for cash, editing, deletion, and **CSV export** per month.
+- **Last 6 months** of spending on the Overview, filterable by category.
+- **All time** on the Ledger: search and filter across every month, grouped by month with totals.
+- **Manual entries** for cash, editing, deletion, and **CSV export** per month or for all time.
 - **Review queue:** OCR reads that might be wrong are flagged until you've looked at them.
 - **Privacy:** raw emails and images are never stored, only the parsed fields plus a SHA-256 hash.
 
@@ -63,17 +75,19 @@ payment. An email and a screenshot of the same payment become **one** transactio
 ## Architecture
 ```
 client/ (React) ──HTTP/JSON──▶ server/ (Express)
-                                 ├─ routes/        auth · transactions · imports · gmail · insights (validation with Zod)
+                                 ├─ routes/        auth · transactions · imports · gmail · insights · accounts (Zod)
                                  ├─ parsers/
                                  │   ├─ sources.ts  paste / .eml / screenshot ──▶ plain text + sha256
-                                 │   ├─ extract.ts  text ──▶ { amount, direction, mode, merchant, date, bank, last4, utr }
+                                 │   ├─ extract.ts  text ──▶ { amount, direction, mode, merchant, date, bank, last4, utr, balance, foreign }
+                                 │   ├─ statements.ts  card statement email ──▶ { card, statement date, amount due, due date }
                                  │   └─ banks.ts    RBI banks and card issuers, sender checks
                                  ├─ services/
                                  │   ├─ ingest.ts      duplicate? ─▶ merge by UTR? ─▶ create
                                  │   ├─ categorize.ts  card repayment / own name ─▶ learned rule ─▶ keyword table
                                  │   ├─ gmail.ts       OAuth, sealed refresh token, background oldest-first sync, retry
-                                 │   └─ insights.ts    month summary ($facet aggregation), recurring detection
-                                 └─ models/        User · Transaction · Budget · MerchantRule · GmailLink
+                                 │   ├─ fx.ts          ECB exchange rates (Frankfurter), USD pegs for Gulf currencies
+                                 │   └─ insights.ts    month summary ($facet aggregation), trends, recurring detection
+                                 └─ models/        User · Transaction · Budget · MerchantRule · GmailLink · CardStatement
 shared/  constants + API types used by both client and server
 ```
 
@@ -121,7 +135,7 @@ says linking isn't set up. The OAuth redirect URI is `<CLIENT_ORIGIN>/import`.
 
 ### Test
 ```bash
-npm test               # 115 tests: parsers (real bank/app formats), OCR, API, de-duplication, insights, Gmail (Google faked at fetch)
+npm test               # 231 tests: parsers (real bank/app formats), OCR, API, de-duplication, insights, Gmail (Google faked at fetch)
 npm run typecheck
 ```
 
@@ -130,9 +144,9 @@ npm run typecheck
 |---|---|---|
 | POST | `/api/auth/register`, `/api/auth/login` | Create account / sign in → `{ token, user }` |
 | GET | `/api/auth/me` | Current user |
-| GET | `/api/transactions?month=YYYY-MM&category&mode&direction&q&review=true` | List with filters |
+| GET | `/api/transactions?month=YYYY-MM&category&mode&direction&q&review=true` | List with filters (no month = all time) → `{ transactions (≤500), count, spentPaise }` |
 | POST | `/api/transactions` | Manual entry (amount in ₹) |
-| PATCH / DELETE | `/api/transactions/:id` | Edit (category edits teach the merchant rule) / delete |
+| PATCH / DELETE | `/api/transactions/:id` | Edit (category edits teach the merchant rule; `share` in ₹ splits it, `null` clears) / delete |
 | GET | `/api/transactions/export.csv?month=` | CSV export |
 | POST | `/api/imports/text` · `/emails` · `/screenshots` | Import pasted alerts / `.eml` files / images |
 | GET | `/api/gmail` | Gmail link status `{ configured, connected, email, lastSyncedAt, sync }` (`sync` = progress) |
@@ -142,6 +156,8 @@ npm run typecheck
 | GET | `/api/rules` | Learned merchant → category rules, newest first |
 | DELETE | `/api/rules/:merchantKey` | Forget one rule (future imports only; 404 if there is none) |
 | GET | `/api/summary?month=` | Month overview with budget status |
+| GET | `/api/trends?months=6&category=` | Monthly spending, oldest first, zero-filled |
+| GET | `/api/accounts` | Bank accounts with latest balance, credit cards with cycle and latest statement |
 | GET | `/api/recurring` | Detected recurring payments |
 | GET / PUT / DELETE | `/api/budgets` | Per-category monthly limits |
 
@@ -157,7 +173,8 @@ What's covered, and what's known not to work yet:
 [docs/research-ingestion.md#known-limitations](docs/research-ingestion.md#known-limitations).
 In short:
 - PhonePe and Paytm receipt layouts are reconstructed, not checked against real screenshots.
-- Foreign-currency card spends are rejected.
+- Foreign-currency amounts use the ECB reference rate without the card's markup (flagged for review).
+- SMS formats are built from documented bank wording, not real messages.
 - The Render free tier sleeps, so the first request after idle takes ~30s.
 - The JWT is kept in `localStorage` (simpler cross-site hosting; an httpOnly cookie would be safer against XSS).
 - Gmail linking runs in Google's **Testing** mode: only test users added in Google Cloud can connect, Google shows an
