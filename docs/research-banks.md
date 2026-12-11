@@ -87,6 +87,12 @@ Payments banks issue no credit cards. Co-branded and fintech cards (OneCard, Sca
 are issued by banks in this table (SBM, Federal, BOB, and others), so their alerts come from those banks or
 from a fintech domain this list doesn't cover.
 
+## Live check (owner's inbox, 11 Dec 2026)
+A 90-day rescan with the new query listed 479 emails, against 469 with the old six-bank domain list. One
+new alert was imported: a Bank of India IMPS debit dated 5 Dec, which the old query never listed. Every
+listed email passed the sender check (no "Not sent from a bank's email address"). Gmail's `from:bank.in`
+very likely matches bank subdomains, but which term matched that email isn't visible from here.
+
 ## FAQ
 **Why not hardcode every bank's email domain?** The email domain often differs from the website: HDFC's
 website is hdfc.bank.in, but its alerts come from hdfcbank.bank.in. RBI's rule gives the reliable part:
