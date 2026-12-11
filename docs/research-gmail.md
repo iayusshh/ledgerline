@@ -53,8 +53,11 @@ never a wrong one. Spam and trash are excluded by default.
 
 ## What counts as spending
 Real inboxes showed money moving between the user's own accounts and cards, and it was inflating spend:
-- **Card repayment**: CRED / BBPS / "credit card bill" debits from the bank, and the card's own
-  "payment … received" credit. Kept out of spent and received; the Overview shows it as "Repaid to cards".
+- **Card repayment**: bank-side debits whose *payee* is CRED, an SBI Card biller or "credit card payment",
+  and money into a credit card that isn't a refund ("payment … received"). Kept out of spent and received;
+  the Overview shows it as "Repaid to cards". A spend on a credit card is never a repayment. The first
+  version matched the whole email, and ICICI's footer ("pay your credit card bill…") filed 72 card purchases
+  as repayments, so debits are now judged by the payee alone.
 - **Self transfer**: the payee is the user's own name (banks truncate it: "AYUSH ANA" matches Ayush Anand,
   first word equal, later words prefixes), or the other side's masked account is one of the user's own
   (an account last-4 already seen in their alerts). Named with the user's name, kept out of all totals.
