@@ -176,6 +176,7 @@ type TransactionEdit = {
   category?: Category;
   occurredAt?: string;
   note?: string;
+  share?: number | null; // rupees; null clears a split
   applyToMerchant?: boolean;
 };
 type TransactionCreate = TransactionEdit & {

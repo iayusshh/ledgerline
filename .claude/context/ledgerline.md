@@ -122,3 +122,7 @@ into feat/v2 and audit (tests + live browser run) before the next wave. Append a
   started from index.ts (1 min after boot, then every 3 h, unref'd, only when Gmail is configured). Client:
   autoSyncGmail() in api.ts once per load+token from SessionLayout, silent, polls to the end then refreshes the ledger.
   4 new tests (120 total), typecheck + client build green. Not verified against a real Google account.
+- 2026-12-12 feat/v2-splits: `sharePaise` (before `needsReview`), POST/PATCH `share` in ₹ (null clears; debit only, ≥ ₹0.01,
+  ≤ amount; amount edited below a share = 400, no clamping). Share-aware: summary spent, byCategory, byMode, daily,
+  previous month, budget progress, ledger day totals. Unchanged: repaid, received, recurring. CSV `Your share (INR)`.
+  Sheet: Not split / Equally (2–10) / Custom + "Your share ₹X of ₹Y"; row shows "Your share ₹X". 120 tests. Browser not run.

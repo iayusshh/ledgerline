@@ -28,6 +28,7 @@ const manualEntry = z.object({
   category: z.enum(CATEGORIES).optional(),
   occurredAt: z.coerce.date().refine((d) => d.getTime() <= Date.now() + 86_400_000, 'Date is in the future'),
   note: z.string().trim().max(500).default(''),
+  share: rupees.optional(), // your part when the payment was split
 });
 
 const edit = z
@@ -37,6 +38,7 @@ const edit = z
     category: z.enum(CATEGORIES),
     occurredAt: z.coerce.date(),
     note: z.string().trim().max(500),
+    share: rupees.nullable(), // null = no longer split
     applyToMerchant: z.boolean(), // also recategorise past + future payments to this merchant
   })
   .partial()
@@ -58,6 +60,14 @@ function buildFilter(userId: string, q: z.infer<typeof listQuery>) {
   return filter;
 }
 
+/** A split share belongs to a debit and can't exceed what was paid. */
+function checkShare(direction: string, amountPaise: number, sharePaise: number | null | undefined) {
+  if (sharePaise == null) return;
+  if (direction !== 'debit') throw new HttpError(400, 'Only payments you made can be split');
+  if (sharePaise < 1) throw new HttpError(400, 'Your share must be at least ₹0.01');
+  if (sharePaise > amountPaise) throw new HttpError(400, "Your share can't be more than the amount");
+}
+
 const csvCell = (v: string | number) => {
   const s = String(v);
   return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
@@ -75,7 +85,7 @@ export function transactionsRouter(): Router {
   router.get('/export.csv', async (req, res) => {
     const q = listQuery.parse(req.query);
     const rows = await Transaction.find(buildFilter(req.userId, q)).sort({ occurredAt: 1 }).lean();
-    const header = ['Date', 'Merchant', 'Category', 'Mode', 'Direction', 'Amount (INR)', 'Bank', 'Account', 'UPI Ref', 'Note'];
+    const header = ['Date', 'Merchant', 'Category', 'Mode', 'Direction', 'Amount (INR)', 'Your share (INR)', 'Bank', 'Account', 'UPI Ref', 'Note'];
     const lines = rows.map((t) =>
       [
         t.occurredAt.toISOString(),
@@ -84,6 +94,7 @@ export function transactionsRouter(): Router {
         MODE_LABELS[t.mode],
         t.direction,
         (t.amountPaise / 100).toFixed(2),
+        t.sharePaise == null ? '' : (t.sharePaise / 100).toFixed(2),
         t.bank ?? '',
         t.accountLast4 ?? '',
         t.utr ?? '',
@@ -97,6 +108,7 @@ export function transactionsRouter(): Router {
 
   router.post('/', async (req, res) => {
     const body = manualEntry.parse(req.body);
+    checkShare(body.direction, body.amount, body.share);
     const key = merchantKey(body.merchant);
     const created = await Transaction.create({
       userId: req.userId,
@@ -108,6 +120,7 @@ export function transactionsRouter(): Router {
       category: body.category ?? (await categorize(req.userId, key, body.merchant, body.direction, body.mode)),
       occurredAt: body.occurredAt,
       note: body.note,
+      sharePaise: body.share ?? null,
       sources: [{ kind: 'manual' }],
     });
     res.status(201).json({ transaction: toDTO(created) });
@@ -119,6 +132,12 @@ export function transactionsRouter(): Router {
     if (!t) throw new HttpError(404, 'Transaction not found');
 
     if (body.amount !== undefined) t.amountPaise = body.amount;
+    if (body.share !== undefined) {
+      checkShare(t.direction, t.amountPaise, body.share);
+      t.sharePaise = body.share;
+    } else if (t.sharePaise != null && t.sharePaise > t.amountPaise) {
+      throw new HttpError(400, 'The amount is now less than your share. Change or clear the share too');
+    }
     if (body.merchant !== undefined) {
       t.merchant = body.merchant;
       t.merchantKey = merchantKey(body.merchant);
