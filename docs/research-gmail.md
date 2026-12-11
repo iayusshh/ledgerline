@@ -118,8 +118,9 @@ taken from the owner's inbox and confirmed before they're added.
 **Why not the browser-popup flow with no stored token?** Owner chose server-side refresh tokens so
 "Sync now" works without a Google popup each time.
 
-**Why not sync automatically in the background?** Render's free tier sleeps, so a cron is unreliable;
-the owner chose a manual button.
+**Does it sync automatically?** Since v2, yes: every 3 hours (`AUTO_SYNC_MS`), from a server timer
+(`syncDueLinks`, one mailbox at a time) and from the web app on open, because Render's free tier sleeps through
+the timer. "Sync now" stays. See docs/research-v2.md "Automatic sync".
 
 **Why does Gmail ask me to reconnect every week?** Testing-mode apps get 7-day refresh tokens. Only a
 verified production app avoids that.

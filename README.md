@@ -17,7 +17,8 @@ payment. An email and a screenshot of the same payment become **one** transactio
 
 ## Features
 - **Import alerts:** paste one or many alert emails (separated by `---`) or upload `.eml` files.
-- **Gmail linking:** connect Gmail (read-only) and press **Sync now** to pull bank alerts straight from the inbox.
+- **Gmail linking:** connect Gmail (read-only) to pull bank alerts straight from the inbox. It syncs every 3 hours
+  (server timer, plus on open when the server slept) and on **Sync now**.
   The first sync looks back 90 days and takes the whole backlog in the background with a progress bar;
   the next sync resumes where the last one stopped (or rescans the 90 days on request).
   Gmail messages go through the same pipeline as `.eml` uploads, so an email you already uploaded is not counted twice.
