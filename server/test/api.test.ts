@@ -1,7 +1,7 @@
 import { MongoMemoryServer } from 'mongodb-memory-server';
 import mongoose from 'mongoose';
 import request from 'supertest';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../src/app.ts';
 
 const app = createApp({ JWT_SECRET: 'x'.repeat(32), CLIENT_ORIGIN: 'http://localhost:5173', NODE_ENV: 'test' });
@@ -86,6 +86,14 @@ describe('imports and de-duplication', () => {
     expect(list).toHaveLength(1);
   });
 
+  it('stores the balance after the payment, and a merge keeps it when the newer source has none', async () => {
+    const h = await signUp();
+    const first = await request(app).post('/api/imports/text').set(h).send({ text: GPAY_RECEIPT });
+    expect(first.body.results[0].transaction.balancePaise).toBeNull();
+    const email = await request(app).post('/api/imports/text').set(h).send({ text: `${HDFC_UPI} Avl bal: INR 5,588.00` });
+    expect(email.body.results[0]).toMatchObject({ outcome: 'merged', transaction: { amountPaise: 41200, balancePaise: 558800 } });
+  });
+
   it('keeps one row when the same UTR is imported concurrently', async () => {
     const h = await signUp();
     await Promise.all([
@@ -116,6 +124,17 @@ describe('imports and de-duplication', () => {
     expect(res.body.results.map((r: { outcome: string }) => r.outcome)).toEqual(['created', 'created']);
   });
 
+  it('imports SMS pasted one per line as separate alerts', async () => {
+    const h = await signUp();
+    const sms = [
+      'Sent Rs.412.00 From HDFC Bank A/C *1234 To SWIGGY On 08/12/26 Ref 434512345678',
+      'ICICI Bank Acct XX567 debited for Rs 1,240.00 on 04-Dec-26; BIGBASKET credited. UPI:433212345678',
+      'Rs.2199.00 spent on HDFC Bank Card x9876 at AMAZON on 2026-12-07',
+    ];
+    const res = await request(app).post('/api/imports/text').set(h).send({ text: sms.join('\n') });
+    expect(res.body.results.map((r: { transaction: { amountPaise: number } }) => r.transaction.amountPaise)).toEqual([41200, 124000, 219900]);
+  });
+
   it('rejects uploads with the wrong file type', async () => {
     const h = await signUp();
     const res = await request(app).post('/api/imports/screenshots').set(h).attach('files', Buffer.from('hello'), 'notes.txt');
@@ -129,6 +148,43 @@ describe('imports and de-duplication', () => {
       outcome: 'failed',
       message: 'HEIC is not supported. Send a PNG or JPEG screenshot instead',
     });
+  });
+});
+
+describe('foreign-currency spends', () => {
+  const USD_SPEND = 'USD 12.99 spent on your HDFC Bank Credit Card XX1234 at NETFLIX.COM on 05-12-26.';
+  // Frankfurter is faked at fetch, like Google in gmail.test.ts.
+  const frankfurter = (rate: number | null) =>
+    vi.fn(async (_url: string | URL | Request) =>
+      rate === null
+        ? new Response('{"message":"not found"}', { status: 404 })
+        : Response.json({ amount: 1, base: 'USD', date: '2026-12-04', rates: { INR: rate } }));
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("converts at that day's rate, keeps the original and flags it for review", async () => {
+    const h = await signUp();
+    const fetch = frankfurter(85);
+    vi.stubGlobal('fetch', fetch);
+    const res = await request(app).post('/api/imports/text').set(h).send({ text: USD_SPEND });
+    expect(String(fetch.mock.calls[0][0])).toBe('https://api.frankfurter.dev/v1/2026-12-05?base=USD&symbols=INR');
+    expect(res.body.results[0]).toMatchObject({
+      outcome: 'created',
+      transaction: { amountPaise: 110415, foreignCurrency: 'USD', foreignAmountMinor: 1299, fxRate: 85, needsReview: true, mode: 'credit_card' },
+    });
+  });
+
+  it('stores nothing when the rate is unavailable, so trying again works', async () => {
+    const h = await signUp();
+    vi.stubGlobal('fetch', frankfurter(null));
+    const failed = await request(app).post('/api/imports/text').set(h).send({ text: USD_SPEND });
+    expect(failed.body.results[0]).toEqual({ name: 'Pasted alert', outcome: 'failed', message: "Couldn't get the exchange rate, try again" });
+    vi.stubGlobal('fetch', vi.fn(async () => { throw new TypeError('fetch failed'); }));
+    expect((await request(app).post('/api/imports/text').set(h).send({ text: USD_SPEND })).body.results[0].outcome).toBe('failed');
+    expect((await request(app).get('/api/transactions').set(h)).body.transactions).toHaveLength(0);
+    vi.stubGlobal('fetch', frankfurter(85));
+    expect((await request(app).post('/api/imports/text').set(h).send({ text: USD_SPEND })).body.results[0].outcome).toBe('created');
   });
 });
 

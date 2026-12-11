@@ -3,7 +3,7 @@ import multer from 'multer';
 import { z } from 'zod';
 import type { ImportResult } from '@ledgerline/shared';
 import { HttpError } from '../lib/errors.ts';
-import { fromEml, fromPastedText, fromScreenshot } from '../parsers/sources.ts';
+import { fromEml, fromPastedText, fromScreenshot, splitPaste } from '../parsers/sources.ts';
 import { ingest } from '../services/ingest.ts';
 
 const MAX_FILES = 20;
@@ -11,7 +11,7 @@ const MAX_FILES = 20;
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 5 * 1024 * 1024, files: MAX_FILES } });
 
 const pasted = z.object({
-  // Several alerts can be pasted at once, separated by a line of dashes or blank-line gaps.
+  // Several alerts can be pasted at once: separated by a line of dashes or blank-line gaps, or SMS one per line.
   text: z.string().trim().min(10, 'Paste at least one full alert').max(50_000),
 });
 
@@ -25,7 +25,7 @@ export function importsRouter(): Router {
 
   router.post('/text', async (req, res) => {
     const { text } = pasted.parse(req.body);
-    const chunks = text.split(/\n\s*-{3,}\s*\n|\n{3,}/).filter((c) => c.trim().length >= 10);
+    const chunks = splitPaste(text);
     const results: ImportResult[] = [];
     for (const [i, chunk] of chunks.entries()) {
       const name = chunks.length > 1 ? `Pasted alert ${i + 1}` : 'Pasted alert';

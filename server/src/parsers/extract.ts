@@ -16,6 +16,10 @@ export interface ParsedAlert {
   accountLast4: string | null;
   counterpartyLast4: string | null; // the other side's masked account, when the alert names one
   utr: string | null;
+  balancePaise: number | null; // the account's balance printed after the transaction ("Avl Bal")
+  // A spend in another currency: amountPaise is 0 here and ingest converts it at that day's rate.
+  foreignCurrency: string | null; // ISO 4217
+  foreignAmountMinor: number | null; // in the currency's minor unit (cents for USD)
 }
 
 const IST_OFFSET_MS = 330 * 60 * 1000;
@@ -35,11 +39,16 @@ export function normalize(text: string): string {
 
 /** "1,23,456.5" -> 12345650. String arithmetic, so no float rounding on money. */
 export function toPaise(amount: string): number | null {
+  return toMinor(amount, 2);
+}
+
+/** An amount in a currency's minor unit: digits = 2 for cents, 0 for yen. */
+function toMinor(amount: string, digits: number): number | null {
   const clean = amount.replace(/,/g, '');
-  if (!/^\d+(\.\d{1,2})?$/.test(clean)) return null;
-  const [rupees, frac = ''] = clean.split('.');
-  const paise = Number(rupees) * 100 + Number(frac.padEnd(2, '0'));
-  return paise > 0 ? paise : null;
+  if (!new RegExp(digits ? `^\\d+(\\.\\d{1,${digits}})?$` : '^\\d+$').test(clean)) return null;
+  const [whole, frac = ''] = clean.split('.');
+  const minor = Number(whole) * 10 ** digits + Number(frac.padEnd(digits, '0') || 0);
+  return minor > 0 ? minor : null;
 }
 
 // OCR often reads "₹" as "%", "?", "Z" or "=". We accept those only when they sit right before digits.
@@ -47,22 +56,64 @@ const MONEY = /(?:₹|\brs\.?|\binr|[%?=])\s?([0-9][0-9,]*(?:\.[0-9]{1,2})?)/gi;
 // A balance/limit keyword earlier in the same sentence: "Avl Bal Rs 12,000", "balance in A/c XX1234 is INR 12,000"
 const BALANCE_CONTEXT = /\b(bal(ance)?|limit|lmt|avl|avb|available|outstanding|due)\b[^.;]{0,30}$/i;
 
-export function extractAmount(text: string): number | null {
+/** The transaction amount and where it ends in the text (a balance is only read after it). */
+function findAmount(text: string): { paise: number; end: number } | null {
   for (const m of text.matchAll(MONEY)) {
     const before = text.slice(Math.max(0, m.index - 40), m.index);
     if (BALANCE_CONTEXT.test(before)) continue; // "Avl Bal Rs 12,000" is not the transaction
     const paise = toPaise(m[1]);
-    if (paise) return paise;
+    if (paise) return { paise, end: m.index + m[0].length };
   }
   // SBI UPI alerts omit the currency: "A/C X1234 debited by 412.0 on date 10Dec26"
-  const bare = text.match(/(?:debited|credited|spent|sent|paid|received)\s+(?:by|for|of|with)?\s*([0-9][0-9,]*\.[0-9]{1,2})\b/i);
-  if (bare) return toPaise(bare[1]);
   // OCR can drop a large "₹" glyph entirely, leaving the receipt's "Amount" label over a bare number (Paytm)
-  const labelled = text.match(/\bamount\s*:?\s*\n?\s*([0-9][0-9,]*(?:\.[0-9]{1,2})?)(?![\d,])/i);
-  return labelled ? toPaise(labelled[1]) : null;
+  const m =
+    text.match(/(?:debited|credited|spent|sent|paid|received)\s+(?:by|for|of|with)?\s*([0-9][0-9,]*\.[0-9]{1,2})\b/i) ??
+    text.match(/\bamount\s*:?\s*\n?\s*([0-9][0-9,]*(?:\.[0-9]{1,2})?)(?![\d,])/i);
+  const paise = m && toPaise(m[1]);
+  return paise ? { paise, end: m.index! + m[0].length } : null;
 }
 
-const DEBIT_WORDS = /\b(debited|debit|spent|sent|paid|withdrawn|used|using your|done at|completed|purchase|charged|transferred to|payment of)\b/i;
+export function extractAmount(text: string): number | null {
+  return findAmount(text)?.paise ?? null;
+}
+
+// Currencies a card spend abroad or on a foreign site is likely to show. Rupees always win when present.
+const CURRENCIES = new Set(
+  'USD EUR GBP AED SGD AUD CAD CHF JPY CNY HKD NZD SEK NOK DKK THB MYR IDR PHP KRW ZAR SAR QAR OMR KWD BHD LKR NPR BDT TRY BRL MXN PLN CZK HUF ILS ISK RON VND TWD'.split(' '),
+);
+const FOREIGN_MONEY = /(?<![A-Za-z0-9])([A-Z]{3})\s?([0-9][0-9,]*(?:\.[0-9]{1,3})?)(?![\d])/g;
+
+/** Decimal places of a currency's minor unit: 2 for USD (cents), 0 for JPY, 3 for KWD. */
+export function minorDigits(currency: string): number {
+  return new Intl.NumberFormat('en', { style: 'currency', currency }).resolvedOptions().maximumFractionDigits ?? 2;
+}
+
+/** "USD 12.99 spent …" -> { currency: 'USD', minor: 1299 }. Only used when no rupee amount is found. */
+export function extractForeignAmount(text: string): { currency: string; minor: number; end: number } | null {
+  for (const m of text.matchAll(FOREIGN_MONEY)) {
+    if (!CURRENCIES.has(m[1]) || BALANCE_CONTEXT.test(text.slice(Math.max(0, m.index - 40), m.index))) continue;
+    const minor = toMinor(m[2], minorDigits(m[1]));
+    if (minor) return { currency: m[1], minor, end: m.index + m[0].length };
+  }
+  return null;
+}
+
+// "Avl Bal", "Available balance is", "New balance is" in the same sentence, right before the figure.
+// A card's limit or outstanding is not an account balance.
+const BALANCE_LABEL = /\b(bal|balance)\b[^.;]{0,30}$/i;
+const NOT_BALANCE = /\b(limit|lmt|outstanding|due)\b/i;
+
+/** The account balance printed after the transaction amount ("… debited. Avl Bal Rs 1,550"). */
+export function extractBalance(text: string, after: number): number | null {
+  for (const m of text.matchAll(MONEY)) {
+    if (m.index < after) continue;
+    const sentence = text.slice(Math.max(0, m.index - 40), m.index).split(/[.;]\s/).pop()!;
+    if (BALANCE_LABEL.test(sentence) && !NOT_BALANCE.test(sentence)) return toPaise(m[1]);
+  }
+  return null;
+}
+
+const DEBIT_WORDS = /\b(debited|debit|spent|sent|paid|withdrawn|used|using your|using card|done at|completed|purchase|charged|transferred to|payment of)\b/i;
 const CREDIT_WORDS = /\b(credited|credit|received|deposited|refund(ed)?|reversed|reversal|cashback)\b/i;
 
 export function extractDirection(text: string): Direction | null {
@@ -88,7 +139,8 @@ export function extractMode(text: string): Mode {
   if (/\brtgs\b/i.test(text)) return 'rtgs';
   if (/\batm\b|cash withdrawal|cash wdl|withdrawn/i.test(text)) return 'atm';
   if (/net\s?banking|internet banking/i.test(text)) return 'netbanking';
-  if (/\bcard\b/i.test(text)) return 'debit_card';
+  // "spent on HDFC Bank Card x9876", "Avl Limit": banks word credit card alerts this way; debit cards say so.
+  if (/\bcard\b/i.test(text)) return /\bspent\b|\b(?:avl|available)\s+(?:credit\s+)?(?:limit|lmt)\b/i.test(text) ? 'credit_card' : 'debit_card';
   return 'other';
 }
 
@@ -179,7 +231,7 @@ const MERCHANT_PATTERNS: RegExp[] = [
   /\bInfo[:\-]?\s*(?:UPI[-/](?:\d{12}[-/])?)?([A-Za-z][^\n.]{1,60}?)(?:\.|\s+The\b|\s+Avl\b|\n|$)/i, // ICICI: Info: AMAZON
   /\btrf to\s+([^\n]+?)\s+(?:Ref|refno|on)\b/i, // SBI: trf to SWIGGY Refno
   /\b(?:at|towards|on account of)\s+\.*([A-Za-z0-9][\w &.'*\-/]{1,60}?)\s+on\b/i, // cards: at AMAZON on
-  /\bon \d[\w\-/]+ on ([A-Za-z][\w &.'\-]{1,40}?)(?:\.|\s+Avl|$)/i, // ICICI card SMS: on 06-Sep-25 on Swiggy.
+  /\bon \d[\w\-/]+ on ([A-Za-z][\w &.'\-]{1,40}?)(?:\.(?:\s|$)|\s+Avl|$)/i, // ICICI card SMS: on 06-Sep-25 on Swiggy.
   /\bPaid to\s*\n?\s*([^\n]+)/i, // GPay / PhonePe receipts
   /\b(?:Sent to|To|Received from|From)\s*:?\s*\n?\s*([A-Z][A-Za-z0-9 &.'\-]{1,50}?)(?: [Il|])?\s*\n/, // Paytm "To: Swiggy"; " I" = verified badge
   /\bto\s+([A-Za-z][A-Za-z0-9 &.'\-]{1,50}?)\s+on\b/i, // "From A/C *1234 To NAME On 01/01/26"
@@ -269,8 +321,9 @@ export function parseAlert(rawText: string, sender = ''): ParseResult {
   if (NOT_A_PAYMENT.test(text)) {
     return { ok: false, reason: 'Looks like an OTP, reminder or declined payment, not a completed transaction' };
   }
-  const amountPaise = extractAmount(text);
-  if (!amountPaise) return { ok: false, reason: "Couldn't find an amount. Is this a transaction alert?" };
+  const amount = findAmount(text);
+  const foreign = amount ? null : extractForeignAmount(text);
+  if (!amount && !foreign) return { ok: false, reason: "Couldn't find an amount. Is this a transaction alert?" };
   const direction = extractDirection(text);
   if (!direction) return { ok: false, reason: "Couldn't tell if money went out or came in" };
   const utr = extractUtr(text);
@@ -279,7 +332,7 @@ export function parseAlert(rawText: string, sender = ''): ParseResult {
   return {
     ok: true,
     alert: {
-      amountPaise,
+      amountPaise: amount?.paise ?? 0,
       direction,
       mode,
       merchant: mode === 'atm' ? 'ATM withdrawal' : extractMerchant(text),
@@ -288,6 +341,9 @@ export function parseAlert(rawText: string, sender = ''): ParseResult {
       accountLast4: extractLast4(text),
       counterpartyLast4: extractCounterpartyLast4(text, direction),
       utr,
+      balancePaise: extractBalance(text, (amount ?? foreign)!.end),
+      foreignCurrency: foreign?.currency ?? null,
+      foreignAmountMinor: foreign?.minor ?? null,
     },
   };
 }
