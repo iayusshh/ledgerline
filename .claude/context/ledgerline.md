@@ -19,7 +19,8 @@ payment arriving as an email and a screenshot is stored once, matched on the 12-
 - Hosting: MongoDB Atlas + Render (API) + Vercel (client). Local dev: `MONGODB_URI=memory`.
 - Tests: Vitest + Supertest + mongodb-memory-server. No E2E.
 - Gmail import (2026-12-11): server-side OAuth with an encrypted refresh token, Google Testing mode, manual
-  "Sync now", 90-day first lookback, 200 emails per sync, bank-sender + keyword query, counts + failed list in the UI,
+  "Sync now", 90-day first lookback, whole backlog per sync in the background with a progress bar (owner's call,
+  replaced the 200 cap), bank-sender + keyword query, counts + failed list in the UI,
   disconnect revokes and keeps transactions. Details: docs/research-gmail.md.
 - Code0 (Frigga's VS Code extension) tasks are left for the user to do themselves — do NOT write the README's
   Code0 section as if it happened.
@@ -35,7 +36,11 @@ payment arriving as an email and a screenshot is stored once, matched on the 12-
 - DELETE /transactions/:id -> 204
 - GET /gmail -> GmailStatus {configured, connected, email, lastSyncedAt}
 - POST /gmail/connect -> {url}; POST /gmail/callback {code, state} -> GmailStatus (state subject must be the caller)
-- POST /gmail/sync -> {results: ImportResult[], remaining}; 409 when not connected / already syncing / access expired
+- GET /gmail -> GmailStatus incl. sync: GmailSync | null (running, total, done, counts, failed, error, finishedAt)
+- POST /gmail/sync {rescan?} -> 202 GmailSync (returns the running one if any); 409 when not connected.
+  Access expiry shows up as sync.error and the link is dropped.
+- Categories 'Card repayment' and 'Self transfer' (OUTSIDE_TOTALS) stay out of spent/received/byCategory/byMode/
+  daily/budgets; MonthSummary.repaidPaise totals card repayments.
 - DELETE /gmail -> 204 (revokes at Google, keeps transactions)
 - GET /rules -> {rules: [{merchantKey, category, updatedAt}]} (newest first)
 - DELETE /rules/:merchantKey -> 204, 404 if no such rule (key is normalised, past transactions keep their category)
@@ -79,3 +84,7 @@ payment arriving as an email and a screenshot is stored once, matched on the 12-
   receipt (counts + failed only, stubbed response), expired-access fallback, 375px fit. Fixed: code exchange started
   as a useMutation from a mount effect hung under StrictMode, now a plain call. 67 tests, typecheck, build green.
   Not verified: a real Google consent + sync (needs the owner's OAuth client).
+- 2026-12-11 after the first real sync: background sync with progress + rescan; Card repayment / Self transfer
+  categories out of totals + "Repaid to cards"; parser drops prose payee names, reads the other side's masked
+  account, rejects fraud-awareness and future-dated mails; .eml save steps on the Email files tab. 73 tests.
+  Pending: exact-sender allowlist from the owner's inbox (Gmail connector was disconnected).
