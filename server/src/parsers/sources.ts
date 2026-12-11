@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { simpleParser } from 'mailparser';
 import sharp from 'sharp';
 import { createWorker, type Worker } from 'tesseract.js';
-import { extractAmount, extractDirection, normalize } from './extract.ts';
+import { extractAmount, extractDirection, extractForeignAmount, normalize } from './extract.ts';
 
 // Turn raw inputs (pasted text, .eml files, screenshots) into plain text + a content hash.
 // The hash is what we store for duplicate detection; the content itself is discarded.
@@ -32,7 +32,7 @@ export function splitPaste(text: string): string[] {
     .split(/\n\s*-{3,}\s*\n|\n{3,}/)
     .flatMap((chunk) => {
       const lines = chunk.split('\n').map((l) => normalize(l)).filter(Boolean);
-      const perLine = lines.length > 1 && lines.every((l) => extractAmount(l) && extractDirection(l));
+      const perLine = lines.length > 1 && lines.every((l) => (extractAmount(l) || extractForeignAmount(l)) && extractDirection(l));
       return perLine ? lines : [chunk];
     })
     .filter((c) => c.trim().length >= 10);
