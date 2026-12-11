@@ -102,6 +102,7 @@ const FIXTURES: [string, string, Expect][] = [
 ];
 
 const NOT_PAYMENTS: [string, string][] = [
+  ['fraud awareness mail', 'Beware of fraudsters! Customers lost Rs 54,938 after sharing card details. Never share your OTP. Your A/c XX1234 is safe.'],
   ['OTP', 'OTP for the transaction of INR 2,000.00 at AMAZON on your HDFC Bank Credit Card is 482913. Do not share it with anyone.'],
   ['e-mandate reminder', 'Your e-mandate: Rs.649.00 will be debited from your account on 15-12-26 towards NETFLIX.'],
   ['declined', 'Transaction of Rs.5,000.00 on your ICICI Bank Credit Card XX1234 has been declined due to incorrect PIN.'],
@@ -127,6 +128,23 @@ describe('parseAlert: real-world templates', () => {
   it('ignores "Avl Bal" when it comes before the transaction amount', () => {
     const r = parseAlert('Available balance in A/c XX1234 is INR 12,000.00. INR 500.00 debited on 10-12-26 towards NAMMA METRO.');
     expect(r.ok && r.alert.amountPaise).toBe(50000);
+  });
+
+  it('never takes a payee name from boilerplate sentences', () => {
+    for (const text of [
+      'We wish to inform you that Rs 7,817.97 has been debited from your A/c no. XX8541 on 11-10-26.',
+      'Rs 621.00 credited to your account XX1234 on 03-10-26. The information set out herein is entirely at your own risk.',
+    ]) {
+      const r = parseAlert(text);
+      expect(r.ok && r.alert.merchant).toBeNull();
+    }
+  });
+
+  it("reads the other side's masked account, not the user's own", () => {
+    const debit = parseAlert('Rs 8000.00 debited from A/c XX8541 on 27-09-26 and credited to A/c XX1234 via IMPS. Ref 627012345678.');
+    expect(debit.ok && [debit.alert.accountLast4, debit.alert.counterpartyLast4]).toEqual(['8541', '1234']);
+    const credit = parseAlert('Rs 8000.00 credited to your A/c XX1234 on 27-09-26 from A/c XX8541 via IMPS.');
+    expect(credit.ok && credit.alert.counterpartyLast4).toBe('8541');
   });
 
   it('does not take the bank from the merchant\'s UPI handle', () => {

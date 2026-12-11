@@ -13,6 +13,7 @@ export interface ParsedAlert {
   occurredAt: Date | null;
   bank: string | null;
   accountLast4: string | null;
+  counterpartyLast4: string | null; // the other side's masked account, when the alert names one
   utr: string | null;
 }
 
@@ -61,6 +62,8 @@ const DEBIT_WORDS = /\b(debited|debit|spent|sent|paid|withdrawn|used|using your|
 const CREDIT_WORDS = /\b(credited|credit|received|deposited|refund(ed)?|reversed|reversal|cashback)\b/i;
 
 export function extractDirection(text: string): Direction | null {
+  // A card bill payment seen from the card side: "payment of Rs X has been received on your card".
+  if (/\bpayment\s+(?:of\s+(?:rs\.?|inr|₹)\s*[\d,.]+\s+)?(?:has\s+been\s+)?(?:received|credited|posted)\b/i.test(text)) return 'credit';
   // "credit card" / "debit card" describe the instrument, not the money flow.
   const t = text.replace(/\b(credit|debit)\s+card\b/gi, 'card');
   const d = t.search(DEBIT_WORDS);
@@ -109,6 +112,13 @@ export function extractLast4(text: string): string | null {
   if (ending) return ending[1];
   const bankAndDigits = text.match(/bank\s*[-•·]?\s*(\d{4})\b/i); // GPay/Paytm: "HDFC Bank 1234"
   return bankAndDigits ? bankAndDigits[1] : null;
+}
+
+// "to A/c XX5678" on a debit, "from A/c XX5678" on a credit: the other account, not the user's own.
+export function extractCounterpartyLast4(text: string, direction: Direction): string | null {
+  const word = direction === 'debit' ? '(?:to|towards|credited to|transferred to)' : '(?:from|by|debited from)';
+  const m = text.match(new RegExp(`\\b${word}\\s+(?:your\\s+)?(?:a\\/?c|acc|acct|account)\\s*(?:no\\.?)?\\s*[x*]+\\d*?(\\d{4})\\b`, 'i'));
+  return m ? m[1] : null;
 }
 
 function istDate(y: number, mo: number, d: number, hh = 0, mm = 0, ss = 0): Date | null {
@@ -174,6 +184,10 @@ const MERCHANT_PATTERNS: RegExp[] = [
 // Captures that are clearly not a counterparty: our own account, a mask, a currency, a payment rail.
 const NOT_A_NAME =
   /^(your|the|a\/c|ac|acc|account|acct|rs|inr|upi|x+\d|kotak|hdfc|icici|sbi|axis|idfc|neft|imps|nach|transfer|date)\b|\b(rs|inr)\b|^[\d\s,.]+$/i;
+// Sentence fragments a loose pattern can grab from boilerplate ("we inform you that", "the information
+// set out herein"). A payee name never contains these words, so the row gets the UPI ID or account instead.
+const PROSE =
+  /\b(you|your|we|our|us|that|this|these|them|they|herein|hereby|information|inform|e-?mail|please|kindly|dear|customer|fraud\w*|beware|share|details|link|click|call|is|are|was|will|has|have)\b/i;
 
 function prettify(name: string): string {
   const cleaned = name.replace(/\s+/g, ' ').replace(/[\s.,:;\-]+$/, '').trim();
@@ -193,7 +207,7 @@ export function extractMerchant(text: string): string | null {
     if (!m) continue;
     const raw = m[1].trim();
     if (VPA.test(raw)) return vpaDisplay(raw.match(VPA)![1]);
-    if (NOT_A_NAME.test(raw)) continue;
+    if (NOT_A_NAME.test(raw) || PROSE.test(raw)) continue;
     return prettify(raw.replace(/^(refund|reversal)\s+(from|of|for)\s+/i, ''));
   }
   const vpa = text.match(VPA);
@@ -224,7 +238,7 @@ export function merchantKey(merchant: string): string {
 
 // Messages that mention an amount but are not a completed payment.
 const NOT_A_PAYMENT =
-  /(?<!without )\b(otp|one[- ]time password)\b[^.]{0,60}?\b(is|for)\b|will be (debited|charged)|upcoming|e-?mandate|\bdeclined\b|unsuccessful|minimum amount due|smart ?emi|\bconvert\b[^.]{0,40}\b(emi|spent)\b/i;
+  /(?<!without )\b(otp|one[- ]time password)\b[^.]{0,60}?\b(is|for)\b|will be (debited|charged)|upcoming|e-?mandate|\bdeclined\b|unsuccessful|minimum amount due|smart ?emi|\bfraudsters\b|\bbeware\b|\bconvert\b[^.]{0,40}\b(emi|spent)\b/i;
 
 export type ParseResult = { ok: true; alert: ParsedAlert } | { ok: false; reason: string };
 
@@ -250,6 +264,7 @@ export function parseAlert(rawText: string, sender = ''): ParseResult {
       occurredAt: extractDate(text),
       bank: extractBank(text, sender),
       accountLast4: extractLast4(text),
+      counterpartyLast4: extractCounterpartyLast4(text, direction),
       utr,
     },
   };

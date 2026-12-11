@@ -20,8 +20,8 @@ beforeEach(async () => {
   await Promise.all(Object.values(mongoose.connection.collections).map((c) => c.deleteMany({})));
 });
 
-async function signUp(email = 'asha@example.com') {
-  const res = await request(app).post('/api/auth/register').send({ name: 'Asha', email, password: 'correct-horse' });
+async function signUp(email = 'asha@example.com', name = 'Asha') {
+  const res = await request(app).post('/api/auth/register').send({ name, email, password: 'correct-horse' });
   expect(res.status).toBe(201);
   return { Authorization: `Bearer ${res.body.token}` };
 }
@@ -246,6 +246,39 @@ describe('budgets and summary', () => {
       { category: 'Shopping', limitPaise: 100000, spentPaise: 120000, status: 'over' },
     ]);
     expect(s.daily[0]).toEqual({ day: '2026-12-01', paise: 45000 });
+  });
+
+  it('keeps card repayments and own-account transfers out of spent, received and budgets', async () => {
+    const h = await signUp('asha.rao@example.com', 'Asha Rao');
+    const alerts = [
+      // card bill paid through CRED from the bank account
+      'Rs 9,155.18 has been debited from your A/c no. XX8541 on 23-09-26 towards UPI/P2M/626612345678/CRED Club. Axis Bank',
+      // the card side of the same repayment
+      'Dear Customer, payment of Rs 9,155.18 has been received on your ICICI Bank Credit Card XX0011 on 23-09-26. Thank you.',
+      // own transfer: the bank truncates the user's name
+      'Rs.8000.00 has been debited from account **8541 to VPA asha.rao@okaxis ASHA RA on 27-09-26. Your UPI transaction reference number is 627012345678.',
+      // a real purchase
+      'Rs.412.00 has been debited from account **8541 to VPA swiggy@icici SWIGGY on 27-09-26. Your UPI transaction reference number is 627099999999.',
+    ];
+    const res = await request(app).post('/api/imports/text').set(h).send({ text: alerts.join('\n---\n') });
+    expect(res.body.results.map((r: { transaction?: { category: string; merchant: string } }) => [r.transaction?.category, r.transaction?.merchant])).toEqual([
+      ['Card repayment', 'CRED Club'],
+      ['Card repayment', 'Credit card credit'],
+      ['Self transfer', 'Asha Rao'],
+      ['Food', 'Swiggy'],
+    ]);
+
+    const s = (await request(app).get('/api/summary?month=2026-09').set(h)).body;
+    expect(s).toMatchObject({ spentPaise: 41200, receivedPaise: 0, repaidPaise: 915518 });
+    expect(s.byCategory).toEqual([{ category: 'Food', paise: 41200 }]);
+    expect((await request(app).put('/api/budgets').set(h).send({ category: 'Self transfer', limit: 100 })).status).toBe(400);
+  });
+
+  it('rejects an alert dated after the email was sent', async () => {
+    const h = await signUp();
+    const res = await request(app).post('/api/imports/text').set(h)
+      .send({ text: 'Rs 30,000 credited to your account XX1234 on 25-12-2099.' });
+    expect(res.body.results[0]).toMatchObject({ outcome: 'failed', message: 'Dated after the email was sent, so it looks like an offer or reminder' });
   });
 
   it('refuses a budget limit of zero or less', async () => {

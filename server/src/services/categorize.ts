@@ -17,6 +17,31 @@ const KEYWORDS: [RegExp, Category][] = [
   [/zerodha|groww|upstox|kuvera|coin|mutual ?fund|\bsip\b|nps|ppf|indmoney/, 'Investments'],
 ];
 
+// Paying a credit card bill moves money between the user's own products: the bank side is a debit
+// to CRED / the card issuer, the card side is a "payment received" credit. Neither is spending or income.
+const CARD_REPAYMENT_DEBIT =
+  /\bcred(?:\s?club)?\b|credit\s?card\s+(?:bill|dues|repayment)|\bcard\s?bill\b|\bcc\s?(?:bill|payment)\b|sbicardp|bbps[^.]{0,40}\bcard\b|towards\s+(?:your\s+)?credit\s?card/i;
+const CARD_REPAYMENT_CREDIT =
+  /payment\s+(?:of\s+(?:rs\.?|inr|₹)\s*[\d,.]+\s+)?(?:has\s+been\s+)?(?:received|credited|posted)[^\n]{0,60}\bcard\b|thank\s+you\s+for\s+(?:your\s+|the\s+)?payment/i;
+
+export function isCardRepayment(text: string, merchant: string, direction: Direction): boolean {
+  const haystack = `${merchant}\n${text}`;
+  return direction === 'debit' ? CARD_REPAYMENT_DEBIT.test(haystack) : CARD_REPAYMENT_CREDIT.test(text);
+}
+
+const nameTokens = (name: string) => name.toLowerCase().replace(/[^a-z ]/g, ' ').split(/\s+/).filter(Boolean);
+
+/**
+ * True when a payee name is the user's own name, allowing the truncation banks apply ("AYUSH ANA" for
+ * Ayush Anand): at least two words, the first equal, each later one a prefix of the matching full word.
+ */
+export function isOwnName(payee: string, fullName: string): boolean {
+  const p = nameTokens(payee);
+  const f = nameTokens(fullName);
+  if (p.length < 2 || f.length < 2 || p.length > f.length || p[0] !== f[0]) return false;
+  return p.every((token, i) => f[i].startsWith(token));
+}
+
 export function defaultCategory(merchant: string, direction: Direction, mode: Mode, text = ''): Category {
   const haystack = `${merchant} ${text}`.toLowerCase();
   if (direction === 'credit') {
