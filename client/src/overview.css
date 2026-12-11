@@ -4,7 +4,7 @@
 /* Hero statement */
 .overview-statement {
   display: grid;
-  grid-template-columns: minmax(250px, .8fr) minmax(0, 1.4fr);
+  grid-template-columns: minmax(max-content, .8fr) minmax(0, 1.4fr); /* lakh-size totals must not run into the chart */
   gap: clamp(20px, 4vw, 48px);
   padding: clamp(22px, 3.4vw, 36px);
   overflow: hidden;
