@@ -21,6 +21,8 @@ payment. An email and a screenshot of the same payment become **one** transactio
   The first sync looks back 90 days and takes the whole backlog in the background with a progress bar;
   the next sync resumes where the last one stopped (or rescans the 90 days on request).
   Gmail messages go through the same pipeline as `.eml` uploads, so an email you already uploaded is not counted twice.
+  Only mail from a bank's own address is read: any `.bank.in` domain (RBI requires it of every Indian bank) or a
+  known card issuer's older domain. Bank and card-issuer list from RBI: `docs/research-banks.md`.
 - **Import UPI screenshots:** OCR with Tesseract, preprocessed with sharp.
 - **No double counting:**
   - re-imports of the same email or image are skipped (content hash);

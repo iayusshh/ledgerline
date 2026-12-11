@@ -1,4 +1,5 @@
 import type { Direction, Mode } from '@ledgerline/shared';
+import { ISSUERS, senderDomain } from './banks.ts';
 
 // Field extractors for Indian bank alerts and UPI app receipts.
 // Banks phrase the same facts differently ("debited by", "spent on", "Sent Rs."), so instead of one
@@ -214,20 +215,14 @@ export function extractMerchant(text: string): string | null {
   return vpa ? vpaDisplay(vpa[1]) : null;
 }
 
-const BANKS: [RegExp, string][] = [
-  [/hdfc/i, 'HDFC Bank'],
-  [/icici/i, 'ICICI Bank'],
-  [/\bsbi\b|state bank|sbicard|alerts\.sbi/i, 'SBI'],
-  [/axis/i, 'Axis Bank'],
-  [/kotak/i, 'Kotak Bank'],
-  [/idfc/i, 'IDFC FIRST Bank'],
-];
-
 export function extractBank(text: string, sender = ''): string | null {
-  for (const [re, name] of BANKS) if (re.test(sender)) return name;
+  const domain = senderDomain(sender);
+  for (const { name, match, domains } of ISSUERS) {
+    if (match.test(sender) || (domain && domains.some((d) => domain === d || domain.endsWith(`.${d}`)))) return name;
+  }
   // Ignore UPI IDs: in "to VPA swiggy@icici" ICICI is the merchant's bank, not the user's.
   const withoutVpas = text.replace(new RegExp(VPA.source, 'gi'), ' ');
-  for (const [re, name] of BANKS) if (re.test(withoutVpas)) return name;
+  for (const { name, match } of ISSUERS) if (match.test(withoutVpas)) return name;
   return null;
 }
 

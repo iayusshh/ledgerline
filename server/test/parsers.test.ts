@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { parseAlert, type ParsedAlert } from '../src/parsers/extract.ts';
+import { extractBank, parseAlert, type ParsedAlert } from '../src/parsers/extract.ts';
+import { isBankSender } from '../src/parsers/banks.ts';
 
 // Templates collected in docs/research-ingestion.md. [V] = wording taken from open-source parser fixtures
 // of real alerts, [R] = reconstructed and unverified. Personal data replaced with placeholders.
@@ -152,5 +153,31 @@ describe('parseAlert: real-world templates', () => {
   it('does not take the bank from the merchant\'s UPI handle', () => {
     const r = parseAlert('Rs.412.00 has been debited from account **1234 to VPA swiggy@icici SWIGGY on 10-12-26. UPI ref 434512345678.', 'HDFC Bank InstaAlerts <alerts@hdfcbank.bank.in>');
     expect(r.ok && r.alert.bank).toBe('HDFC Bank');
+  });
+});
+
+describe('banks and card issuers (RBI lists, docs/research-banks.md)', () => {
+  it.each([
+    ['HDFC Bank InstaAlerts <alerts@hdfcbank.bank.in>', true],
+    ['alerts@tgb.bank.in', true], // a regional rural bank: any .bank.in domain is a bank
+    ['SBI Card <onlinestatements@sbicard.com>', true],
+    ['American Express <AmericanExpress@welcome.aexp.com>', true],
+    ['HDFC Bank Rewards <offers@hdfc-rewards.example>', false],
+    ['someone@bank.in.example.com', false],
+    ['', false],
+  ])('sender %s is a bank: %s', (from, expected) => {
+    expect(isBankSender(from)).toBe(expected);
+  });
+
+  it.each([
+    ['', 'Your Bank of India Debit Card XX1234 was used for Rs 500.00', 'Bank of India'],
+    ['', 'Rs 500.00 debited from your State Bank of India A/c XX1234', 'SBI'],
+    ['', 'Rs 500.00 debited from your City Union Bank A/c XX1234', 'City Union Bank'],
+    ['alerts@unionbankofindia.bank.in', 'Rs 500.00 debited from A/c XX1234', 'Union Bank of India'],
+    ['BOBCARD <alerts@bobcard.co.in>', 'Rs 500.00 spent on your card XX1234', 'Bank of Baroda'],
+    ['', 'Rs 500.00 spent on your AU Small Finance Bank credit card', 'AU Small Finance Bank'],
+    ['', 'Rs 199.00 debited from A/c XX1234 to Paytm', null], // Paytm is the merchant, not the bank
+  ])('bank from sender %j and text %j', (sender, text, expected) => {
+    expect(extractBank(text, sender)).toBe(expected);
   });
 });
