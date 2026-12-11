@@ -88,11 +88,19 @@ are issued by banks in this table (SBM, Federal, BOB, and others), so their aler
 from a fintech domain this list doesn't cover.
 
 ## Live check (owner's inbox, 11 Dec 2026)
-A 90-day rescan with the new query listed 479 emails, against 469 with the old six-bank domain list. One
-new alert was imported: a Bank of India IMPS debit dated 5 Dec, which the old query never listed. The
-owner confirmed it is a genuine transaction of theirs. Every
-listed email passed the sender check (no "Not sent from a bank's email address"). Gmail's `from:bank.in`
-very likely matches bank subdomains, but which term matched that email isn't visible from here.
+- A 90-day rescan with the new query listed 479 emails, against 469 with the old six-bank list. One new
+  alert, a ₹2,70,000 Bank of India IMPS debit from `hoboiomni@bankofindia.bank.in`, was found that the old
+  query never listed; the owner confirmed it. That domain is matched only by the bare `bank.in` term, so
+  Gmail's `from:bank.in` does match bank subdomains.
+- Real alert senders seen: `alerts@hdfcbank.bank.in`, `alerts@axis.bank.in`, `credit_cards@icici.bank.in`,
+  `cards@icici.bank.in`, `creditcardalerts@kotak.bank.in`, `onlinesbicard@sbicard.com`,
+  `hoboiomni@bankofindia.bank.in`. `alerts@axis.bank.in` also sends offers, so the parser still filters.
+- Marketing senders on bank domains: `services@customer.icici.bank.in`, `services@custcomm.icici.bank.in`,
+  `promotional@communications.bankofindia.bank.in`. They send offers, scam-awareness quizzes and advisories,
+  never alerts. Two ICICI "balance transfer" offers ("Maximum Transfer Amount: ₹3,00,000") and a scam quiz
+  (₹54,938) had parsed as spends. The query now excludes these domains (`MARKETING_DOMAINS`), and
+  `isMarketingSender` also rejects `promotional@`, `marketing@`, `offers@` and `newsletter@` addresses.
+- Gmail's Promotions tab can't be excluded wholesale: a real Kotak card alert was filed there.
 
 ## FAQ
 **Why not hardcode every bank's email domain?** The email domain often differs from the website: HDFC's

@@ -2,7 +2,7 @@ import { createCipheriv, createDecipheriv, randomBytes } from 'node:crypto';
 import type { GmailStatus, GmailSync, ImportResult } from '@ledgerline/shared';
 import { HttpError } from '../lib/errors.ts';
 import { GmailLink } from '../models/gmailLink.ts';
-import { isBankSender, LEGACY_DOMAINS } from '../parsers/banks.ts';
+import { isBankSender, isMarketingSender, LEGACY_DOMAINS, MARKETING_DOMAINS } from '../parsers/banks.ts';
 import { fromEml } from '../parsers/sources.ts';
 import { ingest } from './ingest.ts';
 
@@ -33,7 +33,7 @@ const ALERT_WORDS = ['debited', 'credited', 'debit', 'credit', 'spent', 'transac
 
 export function alertQuery(since: Date): string {
   const after = Math.floor(since.getTime() / 1000);
-  return `from:(${SENDER_DOMAINS.join(' OR ')}) {${ALERT_WORDS.join(' ')}} smaller:1M after:${after}`;
+  return `from:(${SENDER_DOMAINS.join(' OR ')}) -from:(${MARKETING_DOMAINS.join(' OR ')}) {${ALERT_WORDS.join(' ')}} smaller:1M after:${after}`;
 }
 
 export function seal(plain: string, key: Buffer): string {
@@ -231,9 +231,11 @@ async function runSync(cfg: GmailConfig, userId: string, state: GmailSync): Prom
         const src = await fromEml(Buffer.from(message.raw, 'base64url'));
         const name = src.subject?.trim() || 'Gmail message';
         // Gmail's from: also matches display names; only a bank's own address counts.
-        result = isBankSender(src.sender)
-          ? await ingest(userId, name, 'email', src)
-          : { name, outcome: 'failed', message: 'Not sent from a bank’s email address' };
+        result = !isBankSender(src.sender)
+          ? { name, outcome: 'failed', message: 'Not sent from a bank’s email address' }
+          : isMarketingSender(src.sender)
+            ? { name, outcome: 'failed', message: 'From the bank’s marketing address, not an alert' }
+            : await ingest(userId, name, 'email', src);
       } catch (err) {
         console.error('Gmail message import failed', err);
         result = { name: 'Gmail message', outcome: 'failed', message: "Couldn't read this email" };
