@@ -62,6 +62,10 @@ export interface TransactionDTO {
   note: string;
   sharePaise: number | null; // your part of a split debit; null = the whole amount is yours
   needsReview: boolean;
+  balancePaise: number | null; // account balance printed in the alert, after this transaction
+  foreignCurrency: string | null; // ISO 4217, when the spend was in another currency
+  foreignAmountMinor: number | null; // original amount in that currency's minor unit (cents for USD)
+  fxRate: number | null; // rupees per unit used to fill amountPaise
   sources: SourceKind[];
 }
 

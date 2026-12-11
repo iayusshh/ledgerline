@@ -126,3 +126,12 @@ into feat/v2 and audit (tests + live browser run) before the next wave. Append a
   ≤ amount; amount edited below a share = 400, no clamping). Share-aware: summary spent, byCategory, byMode, daily,
   previous month, budget progress, ledger day totals. Unchanged: repaid, received, recurring. CSV `Your share (INR)`.
   Sheet: Not split / Equally (2–10) / Custom + "Your share ₹X of ₹Y"; row shows "Your share ₹X". 120 tests. Browser not run.
+- 2026-12-12 feat/v2-parsers: `balancePaise` (first "bal/balance"-labelled amount after the transaction amount, same
+  sentence; limit/lmt/outstanding/due excluded; merge fills it if missing). Foreign spends: curated ISO list
+  (`CURRENCIES` in extract.ts), minor digits via Intl, parser returns amountPaise 0 + foreignCurrency/foreignAmountMinor,
+  `services/fx.ts` calls Frankfurter (IST day), failure = failed "Couldn't get the exchange rate, try again", rows
+  needsReview. Bare "Card" + "spent"/"Avl Limit" now reads as credit_card; "using card" is a debit word.
+  `splitPaste` (sources.ts) splits per line when every non-empty line is a whole alert (blank lines between SMS
+  allowed). All six documented SMS shapes pass. 151 tests. Not verified: real SMS/foreign alert wording (all [R]);
+  live Frankfurter only checked by hand for USD (AED returns 404 on v1 = ECB set, so AED imports fail with the rate
+  message); merchants like "NETFLIX.COM" prettify to "Netflix.Com". README still says foreign spends are rejected.
