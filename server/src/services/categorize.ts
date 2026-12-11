@@ -27,8 +27,10 @@ const CARD_PAYMENT_RECEIVED =
 const CARD_REFUND = /refund|revers|cashback|chargeback/i;
 
 export function isCardRepayment(text: string, merchant: string | null, direction: Direction, mode: Mode): boolean {
-  // Spending on a card is never paying it off.
-  if (direction === 'debit') return mode !== 'credit_card' && merchant !== null && CARD_PAYEE.test(merchant);
+  // Judged by the payee alone. The mode can't decide it: Axis words a card bill payment from a bank account
+  // "CreditCard Payment XX 8886", which reads as a card spend.
+  // ponytail: rent paid with a card through CRED would count as a repayment; needs a "paid via card" signal
+  if (direction === 'debit') return merchant !== null && CARD_PAYEE.test(merchant);
   if (mode !== 'credit_card') return false;
   // Money into a credit card is a bill payment unless it is a refund.
   return CARD_PAYMENT_RECEIVED.test(text) || (!merchant && !CARD_REFUND.test(text));
