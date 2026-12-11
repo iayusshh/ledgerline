@@ -92,3 +92,6 @@ payment arriving as an email and a screenshot is stored once, matched on the 12-
   purchases mixed in), 40 self transfers. Open: two ICICI ₹3,00,000 and two ₹54,938 "Credit card payment" rows are
   credit limits read as spends (flagged for review; wording unknown), "Twan"/"Datwan" credits (31, Income) unverified.
   Both need real samples from the Gmail connector, as does the exact-sender allowlist.
+- 2026-12-11 RBI bank + card-issuer lists (docs/research-banks.md). One ISSUERS table (parsers/banks.ts) drives the
+  Gmail query (`bank.in` + legacy domains), a per-message sender check (non-bank From = failed "Not sent from a
+  bank's email address") and bank-name detection. Legacy domains beyond HDFC's are unconfirmed.

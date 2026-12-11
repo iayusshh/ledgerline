@@ -2,6 +2,7 @@ import { createCipheriv, createDecipheriv, randomBytes } from 'node:crypto';
 import type { GmailStatus, GmailSync, ImportResult } from '@ledgerline/shared';
 import { HttpError } from '../lib/errors.ts';
 import { GmailLink } from '../models/gmailLink.ts';
+import { isBankSender, LEGACY_DOMAINS } from '../parsers/banks.ts';
 import { fromEml } from '../parsers/sources.ts';
 import { ingest } from './ingest.ts';
 
@@ -23,19 +24,16 @@ const MAX_LISTED = 2000; // ponytail: ids beyond the newest 2000 matches are nev
 const BATCH = 10; // messages.get costs 5 of the 250 quota units/user/second
 
 // Old and new (.bank.in) sender domains. Missing one only means a missed email, never a wrong one.
-const BANK_DOMAINS = [
-  'hdfcbank.net', 'hdfc.bank.in', 'hdfcbank.bank.in',
-  'icicibank.com', 'icici.bank.in',
-  'sbi.co.in', 'alerts.sbi', 'sbicard.com', 'sbi.bank.in',
-  'axisbank.com', 'axis.bank.in',
-  'kotak.com', 'kotak.bank.in',
-  'idfcfirstbank.com', 'idfcfirst.bank.in',
-];
+// `bank.in` covers every Indian bank (RBI's .bank.in mandate); the named .bank.in senders are ones seen in
+// real inboxes, kept in case Gmail's from: doesn't match a parent domain. Card arms and foreign banks still
+// send from older domains. The sender is checked again per message (isBankSender).
+const KNOWN_BANK_IN = ['hdfcbank.bank.in', 'hdfc.bank.in', 'icici.bank.in', 'sbi.bank.in', 'axis.bank.in', 'kotak.bank.in', 'idfcfirst.bank.in'];
+const SENDER_DOMAINS = ['bank.in', ...KNOWN_BANK_IN, ...LEGACY_DOMAINS];
 const ALERT_WORDS = ['debited', 'credited', 'debit', 'credit', 'spent', 'transaction', 'UPI'];
 
 export function alertQuery(since: Date): string {
   const after = Math.floor(since.getTime() / 1000);
-  return `from:(${BANK_DOMAINS.join(' OR ')}) {${ALERT_WORDS.join(' ')}} smaller:1M after:${after}`;
+  return `from:(${SENDER_DOMAINS.join(' OR ')}) {${ALERT_WORDS.join(' ')}} smaller:1M after:${after}`;
 }
 
 export function seal(plain: string, key: Buffer): string {
@@ -216,7 +214,11 @@ async function runSync(cfg: GmailConfig, userId: string, state: GmailSync): Prom
       let result: ImportResult;
       try {
         const src = await fromEml(Buffer.from(message.raw, 'base64url'));
-        result = await ingest(userId, src.subject?.trim() || 'Gmail message', 'email', src);
+        const name = src.subject?.trim() || 'Gmail message';
+        // Gmail's from: also matches display names; only a bank's own address counts.
+        result = isBankSender(src.sender)
+          ? await ingest(userId, name, 'email', src)
+          : { name, outcome: 'failed', message: 'Not sent from a bank’s email address' };
       } catch (err) {
         console.error('Gmail message import failed', err);
         result = { name: 'Gmail message', outcome: 'failed', message: "Couldn't read this email" };

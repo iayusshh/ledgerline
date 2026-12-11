@@ -4,6 +4,7 @@ Read `.claude/context/ledgerline.md` (settled decisions + API contract) and `doc
 (why the parser looks the way it does) before changing code. For client UI work also read
 `docs/research-redesign.md` (tokens, motion vocabulary, haptics, art pipeline).
 Gmail linking: `docs/research-gmail.md` (OAuth flow, sync cursor, why the redirect lands on the web app).
+Banks and card issuers: `docs/research-banks.md` (RBI lists, `.bank.in` rule, `server/src/parsers/banks.ts`).
 
 ## Commands
 - `npm install` at the root: npm workspaces `shared`, `server`, `client`

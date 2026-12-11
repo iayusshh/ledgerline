@@ -16,8 +16,8 @@ const app = createApp({
 });
 const unconfigured = createApp(base);
 
-const eml = (subject: string, date: string, body: string) =>
-  `From: HDFC Bank InstaAlerts <alerts@hdfcbank.net>\r\nTo: asha@gmail.com\r\nSubject: ${subject}\r\n` +
+const eml = (subject: string, date: string, body: string, from = 'HDFC Bank InstaAlerts <alerts@hdfcbank.net>') =>
+  `From: ${from}\r\nTo: asha@gmail.com\r\nSubject: ${subject}\r\n` +
   `Date: ${date}\r\nContent-Type: text/plain; charset=utf-8\r\n\r\n${body}\r\n`;
 const UPI_ALERT = eml(
   'You have done a UPI txn. Check details!',
@@ -26,7 +26,15 @@ const UPI_ALERT = eml(
     'Your UPI transaction reference number is 434512345678. HDFC Bank',
 );
 const OTP_MAIL = eml('OTP for your transaction', 'Fri, 11 Dec 2026 09:00:00 +0530', 'Your OTP is 123456. Do not share it.');
+// Looks like an alert and Gmail's from: matches the display name, but it isn't a bank's address.
+const LOOKALIKE = eml(
+  'Rs.999 debited: claim your reward',
+  'Thu, 10 Dec 2026 10:00:00 +0530',
+  'Rs.999.00 has been debited from account **1234 to VPA reward@ybl on 10-12-26.',
+  'HDFC Bank Rewards <offers@hdfc-rewards.example>',
+);
 const MESSAGES: Record<string, { raw: string; internalDate: string }> = {
+  m0: { raw: Buffer.from(LOOKALIKE).toString('base64url'), internalDate: String(Date.parse('2026-12-10T04:30:00Z')) },
   m1: { raw: Buffer.from(UPI_ALERT).toString('base64url'), internalDate: String(Date.parse('2026-12-10T15:03:00Z')) },
   m2: { raw: Buffer.from(OTP_MAIL).toString('base64url'), internalDate: String(Date.parse('2026-12-11T03:30:00Z')) },
 };
@@ -51,7 +59,7 @@ const fakeFetch = vi.fn(async (input: string | URL | Request, init?: RequestInit
   if (path === '/profile') return json(200, { emailAddress: 'asha@gmail.com' });
   if (path === '/messages') {
     google.queries.push(url.searchParams.get('q') ?? '');
-    return json(200, { messages: [{ id: 'm2' }, { id: 'm1' }] }); // Gmail lists newest first
+    return json(200, { messages: [{ id: 'm2' }, { id: 'm1' }, { id: 'm0' }] }); // Gmail lists newest first
   }
   const message = MESSAGES[path.replace('/messages/', '')];
   return message ? json(200, message) : json(404, { error: { code: 404 } });
@@ -142,13 +150,17 @@ describe('gmail linking', () => {
 
     const first = await syncAndWait(h);
     expect(first).toMatchObject({
-      running: false, total: 2, done: 2, error: null,
-      counts: { created: 1, merged: 0, duplicate: 0, failed: 1 },
-      failed: [{ name: 'OTP for your transaction' }],
+      running: false, total: 3, done: 3, error: null,
+      counts: { created: 1, merged: 0, duplicate: 0, failed: 2 },
+      failed: [
+        { name: 'Rs.999 debited: claim your reward', message: 'Not sent from a bank’s email address' },
+        { name: 'OTP for your transaction' },
+      ],
     });
     const [tx] = (await Transaction.find().lean());
     expect(tx).toMatchObject({ amountPaise: 41200, merchant: 'Swiggy', bank: 'HDFC Bank', utr: '434512345678' });
-    expect(google.queries[0]).toMatch(/^from:\(hdfcbank\.net OR .*\) \{debited .*\} smaller:1M after:\d+$/);
+    expect(google.queries[0]).toMatch(/^from:\(bank\.in OR .*\) \{debited .*\} smaller:1M after:\d+$/);
+    for (const domain of [' hdfcbank.net ', ' sbicard.com ', ' aexp.com ']) expect(google.queries[0]).toContain(domain);
     const firstAfter = Number(google.queries[0].match(/after:(\d+)/)![1]);
     expect(Date.now() / 1000 - firstAfter).toBeGreaterThan(89 * 86_400);
 
