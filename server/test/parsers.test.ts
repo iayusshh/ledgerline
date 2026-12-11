@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { extractBank, isPlaceholderMerchant, parseAlert, type ParsedAlert } from '../src/parsers/extract.ts';
 import { isBankSender, isMarketingSender } from '../src/parsers/banks.ts';
 import { splitPaste } from '../src/parsers/sources.ts';
+import { parseStatement } from '../src/parsers/statements.ts';
 import { isOwnName } from '../src/services/categorize.ts';
 
 // Templates collected in docs/research-ingestion.md. [V] = wording taken from open-source parser fixtures
@@ -148,6 +149,10 @@ const FIXTURES: [string, string, Expect][] = [
     'INR 2,163.45 spent on your HDFC Bank Credit Card XX1234 at NETFLIX.COM on 05-12-26 (USD 25.00).',
     { amountPaise: 216345, foreignCurrency: null, foreignAmountMinor: null }],
 
+  ['full month names in the date [R]',
+    'Rs.1,250.00 spent on your Axis Bank Credit Card XX1234 at CROMA on 14 November 2026.',
+    { amountPaise: 125000, merchant: 'Croma', at: '2026-11-14 00:00' }],
+
   // UPI app receipts (OCR text)
   ['GPay receipt [R]',
     'To Swiggy\n₹412\nCompleted\n10 Dec 2026, 8:32 pm\nHDFC Bank 1234\nUPI transaction ID\n434512345678\nTo: Swiggy\nGoogle Pay • swiggy@icici\nGoogle transaction ID\nCICAgKDj7aXfTQ',
@@ -182,6 +187,12 @@ describe('parseAlert: real-world templates', () => {
     if (!result.ok) return;
     expect(result.alert).toMatchObject(fields);
     if (at) expect(toIst(result.alert.occurredAt!)).toBe(at);
+  });
+
+  it.each(FIXTURES)('%s is not read as a card statement', (_name, text) => {
+    for (const subject of ['', 'Alert: Transaction on your Credit Card', 'You have done a UPI txn. Check details!']) {
+      expect(parseStatement(`${subject}\n${text}`, 'alerts@hdfcbank.bank.in', subject, [])).toBeNull();
+    }
   });
 
   it.each(NOT_PAYMENTS)('rejects %s', (_name, text) => {
