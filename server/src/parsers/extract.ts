@@ -25,6 +25,7 @@ export interface ParsedAlert {
 const IST_OFFSET_MS = 330 * 60 * 1000;
 const MONTHS: Record<string, number> = {
   jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6, jul: 7, aug: 8, sep: 9, sept: 9, oct: 10, nov: 11, dec: 12,
+  january: 1, february: 2, march: 3, april: 4, june: 6, july: 7, august: 8, september: 9, october: 10, november: 11, december: 12,
 };
 
 export function normalize(text: string): string {
@@ -190,8 +191,8 @@ export function extractDate(text: string): Date | null {
   // Separators are [ -/,] only (never a newline), and we take the first candidate whose month is real:
   // OCR text like "412.00\nCompleted\n10" must not be read as day 00, month "Comp".
   const isMonth = (m: RegExpMatchArray, i: number) => m[i].toLowerCase() in MONTHS;
-  const named = [...text.matchAll(/\b(\d{1,2})[ \-/]?([a-z]{3,4})[a-z]*[ \-/,]*'?(\d{4}|\d{2})\b/gi)].find((m) => isMonth(m, 2)); // 10-Dec-26, 10Dec26, 09 Dec, 2026
-  const usStyle = [...text.matchAll(/\b([a-z]{3,4})[a-z]*\.? (\d{1,2}),? (\d{4})\b/gi)].find((m) => isMonth(m, 1)); // Dec 09, 2026
+  const named = [...text.matchAll(/\b(\d{1,2})[ \-/]?([a-z]{3,9})[ \-/,]*'?(\d{4}|\d{2})\b/gi)].find((m) => isMonth(m, 2)); // 10-Dec-26, 10Dec26, 09 Dec, 2026
+  const usStyle = [...text.matchAll(/\b([a-z]{3,9})\.? (\d{1,2}),? (\d{4})\b/gi)].find((m) => isMonth(m, 1)); // Dec 09, 2026
   const numeric = text.match(/\b(\d{1,2})[-/.](\d{1,2})[-/.](\d{4}|\d{2})\b/); // 10-12-26, 09/12/2026
   const iso = text.match(/\b(\d{4})-(\d{2})-(\d{2})\b/);
 

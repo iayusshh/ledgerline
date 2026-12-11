@@ -1,7 +1,7 @@
 import { useState, type DragEvent, type FormEvent } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import {
-  ArrowRight, Check, CircleAlert, Copy, FileText, GitMerge, Image,
+  ArrowRight, Check, CircleAlert, Copy, CreditCard, FileText, GitMerge, Image,
   Inbox, LoaderCircle, Mail, MailSearch, Upload, X,
 } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
@@ -27,6 +27,7 @@ const outcomes = {
   created: { label: 'Created', icon: Check },
   merged: { label: 'Merged with existing', icon: GitMerge },
   duplicate: { label: 'Already imported', icon: Copy },
+  statement: { label: 'Card statement', icon: CreditCard },
   failed: { label: 'Couldn’t read', icon: CircleAlert },
 } satisfies Record<ImportOutcome, { label: string; icon: typeof Check }>;
 
@@ -175,11 +176,12 @@ const countLine = (counts: Record<ImportOutcome, number>) => [
   `${counts.created} new`,
   `${counts.merged} merged`,
   `${counts.duplicate} already imported`,
+  ...(counts.statement ? [`${counts.statement} card ${counts.statement === 1 ? 'statement' : 'statements'}`] : []),
   `${counts.failed} couldn’t read`,
 ].join(' · ');
 
 function tally(results: ImportResult[]) {
-  const counts = { created: 0, merged: 0, duplicate: 0, failed: 0 };
+  const counts = { created: 0, merged: 0, duplicate: 0, statement: 0, failed: 0 };
   for (const { outcome } of results) counts[outcome] += 1;
   return counts;
 }
@@ -188,9 +190,9 @@ function ImportReceipt({ results, month, gmail }: { results: ImportResult[]; mon
   const firstTransaction = results.find((result) => result.transaction)?.transaction;
   const ledgerMonth = firstTransaction ? dayKey(firstTransaction.occurredAt).slice(0, 7) : month;
   const counts = gmail?.counts ?? tally(results);
-  const total = counts.created + counts.merged + counts.duplicate + counts.failed;
+  const total = counts.created + counts.merged + counts.duplicate + counts.statement + counts.failed;
   const processed = total - counts.failed;
-  const created = counts.created + counts.merged;
+  const created = counts.created + counts.merged + counts.statement;
   // A Gmail sync can cover hundreds of emails, so it lists only the ones that couldn't be read.
   const shown: ImportResult[] = gmail
     ? gmail.failed.map(({ name, message }) => ({ name, message, outcome: 'failed' }))
@@ -246,14 +248,19 @@ function ImportReceipt({ results, month, gmail }: { results: ImportResult[]; mon
                   {outcome === 'merged' && (
                     <p>Matched the same UPI reference and added this source to the existing entry.</p>
                   )}
-                  {message && outcome === 'failed' && <p>{message}</p>}
+                  {message && (outcome === 'failed' || outcome === 'statement') && <p>{message}</p>}
                 </motion.li>
               );
             })}
           </ul>
-          {processed > 0 && (
+          {processed > counts.statement && (
             <Link className="import-ledger-link" to={`/transactions?month=${ledgerMonth}`}>
               View transactions <ArrowRight size={15} aria-hidden="true" />
+            </Link>
+          )}
+          {counts.statement > 0 && (
+            <Link className="import-ledger-link" to="/accounts">
+              View cards <ArrowRight size={15} aria-hidden="true" />
             </Link>
           )}
         </>

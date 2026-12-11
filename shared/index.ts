@@ -76,7 +76,8 @@ export interface TransactionList {
   spentPaise: number; // debits at your share, card repayments and self transfers left out
 }
 
-export type ImportOutcome = 'created' | 'merged' | 'duplicate' | 'failed';
+// statement: a credit card statement email, filed under its card on the Accounts page (no transaction)
+export type ImportOutcome = 'created' | 'merged' | 'duplicate' | 'statement' | 'failed';
 
 export interface ImportResult {
   name: string; // file name or "Pasted text"
@@ -118,6 +119,37 @@ export interface RecurringItem {
   lastPaidAt: string;
   nextExpectedAt: string;
   category: Category;
+}
+
+// GET /accounts. Balances come from the newest alert that printed one; card cycles from statement emails.
+export interface BankAccount {
+  bank: string | null;
+  last4: string;
+  balancePaise: number | null; // null: no alert for this account has printed a balance yet
+  balanceAt: string | null; // ISO, when that alert's transaction happened
+  lastActivityAt: string; // ISO
+}
+
+export interface CardStatementSummary {
+  statementDate: string; // ISO, IST midnight
+  periodStart: string | null;
+  totalDuePaise: number | null; // null: only in the statement PDF (HDFC, ICICI)
+  minDuePaise: number | null;
+  dueDate: string | null;
+}
+
+export interface Card {
+  bank: string | null;
+  digits: string; // last 4 from alerts, or the 2 or 4 digits a statement shows when no alert matched it
+  latestStatement: CardStatementSummary | null;
+  // The day after the latest statement, or the 1st of this IST month without one. Full amounts: the card
+  // was charged in full even when you split the payment.
+  cycle: { since: string; spentPaise: number; creditsPaise: number };
+}
+
+export interface AccountsOverview {
+  accounts: BankAccount[];
+  cards: Card[];
 }
 
 export interface UserDTO {

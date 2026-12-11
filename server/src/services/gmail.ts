@@ -178,7 +178,7 @@ export async function startSync(cfg: GmailConfig, userId: string, rescan = false
     running: true,
     total: null,
     done: 0,
-    counts: { created: 0, merged: 0, duplicate: 0, failed: 0 },
+    counts: { created: 0, merged: 0, duplicate: 0, statement: 0, failed: 0 },
     failed: [],
     error: null,
     finishedAt: null,
@@ -250,6 +250,8 @@ async function runSync(cfg: GmailConfig, userId: string, state: GmailSync): Prom
 
   let newest = link.syncedThrough;
   for (let i = 0; i < ids.length; i += BATCH) {
+    // format=raw is the whole message, so fromEml also sees attachment file names (HDFC statements need the
+    // PDF's name). Attachments are parsed in memory and dropped with the rest; nothing but names is used.
     const messages = await Promise.all(
       ids.slice(i, i + BATCH).map((id) => gmailGet<{ raw: string; internalDate: string }>(token, `/messages/${id}?format=raw`)),
     );
