@@ -1,8 +1,8 @@
 # Ledgerline
 
 **A spend ledger that builds itself from your bank alerts.**
-Connect Gmail, or paste the transaction alert emails your bank already sends you (HDFC, ICICI, SBI, Axis,
-Kotak, IDFC FIRST), or drop in UPI payment screenshots (GPay, PhonePe, Paytm). Ledgerline reads them,
+Connect Gmail, or paste the transaction alert emails your bank already sends you (any Indian bank or credit
+card issuer, from RBI's lists), or drop in UPI payment screenshots (GPay, PhonePe, Paytm). Ledgerline reads them,
 categorises each payment, and shows where your money went this month. No bank login.
 
 > **Live demo:** https://ledgerline-web-delta.vercel.app · **API:** https://ledgerline-api-zz3c.onrender.com/api/health
@@ -22,19 +22,27 @@ payment. An email and a screenshot of the same payment become **one** transactio
   the next sync resumes where the last one stopped (or rescans the 90 days on request).
   Gmail messages go through the same pipeline as `.eml` uploads, so an email you already uploaded is not counted twice.
   Only mail from a bank's own address is read: any `.bank.in` domain (RBI requires it of every Indian bank) or a
-  known card issuer's older domain. Bank and card-issuer list from RBI: `docs/research-banks.md`.
+  known card issuer's older domain. Banks' marketing addresses are skipped. Bank and card-issuer list from RBI:
+  `docs/research-banks.md`. Gmail's rate limits and slow responses are retried with backoff.
+- **Email files:** step-by-step instructions on the tab for saving an alert as `.eml` from Gmail, Outlook or Apple Mail.
 - **Import UPI screenshots:** OCR with Tesseract, preprocessed with sharp.
 - **No double counting:**
   - re-imports of the same email or image are skipped (content hash);
   - an email and a screenshot of one payment are merged (unique UPI reference per user, safe under concurrent imports).
 - **Extracts** amount, direction, mode (UPI / credit card / debit card / NEFT / IMPS / RTGS / ATM / net banking),
   merchant, date (IST), bank, account last-4 and UPI reference.
-- **Rejects non-payments:** OTPs, e-mandate reminders, declined transactions and EMI offers are not saved.
+- **Rejects non-payments:** OTPs, e-mandate reminders, declined transactions, EMI and balance-transfer offers,
+  fraud-awareness mails and anything dated after the email was sent are not saved.
+- **Real payee names only:** the name comes from the alert's payee field or UPI ID, never from surrounding prose.
+  An alert with no payee is named after the other account (`A/c ••1234`) or the mode ("UPI payment") and flagged
+  for review.
 - **Learns categories:** re-categorise a merchant once, and future imports follow (optionally re-tags past payments too).
   Placeholder names for alerts without a payee ("UPI payment", "A/c ••1234") never teach a rule.
 - **Monthly overview:** spent vs received, change vs last month, by category, by payment mode, daily spend.
   Credit card bill payments (CRED included) and transfers between your own accounts are kept out of spent and
-  received; card repayments show as their own "Repaid to cards" figure.
+  received; card repayments show as their own "Repaid to cards" figure. A transfer counts as your own when the
+  payee is your name (banks' truncations like "AYUSH ANA" included) or one of your own accounts, and the row is
+  renamed to your name.
 - **Budgets** per category, with warnings at 80% and 100%.
 - **Recurring payment detection:** weekly or monthly merchants with stable amounts, and when the next one is due.
 - **Manual entries** for cash, editing, deletion, and **CSV export** per month.
@@ -58,11 +66,12 @@ client/ (React) ──HTTP/JSON──▶ server/ (Express)
                                  ├─ routes/        auth · transactions · imports · gmail · insights (validation with Zod)
                                  ├─ parsers/
                                  │   ├─ sources.ts  paste / .eml / screenshot ──▶ plain text + sha256
-                                 │   └─ extract.ts  text ──▶ { amount, direction, mode, merchant, date, bank, last4, utr }
+                                 │   ├─ extract.ts  text ──▶ { amount, direction, mode, merchant, date, bank, last4, utr }
+                                 │   └─ banks.ts    RBI banks and card issuers, sender checks
                                  ├─ services/
                                  │   ├─ ingest.ts      duplicate? ─▶ merge by UTR? ─▶ create
-                                 │   ├─ categorize.ts  user's learned rule ─▶ keyword table
-                                 │   ├─ gmail.ts       OAuth, sealed refresh token, oldest-first capped sync
+                                 │   ├─ categorize.ts  card repayment / own name ─▶ learned rule ─▶ keyword table
+                                 │   ├─ gmail.ts       OAuth, sealed refresh token, background oldest-first sync, retry
                                  │   └─ insights.ts    month summary ($facet aggregation), recurring detection
                                  └─ models/        User · Transaction · Budget · MerchantRule · GmailLink
 shared/  constants + API types used by both client and server
@@ -73,7 +82,8 @@ shared/  constants + API types used by both client and server
 2. Parse fields. If there's no amount, or it's an OTP or reminder, report `failed` with a reason.
 3. If the UPI reference already exists for this user, report `merged`: attach the source and fill in missing fields.
    A unique `{userId, utr}` index makes this safe even when two imports race.
-4. Otherwise categorise (learned rule first, then keywords) and report `created`. Uncertain OCR reads get `needsReview`.
+4. Otherwise categorise and report `created`: own-account transfer → Self transfer, card bill payment → Card repayment,
+   else the learned rule, else keywords. Uncertain OCR reads and alerts with no payee get `needsReview`.
 
 **Design decisions worth knowing:**
 - **Money is integer paise everywhere**, so there's no floating-point arithmetic on amounts.
@@ -111,7 +121,7 @@ says linking isn't set up. The OAuth redirect URI is `<CLIENT_ORIGIN>/import`.
 
 ### Test
 ```bash
-npm test               # 67 tests: parsers (real bank/app formats), OCR, API, de-duplication, insights, Gmail (Google faked at fetch)
+npm test               # 115 tests: parsers (real bank/app formats), OCR, API, de-duplication, insights, Gmail (Google faked at fetch)
 npm run typecheck
 ```
 
@@ -160,14 +170,26 @@ sidebar, and glossy 3D art for every spending category (generated with Codex, sh
 the `motion` package and switches off under reduced-motion; taps, saves and imports give haptic feedback on
 Android and iOS 18+. Design notes: [docs/research-redesign.md](docs/research-redesign.md).
 
+Added since the redesign:
+- **Gmail tab:** connect, then **Sync now** shows a lime progress bar ("Reading 120 of 435 emails") while the
+  server works through the backlog. It keeps running if you leave the page. When it finishes, the results card
+  shows counts (new · merged · already imported · couldn't read) and lists only the emails it couldn't read, with
+  the reason.
+- **Overview:** a "Repaid to cards" figure under Spent and Received when you paid card bills that month. The totals
+  column widens to fit lakh-size amounts.
+- **Email files tab:** a "How do I save an email as a file?" panel with steps for Gmail, Outlook and Apple Mail.
+- **New categories:** Card repayment and Self transfer reuse the Bills and Transfers art, and can't be budgeted.
+
 | | |
 |---|---|
 | ![Sign in, dark theme](docs/screenshots/sign-in-dark.jpg) | ![Monthly overview, dark theme](docs/screenshots/overview-dark.jpg) |
-| **Sign in:** floating 3D hero with sample entries | **Overview:** count-up total, peak day in lime, category cards |
+| **Sign in:** floating 3D hero with sample entries | **Overview:** count-up total, Received and Repaid to cards, peak day in lime |
 | ![Ledger, light theme](docs/screenshots/transactions-light.jpg) | ![Import result with success art](docs/screenshots/import-success.jpg) |
 | **Ledger:** grouped by day, category art on every row | **Import:** paste, .eml or screenshots; results animate in |
 | ![Budgets, light theme](docs/screenshots/budgets-light.jpg) | ![Mobile overview](docs/screenshots/mobile-overview.jpg) |
 | **Budgets:** near limit at 80%, over limit at 100% | **Mobile:** the dock and sheets adapt at 375px |
+| ![Email files tab with saving steps open](docs/screenshots/import-eml-steps.jpg) | |
+| **Email files:** how to save an alert as `.eml`, per mail app | |
 
 ## AI development experience: Code0
 

@@ -38,7 +38,10 @@ merges). Exact re-imports of the same email/image are caught earlier by a sha256
 
 ### 3. Things that look like payments but aren't
 OTPs ("OTP for the transaction of INR 2,000…"), e-mandate reminders ("will be debited"), declined
-transactions and EMI promotions all contain amounts. They are rejected with a clear message.
+transactions and EMI promotions all contain amounts. They are rejected with a clear message. A real inbox
+added more: balance-transfer offers ("Maximum Transfer Amount: ₹3,00,000"), fraud-awareness mails quoting
+a victim's loss, and offers whose only date is an expiry after the email was sent. Banks send these from
+separate marketing addresses, which the Gmail sync skips (`docs/research-banks.md`).
 
 ### 4. Gotchas handled
 - **Balance or limit before the amount:** amounts in a sentence that mentions `Avl Bal`, `Available balance` or `Avl Limit` are skipped.
@@ -48,7 +51,9 @@ transactions and EMI promotions all contain amounts. They are rejected with a cl
 - **Unicode "math sans" letters in some SBI Card SMS:** fixed by NFKC normalisation.
 - **OCR misreads:** `₹` can come out as `%`, `?` or `=`; UPI IDs get split (`swiggy @icici`); date candidates can span lines. All are handled. Screenshots are upscaled, grayscaled and contrast-normalised with `sharp` before Tesseract.
 - **Time zone:** all times in alerts are IST. Months are summarised as Indian calendar months.
-- **Senders moved to `*.bank.in`:** RBI moved banks to `.bank.in` domains in 2025. Detection matches by substring (`hdfc`, `icici`, …), so both old and new domains work.
+- **Senders moved to `*.bank.in`:** RBI moved banks to `.bank.in` domains in 2025. The bank is read from the sender's name or domain using the RBI-based table in `parsers/banks.ts` (old and new domains), then from the text with UPI IDs removed. Specific names win: "State Bank of India" and "Union Bank of India" are not read as Bank of India.
+- **Masked UPI IDs:** HDFC hides part of the other side's ID (`**twan@ptyes`) and gives the name in brackets or after `Sender:`. The name is used, not the ID.
+- **Card bill payments from both sides:** the bank-side debit is judged by its payee (CRED, "credit card payment"); the card-side "payment of Rs X has been received on your card" is a credit only when a card is named in the same sentence, since "NEFT payment … credited to the beneficiary" is money going out.
 
 ## Known limitations
 - PhonePe and Paytm receipt layouts are reconstructed, not verified against real screenshots. Tests cover the expected labels.
@@ -56,7 +61,7 @@ transactions and EMI promotions all contain amounts. They are rejected with a cl
 - Axis multi-line SMS formats (fields on separate lines in varying order) are not specifically handled.
 - Foreign-currency card spends (`USD 99.99 spent`) are not converted to INR and are rejected.
 - ICICI credit card emails use a 12-hour time without AM/PM; we take it at face value.
-- A card bill payment shows up as both a bank debit and a card credit. These are not paired.
+- A card bill payment shows up as both a bank debit and a card credit. Both are filed as Card repayment and kept out of totals, but they are not paired into one row.
 - Merchant names come from alert text and can be truncated by the bank (Axis cuts them at ~11 characters).
 
 ## FAQ

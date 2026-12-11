@@ -105,3 +105,5 @@ payment arriving as an email and a screenshot is stored once, matched on the 12-
   the beneficiary" stays a debit); own-name match ignores bare initials ("AYUSH A"); old "NETBANKING payment" rows count
   as placeholders; a DB error before a sync starts no longer leaves it stuck running; the expired-access message shows
   on the Connect screen and is cleared on reconnect.
+- 2026-12-11 docs pass: README (banks, review fixes, UI added since the redesign, 115 tests), research-gmail query,
+  research-ingestion gotchas, research-redesign "Screens added", CLAUDE.md SHARED_ART rule; CRED payment added to sample alerts.

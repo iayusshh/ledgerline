@@ -70,6 +70,25 @@ paragraph (lighting, materials, palette, framing, transparent background, no tex
 RGBA PNG, ~1.5 MB) stay out of git; `client/scripts/` is not needed, conversion is a one-off `sharp`
 call to 512px WebP into `client/public/art/`. Category file names are the lowercase category.
 
+## Screens added after the redesign (Dec 2026)
+Built on the same tokens and motion vocabulary, no new dependencies.
+- **Gmail sync progress** (`GmailImport.tsx`, `import.css`): a 10px lime track on `--raised` with a
+  `--lime-edge` inset, width = done/total with a 400ms CSS width transition. While Gmail is still being
+  searched (`total` null) a 30% segment sweeps across with a CSS keyframe on `transform`; nothing else
+  animates that element, so it doesn't clash with `motion`. Reduced motion shows a static, faded full bar.
+  The label is a `role="status"` live region ("Reading 120 of 435 emails"), and the track is a
+  `role="progressbar"` with `aria-valuenow`/`aria-valuemax`. Haptic success/warn/error fires when polling
+  sees the sync finish (Android only; iOS needs a user gesture).
+- **Gmail results**: the receipt card shows counts in one line and lists only the failed emails, because a
+  sync can cover hundreds of messages.
+- **Email files help** (`Import.tsx` `EmlSteps`): a native `<details>` disclosure, so it needs no state and
+  works with the keyboard and screen readers. Numbered steps per mail app, markers in `--muted`, 60ch max.
+- **Repaid to cards** (`Overview.tsx`): a third `<dl>` row under Spent/Received, shown only when non-zero,
+  in `--ink` (not a lime figure: it isn't spending). The statement column became
+  `minmax(max-content, .8fr)` so lakh-size totals don't run into the daily chart.
+- **New categories** Card repayment and Self transfer map to existing art through `SHARED_ART` in `ui.tsx`
+  instead of new renders, and are left out of the budget category picker (`BUDGET_CATEGORIES`).
+
 ## FAQ
 **Why not keep the sidebar on desktop?** The user explicitly asked for none. The dock carries four
 destinations plus theme and sign-out, which is under the five-item limit for bottom navigation.

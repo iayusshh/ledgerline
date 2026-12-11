@@ -25,5 +25,6 @@ Banks and card issuers: `docs/research-banks.md` (RBI lists, `.bank.in` rule, `s
 - Client design: colours only through the tokens in `client/src/styles.css` (lime is a fill, never text on white).
   Animate with `motion` (`rise`, `spring`, `softSpring` in `ui.tsx`); never put a CSS keyframe and a motion
   animation on the same element's `transform`. Call `haptic()` synchronously inside the user event.
-- Category art lives at `client/public/art/<category lowercased>.webp`; a new category needs a new render.
+- Category art lives at `client/public/art/<category lowercased>.webp`; a new category needs a new render, or an
+  entry in `SHARED_ART` (`client/src/ui.tsx`) to reuse a close one (Card repayment → bills, Self transfer → transfers).
 - Commits: small, per feature, no AI co-author trailers.

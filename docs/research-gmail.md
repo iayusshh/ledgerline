@@ -30,13 +30,15 @@ sync produces the same body hash and shows as "Already imported".
   messages at a time.
 
 ## Search query
-`from:(<bank domains>) {debited credited debit credit spent transaction UPI} after:<epoch seconds>`
+`from:(bank.in OR <known .bank.in senders> OR <card issuers' older domains>) -from:(<marketing domains>)
+{debited credited debit credit spent transaction UPI} smaller:1M after:<epoch seconds>`
 
 Both halves must match (owner's choice: fewest false hits). Gmail matches whole words, so both
-"debited" and "debit" are listed. Domains: banks are moving to `.bank.in` (Axis transaction alerts now
-come from `alerts@axis.bank.in`, HDFC from `@hdfc.bank.in`), so old and new domains are both listed.
-ICICI/SBI/Kotak/IDFC `.bank.in` domains are an assumption; an unlisted domain only means a missed email,
-never a wrong one. Spam and trash are excluded by default.
+"debited" and "debit" are listed. `from:bank.in` matches every bank's `.bank.in` subdomain (confirmed live:
+it found a Bank of India alert no listed domain covered). Older domains come from the RBI-based issuer table
+in `server/src/parsers/banks.ts`; details in `docs/research-banks.md`. Each message is checked again after
+download: the sender's address must be a bank's (`isBankSender`), and not one of its marketing addresses
+(`isMarketingSender`), since Gmail's `from:` also matches display names. Spam and trash are excluded by default.
 
 ## Sync window and progress
 - First sync looks back **90 days**. Later syncs start at `syncedThrough`, the newest Gmail
