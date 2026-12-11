@@ -1,7 +1,7 @@
 import { QueryClient, useMutation, useQuery } from '@tanstack/react-query';
 import { useSyncExternalStore } from 'react';
 import type {
-  Category, Direction, GmailStatus, GmailSyncResult, ImportResult, Mode, MonthSummary, RecurringItem,
+  Category, Direction, GmailStatus, GmailSync, ImportResult, Mode, MonthSummary, RecurringItem,
   TransactionDTO, UserDTO,
 } from '@ledgerline/shared';
 
@@ -162,7 +162,7 @@ export function useRecurring() {
   });
 }
 
-function invalidateLedger() {
+export function invalidateLedger() {
   return Promise.all([
     queryClient.invalidateQueries({ queryKey: ['transactions'] }),
     queryClient.invalidateQueries({ queryKey: ['summary'] }),
@@ -234,6 +234,7 @@ export function useGmail() {
   return useQuery({
     queryKey: gmailKey,
     queryFn: ({ signal }) => api<GmailStatus>('/gmail', { signal }),
+    refetchInterval: (query) => (query.state.data?.sync?.running ? 1000 : false), // progress while syncing
   });
 }
 
@@ -255,9 +256,10 @@ export async function finishGmailConnect(body: { code: string; state: string }) 
 
 export function useSyncGmail() {
   return useMutation({
-    mutationFn: () => api<GmailSyncResult>('/gmail/sync', { method: 'POST' }),
-    onSuccess: () => Promise.all([invalidateLedger(), refreshGmail()]),
-    onError: refreshGmail, // 409 can mean Google access expired and the link is gone
+    mutationFn: () => api<GmailSync>('/gmail/sync', { method: 'POST' }),
+    // The sync runs on the server; putting it in the status starts the progress polling above.
+    onSuccess: (sync) => queryClient.setQueryData<GmailStatus>(gmailKey, (status) => status && { ...status, sync }),
+    onError: refreshGmail,
   });
 }
 

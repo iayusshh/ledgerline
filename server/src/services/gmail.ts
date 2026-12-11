@@ -1,5 +1,5 @@
 import { createCipheriv, createDecipheriv, randomBytes } from 'node:crypto';
-import type { GmailStatus, GmailSyncResult, ImportResult } from '@ledgerline/shared';
+import type { GmailStatus, GmailSync, ImportResult } from '@ledgerline/shared';
 import { HttpError } from '../lib/errors.ts';
 import { GmailLink } from '../models/gmailLink.ts';
 import { fromEml } from '../parsers/sources.ts';
@@ -19,7 +19,6 @@ const SCOPE = 'https://www.googleapis.com/auth/gmail.readonly';
 const GMAIL = 'https://gmail.googleapis.com/gmail/v1/users/me';
 const TOKEN_URL = 'https://oauth2.googleapis.com/token';
 const FIRST_SYNC_DAYS = 90;
-const MAX_PER_SYNC = 200;
 const MAX_LISTED = 2000; // ponytail: ids beyond the newest 2000 matches are never seen; page by date if anyone gets close
 const BATCH = 10; // messages.get costs 5 of the 250 quota units/user/second
 
@@ -93,12 +92,17 @@ const tokenRequest = (cfg: GmailConfig, params: Record<string, string>) =>
 const gmailGet = <T>(accessToken: string, path: string) =>
   google<T>(`${GMAIL}${path}`, { headers: { Authorization: `Bearer ${accessToken}` } });
 
-export function statusOf(cfg: GmailConfig | null, link: { email: string; lastSyncedAt?: Date | null } | null): GmailStatus {
+export function statusOf(
+  cfg: GmailConfig | null,
+  userId: string,
+  link: { email: string; lastSyncedAt?: Date | null } | null,
+): GmailStatus {
   return {
     configured: cfg !== null,
     connected: link !== null,
     email: link?.email ?? null,
     lastSyncedAt: link?.lastSyncedAt?.toISOString() ?? null,
+    sync: syncProgress(userId),
   };
 }
 
@@ -124,7 +128,7 @@ export async function connect(cfg: GmailConfig, userId: string, code: string): P
     },
     { upsert: true, returnDocument: 'after' },
   );
-  return statusOf(cfg, link);
+  return statusOf(cfg, userId, link);
 }
 
 export async function disconnect(cfg: GmailConfig | null, userId: string): Promise<void> {
@@ -141,23 +145,52 @@ export async function disconnect(cfg: GmailConfig | null, userId: string): Promi
   } catch { /* unreadable token or Google unreachable */ }
 }
 
-const syncing = new Set<string>(); // ponytail: in-process lock, fine for one API instance
+// Progress of the running (or last) sync per user. A sync of a few hundred emails takes minutes on a
+// small instance, so it runs in the background and the client polls GET /api/gmail for this.
+// ponytail: in-process state, fine for one API instance; a restart drops it and the cursor resumes the work.
+const progress = new Map<string, GmailSync>();
+const MAX_FAILED_LISTED = 100;
 
-export async function sync(cfg: GmailConfig, userId: string): Promise<GmailSyncResult> {
-  if (syncing.has(userId)) throw new HttpError(409, 'A Gmail sync is already running');
-  syncing.add(userId);
-  try {
-    return await runSync(cfg, userId);
-  } catch (err) {
-    if (!(err instanceof AccessLost)) throw err;
-    await GmailLink.deleteOne({ userId });
-    throw new HttpError(409, 'Gmail access has expired. Connect Gmail again.');
-  } finally {
-    syncing.delete(userId);
+export const syncProgress = (userId: string): GmailSync | null => progress.get(userId) ?? null;
+
+/** Starts a sync in the background, or returns the one already running. `rescan` restarts the 90-day window. */
+export async function startSync(cfg: GmailConfig, userId: string, rescan = false): Promise<GmailSync> {
+  const current = progress.get(userId);
+  if (current?.running) return current;
+  // Registered before any await, so two quick clicks can't both start a sync.
+  const state: GmailSync = {
+    running: true,
+    total: null,
+    done: 0,
+    counts: { created: 0, merged: 0, duplicate: 0, failed: 0 },
+    failed: [],
+    error: null,
+    finishedAt: null,
+  };
+  progress.set(userId, state);
+  if (!(await GmailLink.exists({ userId }))) {
+    progress.delete(userId);
+    throw new HttpError(409, 'Connect Gmail first');
   }
+  if (rescan) await GmailLink.updateOne({ userId }, { syncedThrough: null });
+  runSync(cfg, userId, state)
+    .catch(async (err) => {
+      if (err instanceof AccessLost) {
+        await GmailLink.deleteOne({ userId });
+        state.error = 'Gmail access has expired. Connect Gmail again.';
+      } else {
+        if (!(err instanceof HttpError)) console.error('Gmail sync failed', err);
+        state.error = err instanceof HttpError ? err.message : 'The sync stopped early. Press Sync again to continue.';
+      }
+    })
+    .finally(() => {
+      state.running = false;
+      state.finishedAt = new Date().toISOString();
+    });
+  return state;
 }
 
-async function runSync(cfg: GmailConfig, userId: string): Promise<GmailSyncResult> {
+async function runSync(cfg: GmailConfig, userId: string, state: GmailSync): Promise<void> {
   const link = await GmailLink.findOne({ userId });
   if (!link) throw new HttpError(409, 'Connect Gmail first');
   let refreshToken: string;
@@ -169,25 +202,30 @@ async function runSync(cfg: GmailConfig, userId: string): Promise<GmailSyncResul
   const { access_token: token } = await tokenRequest(cfg, { grant_type: 'refresh_token', refresh_token: refreshToken });
 
   const since = link.syncedThrough ?? new Date(Date.now() - FIRST_SYNC_DAYS * 86_400_000);
-  const ids = await listIds(token, alertQuery(since));
   // Gmail lists newest first. Oldest first lets the cursor move forward only over processed mail,
-  // so a capped or interrupted sync resumes where it stopped.
-  const batch = ids.reverse().slice(0, MAX_PER_SYNC);
+  // so an interrupted sync resumes where it stopped.
+  const ids = (await listIds(token, alertQuery(since))).reverse();
+  state.total = ids.length;
 
-  const results: ImportResult[] = [];
   let newest = link.syncedThrough;
-  for (let i = 0; i < batch.length; i += BATCH) {
+  for (let i = 0; i < ids.length; i += BATCH) {
     const messages = await Promise.all(
-      batch.slice(i, i + BATCH).map((id) => gmailGet<{ raw: string; internalDate: string }>(token, `/messages/${id}?format=raw`)),
+      ids.slice(i, i + BATCH).map((id) => gmailGet<{ raw: string; internalDate: string }>(token, `/messages/${id}?format=raw`)),
     );
     for (const message of messages) {
+      let result: ImportResult;
       try {
         const src = await fromEml(Buffer.from(message.raw, 'base64url'));
-        results.push(await ingest(userId, src.subject?.trim() || 'Gmail message', 'email', src));
+        result = await ingest(userId, src.subject?.trim() || 'Gmail message', 'email', src);
       } catch (err) {
         console.error('Gmail message import failed', err);
-        results.push({ name: 'Gmail message', outcome: 'failed', message: "Couldn't read this email" });
+        result = { name: 'Gmail message', outcome: 'failed', message: "Couldn't read this email" };
       }
+      state.counts[result.outcome] += 1;
+      if (result.outcome === 'failed' && state.failed.length < MAX_FAILED_LISTED) {
+        state.failed.push({ name: result.name, message: result.message ?? '' });
+      }
+      state.done += 1;
       const at = new Date(Number(message.internalDate));
       if (!newest || at > newest) newest = at;
     }
@@ -195,7 +233,6 @@ async function runSync(cfg: GmailConfig, userId: string): Promise<GmailSyncResul
     await GmailLink.updateOne({ _id: link._id }, { syncedThrough: newest });
   }
   await GmailLink.updateOne({ _id: link._id }, { lastSyncedAt: new Date() });
-  return { results, remaining: ids.length - batch.length };
 }
 
 async function listIds(token: string, q: string): Promise<string[]> {

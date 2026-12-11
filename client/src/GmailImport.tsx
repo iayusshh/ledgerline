@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { ArrowRight, LoaderCircle, RefreshCw } from 'lucide-react';
-import type { GmailSyncResult } from '@ledgerline/shared';
+import type { GmailSync } from '@ledgerline/shared';
 import {
-  errorMessage, finishGmailConnect, useConnectGmail, useDisconnectGmail, useGmail, useSyncGmail,
+  errorMessage, finishGmailConnect, invalidateLedger, useConnectGmail, useDisconnectGmail, useGmail, useSyncGmail,
 } from './api';
 import { dateTimeLabel } from './format';
 import { haptic } from './haptics';
@@ -13,7 +13,7 @@ import { Loading } from './ui';
 const GOOGLE_PARAMS = ['code', 'state', 'scope', 'error', 'authuser', 'prompt', 'hd', 'iss'];
 export const isGoogleRedirect = (params: URLSearchParams) => params.has('code') || params.has('error');
 
-export function GmailImport({ onSynced }: { onSynced: (sync: GmailSyncResult) => void }) {
+export function GmailImport({ onSynced }: { onSynced: (sync: GmailSync) => void }) {
   const status = useGmail();
   const connect = useConnectGmail();
   const sync = useSyncGmail();
@@ -21,8 +21,22 @@ export function GmailImport({ onSynced }: { onSynced: (sync: GmailSyncResult) =>
   const [params, setParams] = useSearchParams();
   const [finishing, setFinishing] = useState(false);
   const [redirectError, setRedirectError] = useState('');
-  const [lastSync, setLastSync] = useState<GmailSyncResult | null>(null);
   const handled = useRef(false);
+  const wasRunning = useRef(false);
+  const progress = status.data?.sync ?? null;
+
+  // The sync runs on the server and this component polls it; when it stops, refresh the ledger and
+  // hand the counts to the receipt. Also fires after a reload mid-sync.
+  useEffect(() => {
+    if (progress?.running) wasRunning.current = true;
+    else if (progress && wasRunning.current) {
+      wasRunning.current = false;
+      void invalidateLedger();
+      const failed = progress.counts.failed;
+      haptic(progress.error ? 'error' : failed ? 'warn' : 'success');
+      onSynced(progress);
+    }
+  }, [progress, onSynced]);
 
   // Back from Google's consent screen: exchange the code once (a code is single-use), then tidy the URL.
   useEffect(() => {
@@ -45,7 +59,7 @@ export function GmailImport({ onSynced }: { onSynced: (sync: GmailSyncResult) =>
 
   const actions = [connect, sync, disconnect];
   const error = actions.find((action) => action.error)?.error;
-  const busy = actions.some((action) => action.isPending);
+  const busy = actions.some((action) => action.isPending) || Boolean(progress?.running);
   const start = () => {
     actions.forEach((action) => action.reset());
     setRedirectError('');
@@ -117,10 +131,11 @@ export function GmailImport({ onSynced }: { onSynced: (sync: GmailSyncResult) =>
         <div><dt>Connected as</dt><dd>{gmail.email}</dd></div>
         <div><dt>Last synced</dt><dd>{gmail.lastSyncedAt ? dateTimeLabel(gmail.lastSyncedAt) : 'Not yet'}</dd></div>
       </dl>
-      {lastSync && lastSync.remaining > 0 && (
-        <p className="gmail-note">{lastSync.remaining} more emails to go. Sync again to continue.</p>
+      {progress?.running && <SyncProgress sync={progress} />}
+      {progress && !progress.running && progress.error && <p className="inline-error" role="alert">{progress.error}</p>}
+      {progress && !progress.running && !progress.error && progress.total === 0 && (
+        <p className="gmail-note muted">No new bank alerts since the last sync.</p>
       )}
-      {lastSync?.results.length === 0 && <p className="gmail-note muted">No new bank alerts since the last sync.</p>}
       {feedback}
       <div className="import-submit-row">
         <button
@@ -130,15 +145,7 @@ export function GmailImport({ onSynced }: { onSynced: (sync: GmailSyncResult) =>
           onClick={() => {
             haptic();
             start();
-            sync.mutate(undefined, {
-              onSuccess: (result) => {
-                const failed = result.results.filter(({ outcome }) => outcome === 'failed').length;
-                haptic(failed && failed === result.results.length ? 'error' : failed ? 'warn' : 'success');
-                setLastSync(result);
-                onSynced(result);
-              },
-              onError: () => haptic('error'),
-            });
+            sync.mutate(undefined, { onError: () => haptic('error') });
           }}
         >
           <RefreshCw size={16} aria-hidden="true" /> Sync now
@@ -147,20 +154,36 @@ export function GmailImport({ onSynced }: { onSynced: (sync: GmailSyncResult) =>
           className="button button-quiet"
           type="button"
           disabled={busy}
-          onClick={() => { haptic(); start(); disconnect.mutate(undefined, { onSuccess: () => setLastSync(null) }); }}
+          onClick={() => { haptic(); start(); disconnect.mutate(); }}
         >
           Disconnect
         </button>
-        <span className="import-progress muted" role="status">
-          {sync.isPending && (
-            <>
-              <LoaderCircle size={16} className="import-spinner" aria-hidden="true" />
-              Searching Gmail for bank alerts…
-            </>
-          )}
-        </span>
       </div>
       {privacy}
     </>
+  );
+}
+
+function SyncProgress({ sync }: { sync: GmailSync }) {
+  const { total, done } = sync;
+  const label = total === null ? 'Searching Gmail for bank alerts…' : `Reading ${done} of ${total} emails`;
+  return (
+    <div className="gmail-progress">
+      <div
+        className="gmail-progress-track"
+        role="progressbar"
+        aria-label="Gmail sync"
+        aria-valuemin={0}
+        aria-valuemax={total ?? undefined}
+        aria-valuenow={total === null ? undefined : done}
+        data-indeterminate={total === null || undefined}
+      >
+        <span style={{ width: total ? `${(done / total) * 100}%` : undefined }} />
+      </div>
+      <span className="gmail-progress-label muted" role="status">
+        <LoaderCircle size={15} className="import-spinner" aria-hidden="true" />
+        {label}
+      </span>
+    </div>
   );
 }

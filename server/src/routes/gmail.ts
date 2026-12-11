@@ -3,7 +3,7 @@ import jwt from 'jsonwebtoken';
 import { z } from 'zod';
 import { HttpError } from '../lib/errors.ts';
 import { GmailLink } from '../models/gmailLink.ts';
-import { connect, consentUrl, disconnect, statusOf, sync, type GmailConfig } from '../services/gmail.ts';
+import { connect, consentUrl, disconnect, startSync, statusOf, type GmailConfig } from '../services/gmail.ts';
 
 const STATE_AUDIENCE = 'gmail-connect';
 
@@ -22,7 +22,7 @@ export function gmailRouter(cfg: GmailConfig | null, jwtSecret: string): Router 
   };
 
   router.get('/', async (req, res) => {
-    res.json(statusOf(cfg, await GmailLink.findOne({ userId: req.userId })));
+    res.json(statusOf(cfg, req.userId, await GmailLink.findOne({ userId: req.userId })));
   });
 
   router.post('/connect', (req, res) => {
@@ -43,8 +43,10 @@ export function gmailRouter(cfg: GmailConfig | null, jwtSecret: string): Router 
     res.json(await connect(google, req.userId, code));
   });
 
+  // 202: the sync runs in the background; poll GET / for progress. A second call returns the running sync.
   router.post('/sync', async (req, res) => {
-    res.json(await sync(configured(), req.userId));
+    const { rescan } = z.object({ rescan: z.boolean().optional() }).parse(req.body ?? {});
+    res.status(202).json(await startSync(configured(), req.userId, rescan));
   });
 
   router.delete('/', async (req, res) => {
