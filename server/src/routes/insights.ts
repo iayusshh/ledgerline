@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { z } from 'zod';
-import { CATEGORIES } from '@ledgerline/shared';
+import { CATEGORIES, OUTSIDE_TOTALS } from '@ledgerline/shared';
 import { HttpError } from '../lib/errors.ts';
 import { rupees } from '../lib/money.ts';
 import { Budget } from '../models/budget.ts';
@@ -8,7 +8,7 @@ import { monthSummary, recurringFor } from '../services/insights.ts';
 import { MONTH } from './transactions.ts';
 
 const budgetBody = z.object({
-  category: z.enum(CATEGORIES),
+  category: z.enum(CATEGORIES).refine((c) => !OUTSIDE_TOTALS.includes(c), 'Transfers between your own accounts have no budget'),
   limit: rupees,
 });
 

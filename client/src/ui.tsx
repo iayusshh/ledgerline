@@ -31,10 +31,13 @@ export function Brand() {
   return <span className="brand"><BrandMark />Ledgerline</span>;
 }
 
+// Categories without their own render reuse the closest one.
+const SHARED_ART: Partial<Record<Category, string>> = { 'Card repayment': 'bills', 'Self transfer': 'transfers' };
+
 export function CategoryArt({ category, size = 44 }: { category: Category; size?: number }) {
   return (
     <span className="cat-art" style={{ width: size, height: size }}>
-      <img src={`/art/${category.toLowerCase()}.webp`} alt="" width={size} height={size} loading="lazy" decoding="async" />
+      <img src={`/art/${SHARED_ART[category] ?? category.toLowerCase()}.webp`} alt="" width={size} height={size} loading="lazy" decoding="async" />
     </span>
   );
 }

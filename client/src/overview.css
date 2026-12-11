@@ -36,6 +36,7 @@
 }
 .overview-received dt { color: var(--muted); font-size: .84rem; }
 .overview-received dd { margin: 0; color: var(--credit); font-size: 1.15rem; }
+.overview-repaid dd { color: var(--ink); }
 
 .overview-spend { position: relative; display: grid; align-content: start; gap: 10px; }
 .overview-spend h2 { color: var(--muted); font-size: .84rem; font-weight: 550; }

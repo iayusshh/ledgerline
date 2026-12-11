@@ -1,5 +1,5 @@
 import { Types } from 'mongoose';
-import type { BudgetProgress, Category, MonthSummary, Mode, RecurringItem } from '@ledgerline/shared';
+import { OUTSIDE_TOTALS, type BudgetProgress, type Category, type MonthSummary, type Mode, type RecurringItem } from '@ledgerline/shared';
 import { Budget } from '../models/budget.ts';
 import { Transaction } from '../models/transaction.ts';
 
@@ -28,19 +28,27 @@ export async function monthSummary(userId: string, month: string): Promise<Month
     { $match: { userId: uid, occurredAt: { $gte: start, $lt: end } } },
     {
       $facet: {
-        totals: [{ $group: { _id: '$direction', paise: { $sum: '$amountPaise' } } }],
+        repaid: [
+          { $match: { direction: 'debit', category: 'Card repayment' } },
+          { $group: { _id: null, paise: { $sum: '$amountPaise' } } },
+        ],
+        // Everything below counts spending and income only, not money moved between own accounts.
+        totals: [
+          { $match: { category: { $nin: OUTSIDE_TOTALS } } },
+          { $group: { _id: '$direction', paise: { $sum: '$amountPaise' } } },
+        ],
         byCategory: [
-          { $match: { direction: 'debit' } },
+          { $match: { direction: 'debit', category: { $nin: OUTSIDE_TOTALS } } },
           { $group: { _id: '$category', paise: { $sum: '$amountPaise' } } },
           { $sort: { paise: -1 } },
         ],
         byMode: [
-          { $match: { direction: 'debit' } },
+          { $match: { direction: 'debit', category: { $nin: OUTSIDE_TOTALS } } },
           { $group: { _id: '$mode', paise: { $sum: '$amountPaise' } } },
           { $sort: { paise: -1 } },
         ],
         daily: [
-          { $match: { direction: 'debit' } },
+          { $match: { direction: 'debit', category: { $nin: OUTSIDE_TOTALS } } },
           {
             $group: {
               _id: { $dateToString: { format: '%Y-%m-%d', date: '$occurredAt', timezone: IST } },
@@ -53,7 +61,7 @@ export async function monthSummary(userId: string, month: string): Promise<Month
     },
   ]);
   const [prev] = await Transaction.aggregate([
-    { $match: { userId: uid, direction: 'debit', occurredAt: { $gte: prevStart, $lt: start } } },
+    { $match: { userId: uid, direction: 'debit', category: { $nin: OUTSIDE_TOTALS }, occurredAt: { $gte: prevStart, $lt: start } } },
     { $group: { _id: null, paise: { $sum: '$amountPaise' } } },
   ]);
 
@@ -71,6 +79,7 @@ export async function monthSummary(userId: string, month: string): Promise<Month
     month,
     spentPaise: total('debit'),
     receivedPaise: total('credit'),
+    repaidPaise: facets.repaid[0]?.paise ?? 0,
     previousSpentPaise: prev?.paise ?? 0,
     byCategory,
     byMode: facets.byMode.map((r: { _id: Mode; paise: number }) => ({ mode: r._id, paise: r.paise })),
@@ -133,7 +142,7 @@ export function detectRecurring(payments: Payment[], now = new Date()): Recurrin
 export async function recurringFor(userId: string): Promise<RecurringItem[]> {
   const since = new Date(Date.now() - 180 * DAY_MS);
   const payments = await Transaction.find(
-    { userId, direction: 'debit', occurredAt: { $gte: since } },
+    { userId, direction: 'debit', category: { $ne: 'Self transfer' }, occurredAt: { $gte: since } },
     { merchant: 1, merchantKey: 1, amountPaise: 1, occurredAt: 1, category: 1 },
   ).lean();
   return detectRecurring(payments);
