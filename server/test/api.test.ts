@@ -86,6 +86,14 @@ describe('imports and de-duplication', () => {
     expect(list).toHaveLength(1);
   });
 
+  it('stores the balance after the payment, and a merge keeps it when the newer source has none', async () => {
+    const h = await signUp();
+    const first = await request(app).post('/api/imports/text').set(h).send({ text: GPAY_RECEIPT });
+    expect(first.body.results[0].transaction.balancePaise).toBeNull();
+    const email = await request(app).post('/api/imports/text').set(h).send({ text: `${HDFC_UPI} Avl bal: INR 5,588.00` });
+    expect(email.body.results[0]).toMatchObject({ outcome: 'merged', transaction: { amountPaise: 41200, balancePaise: 558800 } });
+  });
+
   it('keeps one row when the same UTR is imported concurrently', async () => {
     const h = await signUp();
     await Promise.all([

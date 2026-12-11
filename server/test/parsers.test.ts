@@ -146,6 +146,25 @@ describe('parseAlert: real-world templates', () => {
     expect(r.ok && r.alert.amountPaise).toBe(50000);
   });
 
+  it.each([
+    ['HDFC NEFT credit', 'Update! INR 1.00 deposited in HDFC Bank A/c XX1234 on 30-MAR-26 for NEFT Cr-CITI0100000-ACME CORP-RAHUL-CITIN99999999999.Avl bal INR 8.00.', 800],
+    ['ICICI NEFT credit', 'ICICI Bank Account XX378 credited:Rs. 6,000.00 on 24-Jun-26. Info NEFT-FDRLM4175907234-MEERA NAIR. Available Balance is Rs. 16,079.44.', 1607944],
+    ['ICICI ATM', 'ICICI Bank Acc XX921 debited Rs. 10,000.00 on 20-Jan-26 NFS*CASH WDL*. Avb Bal Rs. 3,943.84.', 394384],
+    ['SBI debit card', 'Dear Customer, transaction number 1234 for Rs.383.00 by SBI Debit Card 1234 done at DMART AVENUE on 13Sep25 at 21:38:26. Your updated available balance is Rs.5,000.00.', 500000],
+    ['SBI transfer', 'Dear Customer, Your A/C XXXXX1234 Credited INR 85,000.00 on 01/10/26 -Deposit by transfer from ACME TECHNOLOGIES. Avl Bal INR 3,77,400.00-SBI', 37740000],
+    ['IDFC UPI', 'Your A/c XX1234 debited by Rs. 1,172.06 on 15/01/26; REDBUS credited. RRN 534612345678. Available balance Rs. 9,134.15.', 913415],
+    ['IDFC NEFT, "New balance … CR"', 'Your A/C XXXXXXX1234 has been credited with INR 32,729.33 on 21-10-2026 17:02:09 vide NEFT payment reference CMS2942643026507 received from GLOBEX LTD . New balance is INR 503,881.33CR', 50388133],
+    ['SBI, bare amount then balance', 'Dear UPI user A/C X1234 debited by 450.0 on date 02Dec26 trf to SWIGGY Refno 534212345678. Avl Bal Rs 1,550.00', 155000],
+    ['ICICI card email: credit limit is not a balance', 'Your ICICI Bank Credit Card XX1234 has been used for a transaction of INR 37,152.00 on Oct 14, 2026 at 06:52:42. Info: CROMA RETAIL. The Available Credit Limit on your card is INR 1,20,000.00.', null],
+    ['ICICI card SMS: Avl Limit is not a balance', 'INR 500.00 spent using ICICI Bank Card XX1234 on 06-Sep-25 on Swiggy. Avl Limit: INR 1,50,000.00.', null],
+    ['balance printed before the transaction', 'Available balance in A/c XX1234 is INR 12,000.00. INR 500.00 debited on 10-12-26 towards NAMMA METRO.', null],
+    ['card outstanding is not a balance', 'Rs.259.00 spent on your SBI Credit Card ending with 1234 at ZOMATO on 15Jan26. Total outstanding balance is Rs 5,259.00.', null],
+    ['no balance', 'Rs.259.00 spent on your SBI Credit Card ending with 1234 at ZOMATO on 15Jan26.', null],
+  ])('balance after the transaction: %s', (_name, text, balancePaise) => {
+    const r = parseAlert(text);
+    expect(r.ok && r.alert.balancePaise).toBe(balancePaise);
+  });
+
   it('never takes a payee name from boilerplate sentences', () => {
     for (const text of [
       'We wish to inform you that Rs 7,817.97 has been debited from your A/c no. XX8541 on 11-10-26.',

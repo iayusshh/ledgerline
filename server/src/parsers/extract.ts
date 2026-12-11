@@ -16,6 +16,7 @@ export interface ParsedAlert {
   accountLast4: string | null;
   counterpartyLast4: string | null; // the other side's masked account, when the alert names one
   utr: string | null;
+  balancePaise: number | null; // the account's balance printed after the transaction ("Avl Bal")
 }
 
 const IST_OFFSET_MS = 330 * 60 * 1000;
@@ -47,19 +48,40 @@ const MONEY = /(?:₹|\brs\.?|\binr|[%?=])\s?([0-9][0-9,]*(?:\.[0-9]{1,2})?)/gi;
 // A balance/limit keyword earlier in the same sentence: "Avl Bal Rs 12,000", "balance in A/c XX1234 is INR 12,000"
 const BALANCE_CONTEXT = /\b(bal(ance)?|limit|lmt|avl|avb|available|outstanding|due)\b[^.;]{0,30}$/i;
 
-export function extractAmount(text: string): number | null {
+/** The transaction amount and where it ends in the text (a balance is only read after it). */
+function findAmount(text: string): { paise: number; end: number } | null {
   for (const m of text.matchAll(MONEY)) {
     const before = text.slice(Math.max(0, m.index - 40), m.index);
     if (BALANCE_CONTEXT.test(before)) continue; // "Avl Bal Rs 12,000" is not the transaction
     const paise = toPaise(m[1]);
-    if (paise) return paise;
+    if (paise) return { paise, end: m.index + m[0].length };
   }
   // SBI UPI alerts omit the currency: "A/C X1234 debited by 412.0 on date 10Dec26"
-  const bare = text.match(/(?:debited|credited|spent|sent|paid|received)\s+(?:by|for|of|with)?\s*([0-9][0-9,]*\.[0-9]{1,2})\b/i);
-  if (bare) return toPaise(bare[1]);
   // OCR can drop a large "₹" glyph entirely, leaving the receipt's "Amount" label over a bare number (Paytm)
-  const labelled = text.match(/\bamount\s*:?\s*\n?\s*([0-9][0-9,]*(?:\.[0-9]{1,2})?)(?![\d,])/i);
-  return labelled ? toPaise(labelled[1]) : null;
+  const m =
+    text.match(/(?:debited|credited|spent|sent|paid|received)\s+(?:by|for|of|with)?\s*([0-9][0-9,]*\.[0-9]{1,2})\b/i) ??
+    text.match(/\bamount\s*:?\s*\n?\s*([0-9][0-9,]*(?:\.[0-9]{1,2})?)(?![\d,])/i);
+  const paise = m && toPaise(m[1]);
+  return paise ? { paise, end: m.index! + m[0].length } : null;
+}
+
+export function extractAmount(text: string): number | null {
+  return findAmount(text)?.paise ?? null;
+}
+
+// "Avl Bal", "Available balance is", "New balance is" in the same sentence, right before the figure.
+// A card's limit or outstanding is not an account balance.
+const BALANCE_LABEL = /\b(bal|balance)\b[^.;]{0,30}$/i;
+const NOT_BALANCE = /\b(limit|lmt|outstanding|due)\b/i;
+
+/** The account balance printed after the transaction amount ("… debited. Avl Bal Rs 1,550"). */
+export function extractBalance(text: string, after: number): number | null {
+  for (const m of text.matchAll(MONEY)) {
+    if (m.index < after) continue;
+    const sentence = text.slice(Math.max(0, m.index - 40), m.index).split(/[.;]\s/).pop()!;
+    if (BALANCE_LABEL.test(sentence) && !NOT_BALANCE.test(sentence)) return toPaise(m[1]);
+  }
+  return null;
 }
 
 const DEBIT_WORDS = /\b(debited|debit|spent|sent|paid|withdrawn|used|using your|done at|completed|purchase|charged|transferred to|payment of)\b/i;
@@ -269,8 +291,8 @@ export function parseAlert(rawText: string, sender = ''): ParseResult {
   if (NOT_A_PAYMENT.test(text)) {
     return { ok: false, reason: 'Looks like an OTP, reminder or declined payment, not a completed transaction' };
   }
-  const amountPaise = extractAmount(text);
-  if (!amountPaise) return { ok: false, reason: "Couldn't find an amount. Is this a transaction alert?" };
+  const amount = findAmount(text);
+  if (!amount) return { ok: false, reason: "Couldn't find an amount. Is this a transaction alert?" };
   const direction = extractDirection(text);
   if (!direction) return { ok: false, reason: "Couldn't tell if money went out or came in" };
   const utr = extractUtr(text);
@@ -279,7 +301,7 @@ export function parseAlert(rawText: string, sender = ''): ParseResult {
   return {
     ok: true,
     alert: {
-      amountPaise,
+      amountPaise: amount.paise,
       direction,
       mode,
       merchant: mode === 'atm' ? 'ATM withdrawal' : extractMerchant(text),
@@ -288,6 +310,7 @@ export function parseAlert(rawText: string, sender = ''): ParseResult {
       accountLast4: extractLast4(text),
       counterpartyLast4: extractCounterpartyLast4(text, direction),
       utr,
+      balancePaise: extractBalance(text, amount.end),
     },
   };
 }
