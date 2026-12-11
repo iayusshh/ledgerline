@@ -4,6 +4,7 @@ import helmet from 'helmet';
 import type { Env } from './config/env.ts';
 import { errorHandler, HttpError } from './lib/errors.ts';
 import { requireAuth } from './middleware/auth.ts';
+import { accountsRouter } from './routes/accounts.ts';
 import { authRouter } from './routes/auth.ts';
 import { gmailRouter } from './routes/gmail.ts';
 import type { GmailConfig } from './services/gmail.ts';
@@ -47,6 +48,7 @@ export function createApp(env: AppEnv) {
   app.use('/api/imports', auth, importsRouter());
   app.use('/api/rules', auth, rulesRouter());
   app.use('/api/gmail', auth, gmailRouter(gmail, env.JWT_SECRET));
+  app.use('/api/accounts', auth, accountsRouter());
   app.use('/api', auth, insightsRouter());
 
   app.use((_req, _res) => {
