@@ -117,3 +117,8 @@ into feat/v2 and audit (tests + live browser run) before the next wave. Append a
   `feat/v2-accounts` (CardStatement + statement parser + Accounts dock tab with balances and cards).
 - Shared files several chunks touch: shared/index.ts (TransactionDTO), server/src/models/transaction.ts (+toDTO).
   Add only your own fields, in the order given in research-v2.md "Data model", so merges stay mechanical.
+- 2026-12-12 feat/v2-autosync: AUTO_SYNC_MS (3 h) in shared; syncDueLinks(cfg, now) in services/gmail.ts syncs due links
+  one at a time (awaits each, skips running, logs and continues on errors; expired links are deleted by their sync),
+  started from index.ts (1 min after boot, then every 3 h, unref'd, only when Gmail is configured). Client:
+  autoSyncGmail() in api.ts once per load+token from SessionLayout, silent, polls to the end then refreshes the ledger.
+  4 new tests (120 total), typecheck + client build green. Not verified against a real Google account.

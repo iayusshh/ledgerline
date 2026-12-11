@@ -2,18 +2,22 @@ import { MongoMemoryServer } from 'mongodb-memory-server';
 import mongoose from 'mongoose';
 import request from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createApp } from '../src/app.ts';
+import { AUTO_SYNC_MS } from '@ledgerline/shared';
+import { createApp, gmailConfig } from '../src/app.ts';
 import { GmailLink } from '../src/models/gmailLink.ts';
 import { Transaction } from '../src/models/transaction.ts';
+import { syncDueLinks, syncProgress } from '../src/services/gmail.ts';
 
 // Google is faked at the fetch boundary: token endpoint, Gmail profile/list/get and revoke.
 const base = { JWT_SECRET: 'x'.repeat(32), CLIENT_ORIGIN: 'http://localhost:5173', NODE_ENV: 'test' as const };
-const app = createApp({
+const configured = {
   ...base,
   GOOGLE_CLIENT_ID: 'client-id',
   GOOGLE_CLIENT_SECRET: 'client-secret',
   GMAIL_TOKEN_KEY: Buffer.alloc(32, 7).toString('base64'),
-});
+};
+const app = createApp(configured);
+const cfg = gmailConfig(configured)!;
 const unconfigured = createApp(base);
 
 const eml = (subject: string, date: string, body: string, from = 'HDFC Bank InstaAlerts <alerts@hdfcbank.net>') =>
@@ -39,7 +43,7 @@ const MESSAGES: Record<string, { raw: string; internalDate: string }> = {
   m2: { raw: Buffer.from(OTP_MAIL).toString('base64url'), internalDate: String(Date.parse('2026-12-11T03:30:00Z')) },
 };
 
-let google: { refreshFails: boolean; queries: string[]; revoked: string[]; rateLimited: number };
+let google: { refreshFails: boolean; refreshes: number; queries: string[]; revoked: string[]; rateLimited: number };
 const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
 
 const fakeFetch = vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
@@ -49,6 +53,7 @@ const fakeFetch = vi.fn(async (input: string | URL | Request, init?: RequestInit
     if (form.get('grant_type') === 'authorization_code') {
       return form.get('code') === 'good-code' ? json(200, { access_token: 'at', refresh_token: 'rt-secret' }) : json(400, { error: 'invalid_grant' });
     }
+    google.refreshes += 1;
     return google.refreshFails ? json(400, { error: 'invalid_grant' }) : json(200, { access_token: 'at' });
   }
   if (url.href.startsWith('https://oauth2.googleapis.com/revoke')) {
@@ -82,7 +87,7 @@ afterAll(async () => {
   await mem.stop();
 });
 beforeEach(async () => {
-  google = { refreshFails: false, queries: [], revoked: [], rateLimited: 0 };
+  google = { refreshFails: false, refreshes: 0, queries: [], revoked: [], rateLimited: 0 };
   await Promise.all(Object.values(mongoose.connection.collections).map((c) => c.deleteMany({})));
 });
 
@@ -240,5 +245,65 @@ describe('gmail linking', () => {
     expect(await GmailLink.countDocuments()).toBe(0);
     expect(await Transaction.countDocuments()).toBe(1);
     expect((await request(app).post('/api/gmail/sync').set(h)).status).toBe(409);
+  });
+});
+
+describe('scheduled gmail sync', () => {
+  const hoursAgo = (h: number) => new Date(Date.now() - h * 3_600_000);
+
+  it('syncs a link whose last sync is older than the interval, and skips a fresh one', async () => {
+    expect(AUTO_SYNC_MS).toBe(3 * 3_600_000);
+    const h = await signUp();
+    await connectGmail(h);
+    await GmailLink.updateMany({}, { lastSyncedAt: hoursAgo(1) });
+    await syncDueLinks(cfg);
+    expect(google.refreshes).toBe(0);
+
+    await GmailLink.updateMany({}, { lastSyncedAt: hoursAgo(4) });
+    await syncDueLinks(cfg); // resolves once the sync has finished
+    expect(google.queries).toHaveLength(1);
+    expect(await Transaction.countDocuments()).toBe(1);
+    const link = await GmailLink.findOne().lean();
+    expect(Date.now() - link!.lastSyncedAt!.getTime()).toBeLessThan(60_000);
+  });
+
+  it("leaves a sync the user already started alone", async () => {
+    const h = await signUp();
+    await connectGmail(h);
+    google.rateLimited = 1; // keeps the user's sync busy for half a second
+    expect((await request(app).post('/api/gmail/sync').set(h)).status).toBe(202);
+    const userId = String((await GmailLink.findOne().lean())!.userId);
+    await syncDueLinks(cfg);
+    expect(syncProgress(userId)?.running).toBe(true); // returned without waiting on it
+    await syncAndWait(h);
+    expect(google.queries).toHaveLength(1);
+  });
+
+  it("keeps going after one user's sync fails", async () => {
+    const asha = await signUp();
+    const ravi = await signUp('ravi@example.com');
+    await connectGmail(asha);
+    await connectGmail(ravi);
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const exists = vi.spyOn(GmailLink, 'exists').mockRejectedValueOnce(new Error('db down'));
+    await syncDueLinks(cfg);
+    expect(error).toHaveBeenCalledWith('Scheduled Gmail sync failed', expect.any(String), expect.any(Error));
+    exists.mockRestore();
+    error.mockRestore();
+    const links = await GmailLink.find().sort({ _id: 1 }).lean();
+    expect(links.map((l) => l.lastSyncedAt !== null)).toEqual([false, true]);
+  });
+
+  it('does not retry a link whose access expired', async () => {
+    const h = await signUp();
+    await connectGmail(h);
+    google.refreshFails = true;
+    await syncDueLinks(cfg);
+    expect(google.refreshes).toBe(1);
+    expect((await request(app).get('/api/gmail').set(h)).body).toMatchObject({
+      connected: false, sync: { error: 'Gmail access has expired. Connect Gmail again.' },
+    });
+    await syncDueLinks(cfg);
+    expect(google.refreshes).toBe(1);
   });
 });

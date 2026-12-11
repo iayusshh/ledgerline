@@ -1,9 +1,22 @@
-import { createApp } from './app.ts';
+import { AUTO_SYNC_MS } from '@ledgerline/shared';
+import { createApp, gmailConfig } from './app.ts';
 import { loadEnv } from './config/env.ts';
 import { connectDb } from './db.ts';
+import { syncDueLinks } from './services/gmail.ts';
 
 const env = loadEnv();
 await connectDb(env.MONGODB_URI);
 createApp(env).listen(env.PORT, () => {
   console.log(`Ledgerline API listening on :${env.PORT}`);
 });
+
+// Background Gmail sync. Tests never load this file; they call syncDueLinks directly. A host that sleeps
+// (Render free) only runs the timer while awake, so the web app also syncs on open.
+const gmail = gmailConfig(env);
+if (gmail) {
+  const tick = () => {
+    syncDueLinks(gmail).catch((err) => console.error('Scheduled Gmail sync failed', err));
+  };
+  setTimeout(tick, 60_000).unref();
+  setInterval(tick, AUTO_SYNC_MS).unref();
+}
