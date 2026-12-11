@@ -5,7 +5,7 @@ import {
   Inbox, LoaderCircle, Mail, MailSearch, Upload, X,
 } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
-import type { ImportOutcome, ImportResult } from '@ledgerline/shared';
+import type { GmailSync, ImportOutcome, ImportResult } from '@ledgerline/shared';
 import { errorMessage, useImport } from './api';
 import { dayKey, money } from './format';
 import { GmailImport, isGoogleRedirect } from './GmailImport';
@@ -171,31 +171,38 @@ function UploadField({
 }
 
 // A Gmail sync can return hundreds of rows, so it shows counts and only the emails that failed.
-function countLine(results: ImportResult[]) {
-  const count = (outcome: ImportOutcome) => results.filter((result) => result.outcome === outcome).length;
-  return [
-    `${count('created')} new`,
-    `${count('merged')} merged`,
-    `${count('duplicate')} already imported`,
-    `${count('failed')} couldn’t read`,
-  ].join(' · ');
+const countLine = (counts: Record<ImportOutcome, number>) => [
+  `${counts.created} new`,
+  `${counts.merged} merged`,
+  `${counts.duplicate} already imported`,
+  `${counts.failed} couldn’t read`,
+].join(' · ');
+
+function tally(results: ImportResult[]) {
+  const counts = { created: 0, merged: 0, duplicate: 0, failed: 0 };
+  for (const { outcome } of results) counts[outcome] += 1;
+  return counts;
 }
 
-function ImportReceipt({ results, month, compact }: { results: ImportResult[]; month: string; compact: boolean }) {
+function ImportReceipt({ results, month, gmail }: { results: ImportResult[]; month: string; gmail: GmailSync | null }) {
   const firstTransaction = results.find((result) => result.transaction)?.transaction;
   const ledgerMonth = firstTransaction ? dayKey(firstTransaction.occurredAt).slice(0, 7) : month;
-  const processed = results.filter((result) => result.outcome !== 'failed').length;
-  const created = results.filter((result) => result.outcome === 'created' || result.outcome === 'merged').length;
-  const shown = compact ? results.filter((result) => result.outcome === 'failed') : results;
+  const counts = gmail?.counts ?? tally(results);
+  const total = counts.created + counts.merged + counts.duplicate + counts.failed;
+  const processed = total - counts.failed;
+  const created = counts.created + counts.merged;
+  // A Gmail sync can cover hundreds of emails, so it lists only the ones that couldn't be read.
+  const shown: ImportResult[] = gmail
+    ? gmail.failed.map(({ name, message }) => ({ name, message, outcome: 'failed' }))
+    : results;
 
   return (
     <section className="import-receipt card" aria-labelledby="import-receipt-title">
       <h2 className="panel-title" id="import-receipt-title">Import results</h2>
       <p className="sr-only" role="status">
-        {results.length > 0 &&
-          `Import complete. ${processed} of ${results.length} ${results.length === 1 ? 'item' : 'items'} processed.`}
+        {total > 0 && `Import complete. ${processed} of ${total} ${total === 1 ? 'item' : 'items'} processed.`}
       </p>
-      {results.length === 0 ? (
+      {total === 0 ? (
         <div className="import-receipt-empty">
           <Inbox size={24} aria-hidden="true" />
           <p>New entries, matches and anything that needs a second look show up here.</p>
@@ -214,10 +221,10 @@ function ImportReceipt({ results, month, compact }: { results: ImportResult[]; m
               transition={{ type: 'spring', stiffness: 260, damping: 14 }}
             />
           )}
-          {compact ? (
-            <p className="import-receipt-count">{countLine(results)}</p>
+          {gmail ? (
+            <p className="import-receipt-count">{countLine(counts)}</p>
           ) : (
-            <p className="import-receipt-count"><strong className="amount">{processed}</strong> of {results.length} processed</p>
+            <p className="import-receipt-count"><strong className="amount">{processed}</strong> of {total} processed</p>
           )}
           <ul className="import-results">
             {shown.map(({ name, outcome, message, transaction }, index) => {
@@ -263,7 +270,7 @@ export function Import() {
   const [queued, setQueued] = useState<Record<UploadMode, File[]>>({ emails: [], screenshots: [] });
   const [fileError, setFileError] = useState('');
   const [results, setResults] = useState<ImportResult[]>([]);
-  const [fromGmail, setFromGmail] = useState(false);
+  const [gmailSync, setGmailSync] = useState<GmailSync | null>(null);
   const upload = useImport();
   const pending = upload.isPending;
 
@@ -277,7 +284,7 @@ export function Import() {
         const failed = entries.filter(({ outcome }) => outcome === 'failed').length;
         haptic(failed === entries.length ? 'error' : failed ? 'warn' : 'success');
         setResults(entries);
-        setFromGmail(false);
+        setGmailSync(null);
         if (mode !== 'text') setQueued((previous) => ({ ...previous, [mode]: [] }));
         setFileError('');
       },
@@ -321,7 +328,7 @@ export function Import() {
         {mode === 'gmail' ? (
           <div className="import-form card">
             <motion.div className="import-pane" initial={{ opacity: 0, x: 16 }} animate={{ opacity: 1, x: 0 }} transition={spring}>
-              <GmailImport onSynced={(sync) => { setResults(sync.results); setFromGmail(true); }} />
+              <GmailImport onSynced={(sync) => { setResults([]); setGmailSync(sync); }} />
             </motion.div>
           </div>
         ) : (
@@ -406,7 +413,7 @@ export function Import() {
           <p className="import-privacy muted">Ledgerline stores the extracted transaction details. Raw alerts and images are discarded.</p>
         </form>
         )}
-        <ImportReceipt results={results} month={month} compact={fromGmail} />
+        <ImportReceipt results={results} month={month} gmail={gmailSync} />
       </div>
     </>
   );

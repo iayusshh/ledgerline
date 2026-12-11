@@ -105,9 +105,16 @@ export interface GmailStatus {
   connected: boolean;
   email: string | null;
   lastSyncedAt: string | null; // ISO
+  sync: GmailSync | null; // the running or most recent sync since the server started
 }
 
-export interface GmailSyncResult {
-  results: ImportResult[];
-  remaining: number; // matching emails left for the next sync (each sync is capped)
+// A sync runs in the background; the client polls GET /api/gmail for this.
+export interface GmailSync {
+  running: boolean;
+  total: number | null; // null while Gmail is still being searched
+  done: number;
+  counts: Record<ImportOutcome, number>;
+  failed: { name: string; message: string }[]; // capped list of emails that couldn't be read
+  error: string | null; // why the sync stopped early
+  finishedAt: string | null; // ISO
 }

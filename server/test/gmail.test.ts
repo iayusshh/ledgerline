@@ -79,6 +79,18 @@ async function signUp(email = 'asha@example.com') {
   return { Authorization: `Bearer ${res.body.token}` };
 }
 
+// Starts a sync and polls the status until it finishes, like the web app does.
+async function syncAndWait(h: Record<string, string>, body: object = {}) {
+  const start = await request(app).post('/api/gmail/sync').set(h).send(body);
+  if (start.status !== 202) return start.body;
+  for (let i = 0; i < 100; i++) {
+    const status = await request(app).get('/api/gmail').set(h);
+    if (!status.body.sync?.running) return status.body.sync;
+    await new Promise((resolve) => setTimeout(resolve, 20));
+  }
+  throw new Error('sync did not finish');
+}
+
 async function connectGmail(h: Record<string, string>) {
   const start = await request(app).post('/api/gmail/connect').set(h);
   const consent = new URL(start.body.url);
@@ -94,7 +106,7 @@ describe('gmail linking', () => {
     const res = await request(unconfigured).post('/api/auth/register').send({ name: 'A', email: 'a@example.com', password: 'correct-horse' });
     const h = { Authorization: `Bearer ${res.body.token}` };
     expect((await request(unconfigured).get('/api/gmail').set(h)).body).toEqual({
-      configured: false, connected: false, email: null, lastSyncedAt: null,
+      configured: false, connected: false, email: null, lastSyncedAt: null, sync: null,
     });
     expect((await request(unconfigured).post('/api/gmail/connect').set(h)).status).toBe(503);
   });
@@ -128,47 +140,63 @@ describe('gmail linking', () => {
     const h = await signUp();
     await connectGmail(h);
 
-    const first = await request(app).post('/api/gmail/sync').set(h);
-    expect(first.status).toBe(200);
-    expect(first.body.remaining).toBe(0);
-    expect(first.body.results.map((r: { outcome: string }) => r.outcome)).toEqual(['created', 'failed']);
-    expect(first.body.results[0]).toMatchObject({
-      name: 'You have done a UPI txn. Check details!',
-      transaction: { amountPaise: 41200, merchant: 'Swiggy', bank: 'HDFC Bank', utr: '434512345678', sources: ['email'] },
+    const first = await syncAndWait(h);
+    expect(first).toMatchObject({
+      running: false, total: 2, done: 2, error: null,
+      counts: { created: 1, merged: 0, duplicate: 0, failed: 1 },
+      failed: [{ name: 'OTP for your transaction' }],
     });
+    const [tx] = (await Transaction.find().lean());
+    expect(tx).toMatchObject({ amountPaise: 41200, merchant: 'Swiggy', bank: 'HDFC Bank', utr: '434512345678' });
     expect(google.queries[0]).toMatch(/^from:\(hdfcbank\.net OR .*\) \{debited .*\} smaller:1M after:\d+$/);
     const firstAfter = Number(google.queries[0].match(/after:(\d+)/)![1]);
     expect(Date.now() / 1000 - firstAfter).toBeGreaterThan(89 * 86_400);
 
-    const second = await request(app).post('/api/gmail/sync').set(h);
+    const second = await syncAndWait(h);
     expect(google.queries[1]).toContain(`after:${Math.floor(Number(MESSAGES.m2.internalDate) / 1000)}`);
-    expect(second.body.results[0].outcome).toBe('duplicate');
+    expect(second.counts.duplicate).toBe(1);
     expect((await request(app).get('/api/gmail').set(h)).body.lastSyncedAt).not.toBeNull();
+
+    // rescan goes back to the 90-day window
+    await syncAndWait(h, { rescan: true });
+    expect(Number(google.queries[2].match(/after:(\d+)/)![1])).toBeLessThan(firstAfter + 60);
   });
 
   it('treats an uploaded .eml and the same email from Gmail as one import', async () => {
     const h = await signUp();
     await request(app).post('/api/imports/emails').set(h).attach('files', Buffer.from(UPI_ALERT), 'alert.eml');
     await connectGmail(h);
-    const sync = await request(app).post('/api/gmail/sync').set(h);
-    expect(sync.body.results[0].outcome).toBe('duplicate');
+    const sync = await syncAndWait(h);
+    expect(sync.counts).toMatchObject({ created: 0, duplicate: 1 });
     expect(await Transaction.countDocuments()).toBe(1);
+  });
+
+  it('returns the running sync instead of starting a second one', async () => {
+    const h = await signUp();
+    await connectGmail(h);
+    const [a, b] = await Promise.all([
+      request(app).post('/api/gmail/sync').set(h),
+      request(app).post('/api/gmail/sync').set(h),
+    ]);
+    expect([a.status, b.status]).toEqual([202, 202]);
+    await syncAndWait(h);
+    expect(await Transaction.countDocuments()).toBe(1);
+    expect(google.queries).toHaveLength(1);
   });
 
   it('drops the link and asks to reconnect when Google rejects the refresh token', async () => {
     const h = await signUp();
     await connectGmail(h);
     google.refreshFails = true;
-    const res = await request(app).post('/api/gmail/sync').set(h);
-    expect(res.status).toBe(409);
-    expect(res.body.error).toBe('Gmail access has expired. Connect Gmail again.');
+    const sync = await syncAndWait(h);
+    expect(sync.error).toBe('Gmail access has expired. Connect Gmail again.');
     expect((await request(app).get('/api/gmail').set(h)).body.connected).toBe(false);
   });
 
   it('disconnects by revoking the token and keeps imported transactions', async () => {
     const h = await signUp();
     await connectGmail(h);
-    await request(app).post('/api/gmail/sync').set(h);
+    await syncAndWait(h);
     expect((await request(app).delete('/api/gmail').set(h)).status).toBe(204);
     expect(google.revoked).toEqual(['rt-secret']);
     expect(await GmailLink.countDocuments()).toBe(0);

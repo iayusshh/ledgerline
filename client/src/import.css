@@ -108,3 +108,10 @@
 .gmail-account > div { display: flex; justify-content: space-between; gap: 12px; padding: 12px 14px; border-radius: 16px; background: var(--raised); font-size: .9rem; }
 .gmail-account dt { color: var(--muted); }
 .gmail-account dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; text-align: right; }
+.gmail-progress { display: grid; gap: 8px; }
+.gmail-progress-track { height: 10px; border-radius: 999px; background: var(--raised); overflow: hidden; }
+.gmail-progress-track > span { display: block; height: 100%; border-radius: inherit; background: var(--lime); box-shadow: inset 0 0 0 1.5px var(--lime-edge); transition: width 400ms ease; }
+.gmail-progress-track[data-indeterminate] > span { width: 30%; animation: gmail-sweep 1.2s ease-in-out infinite; }
+.gmail-progress-label { display: inline-flex; align-items: center; gap: 8px; font-size: .88rem; font-variant-numeric: tabular-nums; }
+@keyframes gmail-sweep { from { transform: translateX(-100%); } to { transform: translateX(340%); } }
+@media (prefers-reduced-motion: reduce) { .gmail-progress-track[data-indeterminate] > span { animation: none; width: 100%; opacity: .4; } }
