@@ -135,3 +135,17 @@ to retry; a failed import stores nothing, so the retry isn't counted as a duplic
 
 **Does a split change the card cycle or "Repaid to cards"?** No. The card was charged the full amount; splits only
 change *your spending*. Card cycle totals use `amountPaise`.
+
+## As built (2026-12-12): where the code differs from the plan above
+- **Gulf currencies:** the ECB (and so Frankfurter) has no AED, SAR, QAR, OMR or BHD. They're pegged to the dollar, so
+  `services/fx.ts` converts them through the day's USD rate divided by the peg.
+- **SMS split:** a line counts as a complete alert when it has a rupee *or* foreign amount and a direction word; blank
+  lines between SMS are fine. One non-alert line keeps the chunk whole (emails stay intact).
+- **All time totals:** `GET /transactions` returns at most 500 rows, plus `count` and `spentPaise` computed over every
+  match, so the All time line is right past 500 entries.
+- **Trends** returns `categories` (spending categories in the window) alongside `months`, for the chip row.
+- **Gmail query:** statement emails carry their PDF and exceed 1 MB (ICICI ~2.2 MB, SBI Card ~1.5 MB), so
+  `subject:statement` is exempt from `smaller:1M`. Sync still downloads `format=raw`; attachment bytes are parsed in
+  memory and dropped, only filenames are used (HDFC's card digits and statement date).
+- **Card mode:** a bare "Card" alert with "spent" or "Avl Limit" is read as a credit card.
+- **Dates:** `extractDate` now reads full month names ("December 20, 2026"), needed for ICICI statements.

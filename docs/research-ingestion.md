@@ -59,7 +59,8 @@ separate marketing addresses, which the Gmail sync skips (`docs/research-banks.m
 - PhonePe and Paytm receipt layouts are reconstructed, not verified against real screenshots. Tests cover the expected labels.
 - Kotak alerts were only found as SMS text. Kotak emails are assumed to use the same wording.
 - Axis multi-line SMS formats (fields on separate lines in varying order) are not specifically handled.
-- Foreign-currency card spends (`USD 99.99 spent`) are not converted to INR and are rejected.
+- Foreign-currency card spends (`USD 99.99 spent`) are converted at the ECB rate for that day, without the card's
+  markup, and flagged for review (`docs/research-v2.md`).
 - ICICI credit card emails use a 12-hour time without AM/PM; we take it at face value.
 - A card bill payment shows up as both a bank debit and a card credit. Both are filed as Card repayment and kept out of totals, but they are not paired into one row.
 - Merchant names come from alert text and can be truncated by the bank (Axis cuts them at ~11 characters).
