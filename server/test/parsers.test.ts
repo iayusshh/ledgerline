@@ -251,6 +251,11 @@ describe('splitting a paste into alerts', () => {
     expect(splitPaste(SMS.join('\n'))).toEqual(SMS);
   });
 
+  it('splits a foreign-currency SMS among rupee ones', () => {
+    const usd = 'USD 12.99 spent on your HDFC Bank Credit Card XX9876 at NETFLIX.COM on 05-12-26.';
+    expect(splitPaste([SMS[0], usd, SMS[1]].join('\n'))).toEqual([SMS[0], usd, SMS[1]]);
+  });
+
   it('splits SMS with blank lines between them', () => {
     expect(splitPaste(SMS.slice(0, 3).join('\n\n'))).toEqual(SMS.slice(0, 3));
   });
