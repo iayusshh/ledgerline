@@ -117,3 +117,7 @@ into feat/v2 and audit (tests + live browser run) before the next wave. Append a
   `feat/v2-accounts` (CardStatement + statement parser + Accounts dock tab with balances and cards).
 - Shared files several chunks touch: shared/index.ts (TransactionDTO), server/src/models/transaction.ts (+toDTO).
   Add only your own fields, in the order given in research-v2.md "Data model", so merges stay mechanical.
+- 2026-12-12 feat/v2-splits: `sharePaise` (before `needsReview`), POST/PATCH `share` in ₹ (null clears; debit only, ≥ ₹0.01,
+  ≤ amount; amount edited below a share = 400, no clamping). Share-aware: summary spent, byCategory, byMode, daily,
+  previous month, budget progress, ledger day totals. Unchanged: repaid, received, recurring. CSV `Your share (INR)`.
+  Sheet: Not split / Equally (2–10) / Custom + "Your share ₹X of ₹Y"; row shows "Your share ₹X". 120 tests. Browser not run.
