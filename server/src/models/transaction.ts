@@ -27,6 +27,10 @@ const transactionSchema = new Schema(
     note: { type: String, default: '', maxlength: 500 },
     needsReview: { type: Boolean, default: false },
     balancePaise: { type: Number, default: null }, // the account's "Avl Bal" printed in the alert, after this transaction
+    // A spend in another currency: the original, and the rate (rupees per unit) amountPaise was converted at.
+    foreignCurrency: { type: String, default: null },
+    foreignAmountMinor: { type: Number, default: null },
+    fxRate: { type: Number, default: null },
     sources: { type: [sourceSchema], default: [] },
   },
   { timestamps: true },
@@ -60,6 +64,9 @@ export function toDTO(t: TransactionDoc): TransactionDTO {
     note: t.note,
     needsReview: t.needsReview,
     balancePaise: t.balancePaise ?? null,
+    foreignCurrency: t.foreignCurrency ?? null,
+    foreignAmountMinor: t.foreignAmountMinor ?? null,
+    fxRate: t.fxRate ?? null,
     sources: [...new Set(t.sources.map((s) => s.kind))],
   };
 }

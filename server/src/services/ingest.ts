@@ -1,11 +1,13 @@
 import type { Category, ImportResult, SourceKind } from '@ledgerline/shared';
 import { Transaction, toDTO } from '../models/transaction.ts';
 import { User } from '../models/user.ts';
-import { fallbackMerchant, merchantKey, parseAlert, type ParsedAlert } from '../parsers/extract.ts';
+import { fallbackMerchant, merchantKey, minorDigits, parseAlert, type ParsedAlert } from '../parsers/extract.ts';
 import type { SourceText } from '../parsers/sources.ts';
 import { categorize, isCardRepayment, isOwnName } from './categorize.ts';
+import { inrRate } from './fx.ts';
 
 const DAY_MS = 86_400_000;
+const IST_OFFSET_MS = 330 * 60_000;
 
 // Import pipeline for one source (an email or a screenshot):
 //   1. same content hash already imported          -> "duplicate", nothing written
@@ -24,6 +26,16 @@ export async function ingest(userId: string, name: string, kind: SourceKind, src
   // An alert can't report a payment dated after it was sent: that date is an offer expiry or a due date.
   if (a.occurredAt && a.occurredAt.getTime() > (src.sentAt ?? new Date()).getTime() + DAY_MS) {
     return { name, outcome: 'failed', message: 'Dated after the email was sent, so it looks like an offer or reminder' };
+  }
+
+  // A spend in another currency is converted at that day's reference rate. No rate, nothing stored: the
+  // source hash isn't saved, so trying again later isn't counted as a duplicate.
+  let fxRate: number | null = null;
+  if (a.foreignCurrency && a.foreignAmountMinor) {
+    const day = new Date((a.occurredAt ?? src.sentAt ?? new Date()).getTime() + IST_OFFSET_MS).toISOString().slice(0, 10);
+    fxRate = await inrRate(a.foreignCurrency, day);
+    if (!fxRate) return { name, outcome: 'failed', message: "Couldn't get the exchange rate, try again" };
+    a.amountPaise = Math.max(1, Math.round((a.foreignAmountMinor / 10 ** minorDigits(a.foreignCurrency)) * fxRate * 100));
   }
 
   if (a.utr) {
@@ -58,8 +70,11 @@ export async function ingest(userId: string, name: string, kind: SourceKind, src
       accountLast4: a.accountLast4,
       utr: a.utr,
       // OCR and unusual formats can misread fields; flag what the user should eyeball.
-      needsReview: !named || !occurredAt || (kind === 'screenshot' && !a.utr),
+      needsReview: !named || !occurredAt || (kind === 'screenshot' && !a.utr) || fxRate !== null,
       balancePaise: a.balancePaise,
+      foreignCurrency: a.foreignCurrency,
+      foreignAmountMinor: a.foreignAmountMinor,
+      fxRate,
       sources: [source],
     });
     return { name, outcome: 'created', transaction: toDTO(created) };
