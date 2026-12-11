@@ -6,7 +6,7 @@ import { Transaction } from '../models/transaction.ts';
 const IST = '+05:30';
 const DAY_MS = 86_400_000;
 // Spending counts only your share of a split payment. Shares exist on debits only, so credits sum the full amount.
-const SPENT = { $ifNull: ['$sharePaise', '$amountPaise'] };
+export const SPENT = { $ifNull: ['$sharePaise', '$amountPaise'] };
 
 /** "2026-12" -> [start, end) as instants, using Indian calendar months. */
 export function monthRange(month: string): [Date, Date] {

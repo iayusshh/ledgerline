@@ -467,6 +467,20 @@ describe('all time and trends', () => {
     expect(csv.text.split('\n')).toHaveLength(3);
   });
 
+  it('counts and totals every match, not just the rows it returns', async () => {
+    const h = await signUp();
+    await add(h, { amount: 1200, merchant: 'Dinner', occurredAt: `${monthsAgo(3)}-03`, share: 400 });
+    await add(h, { amount: 300, merchant: 'Lunch', occurredAt: `${thisMonth}-01T09:00:00+05:30` });
+    await add(h, { amount: 9000, merchant: 'CRED', category: 'Card repayment', occurredAt: `${thisMonth}-01T10:00:00+05:30` });
+    await add(h, { amount: 500, merchant: 'Refund', direction: 'credit', category: 'Refunds', occurredAt: `${thisMonth}-01T11:00:00+05:30` });
+    const all = (await request(app).get('/api/transactions').set(h)).body;
+    expect(all).toMatchObject({ count: 4, spentPaise: 70000 }); // ₹400 share + ₹300; repayment and credit left out
+    const credits = (await request(app).get('/api/transactions?direction=credit').set(h)).body;
+    expect(credits).toMatchObject({ count: 1, spentPaise: 0 });
+    const lunch = (await request(app).get('/api/transactions?q=lun').set(h)).body;
+    expect(lunch).toMatchObject({ count: 1, spentPaise: 30000 });
+  });
+
   it('returns exactly N IST months ending this month, oldest first, zero-filled', async () => {
     const h = await signUp();
     const body = await trends(h);

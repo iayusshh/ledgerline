@@ -1,13 +1,14 @@
 import { Router } from 'express';
 import { z } from 'zod';
-import { CATEGORIES, MODES, MODE_LABELS } from '@ledgerline/shared';
+import { Types } from 'mongoose';
+import { CATEGORIES, MODES, MODE_LABELS, OUTSIDE_TOTALS, type TransactionList } from '@ledgerline/shared';
 import { HttpError } from '../lib/errors.ts';
 import { rupees } from '../lib/money.ts';
 import { MerchantRule } from '../models/merchantRule.ts';
 import { Transaction, toDTO } from '../models/transaction.ts';
 import { isPlaceholderMerchant, merchantKey } from '../parsers/extract.ts';
 import { categorize } from '../services/categorize.ts';
-import { monthRange } from '../services/insights.ts';
+import { monthRange, SPENT } from '../services/insights.ts';
 
 export const MONTH = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, 'Use YYYY-MM');
 
@@ -44,6 +45,8 @@ const edit = z
   .partial()
   .refine((v) => Object.keys(v).length > 0, 'Nothing to update');
 
+const LIST_LIMIT = 500;
+
 const escapeRegex = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 function buildFilter(userId: string, q: z.infer<typeof listQuery>) {
@@ -78,8 +81,18 @@ export function transactionsRouter(): Router {
 
   router.get('/', async (req, res) => {
     const q = listQuery.parse(req.query);
-    const rows = await Transaction.find(buildFilter(req.userId, q)).sort({ occurredAt: -1 }).limit(500);
-    res.json({ transactions: rows.map(toDTO) });
+    const filter = buildFilter(req.userId, q);
+    // The list stops at LIST_LIMIT rows; count and spent cover every match, so All time totals stay right.
+    const [rows, count, [spent]] = await Promise.all([
+      Transaction.find(filter).sort({ occurredAt: -1 }).limit(LIST_LIMIT),
+      Transaction.countDocuments(filter),
+      Transaction.aggregate<{ paise: number }>([
+        { $match: { $and: [{ ...filter, userId: new Types.ObjectId(req.userId) }, { direction: 'debit', category: { $nin: OUTSIDE_TOTALS } }] } },
+        { $group: { _id: null, paise: { $sum: SPENT } } },
+      ]),
+    ]);
+    const body: TransactionList = { transactions: rows.map(toDTO), count, spentPaise: spent?.paise ?? 0 };
+    res.json(body);
   });
 
   router.get('/export.csv', async (req, res) => {
