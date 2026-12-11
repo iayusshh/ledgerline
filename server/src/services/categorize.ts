@@ -1,5 +1,6 @@
 import type { Category, Direction, Mode } from '@ledgerline/shared';
 import { MerchantRule } from '../models/merchantRule.ts';
+import { isPlaceholderMerchant } from '../parsers/extract.ts';
 
 // Starter keyword table. A user's own corrections (MerchantRule) always win over it.
 const KEYWORDS: [RegExp, Category][] = [
@@ -67,6 +68,7 @@ export async function categorize(
   mode: Mode,
   text = '',
 ): Promise<Category> {
-  const rule = await MerchantRule.findOne({ userId, merchantKey: key }).lean();
+  // A placeholder name says nothing about the payee; a rule saved under one before this check is ignored.
+  const rule = isPlaceholderMerchant(merchant) ? null : await MerchantRule.findOne({ userId, merchantKey: key }).lean();
   return rule ? rule.category : defaultCategory(merchant, direction, mode, text);
 }

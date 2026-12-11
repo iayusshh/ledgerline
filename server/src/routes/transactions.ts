@@ -5,7 +5,7 @@ import { HttpError } from '../lib/errors.ts';
 import { rupees } from '../lib/money.ts';
 import { MerchantRule } from '../models/merchantRule.ts';
 import { Transaction, toDTO } from '../models/transaction.ts';
-import { merchantKey } from '../parsers/extract.ts';
+import { isPlaceholderMerchant, merchantKey } from '../parsers/extract.ts';
 import { categorize } from '../services/categorize.ts';
 import { monthRange } from '../services/insights.ts';
 
@@ -125,9 +125,10 @@ export function transactionsRouter(): Router {
     }
     if (body.occurredAt !== undefined) t.occurredAt = body.occurredAt;
     if (body.note !== undefined) t.note = body.note;
-    if (body.category !== undefined) {
-      t.category = body.category;
-      // Learn from the correction so the next import from this merchant is categorised right.
+    // Learn from the correction so the next import from this merchant is categorised right. Not from a
+    // placeholder like "UPI payment": it would refile every unnamed payment of that kind.
+    if (body.category !== undefined) t.category = body.category;
+    if (body.category !== undefined && !isPlaceholderMerchant(t.merchant)) {
       await MerchantRule.updateOne(
         { userId: req.userId, merchantKey: t.merchantKey },
         { category: body.category },

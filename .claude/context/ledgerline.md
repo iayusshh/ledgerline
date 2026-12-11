@@ -95,3 +95,5 @@ payment arriving as an email and a screenshot is stored once, matched on the 12-
 - 2026-12-11 RBI bank + card-issuer lists (docs/research-banks.md). One ISSUERS table (parsers/banks.ts) drives the
   Gmail query (`bank.in` + legacy domains), a per-message sender check (non-bank From = failed "Not sent from a
   bank's email address") and bank-name detection. Legacy domains beyond HDFC's are unconfirmed.
+- 2026-12-11 category learning skips placeholder payee names (isPlaceholderMerchant in parsers/extract.ts, next to
+  fallbackMerchant): PATCH saves no rule and ignores applyToMerchant for them; categorize() ignores old rules under them.

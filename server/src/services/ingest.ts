@@ -1,7 +1,7 @@
-import { MODE_LABELS, type Category, type ImportResult, type SourceKind } from '@ledgerline/shared';
+import type { Category, ImportResult, SourceKind } from '@ledgerline/shared';
 import { Transaction, toDTO } from '../models/transaction.ts';
 import { User } from '../models/user.ts';
-import { merchantKey, parseAlert, type ParsedAlert } from '../parsers/extract.ts';
+import { fallbackMerchant, merchantKey, parseAlert, type ParsedAlert } from '../parsers/extract.ts';
 import type { SourceText } from '../parsers/sources.ts';
 import { categorize, isCardRepayment, isOwnName } from './categorize.ts';
 
@@ -105,11 +105,4 @@ async function ownAccountName(userId: string, a: ParsedAlert): Promise<string | 
   // ponytail: last-4 only; a payee account sharing the last 4 digits of one of the user's own would be misread
   if (a.counterpartyLast4 && (await Transaction.exists({ userId, accountLast4: a.counterpartyLast4 }))) return user.name;
   return null;
-}
-
-// No trustworthy payee name: name the other account if the alert shows it, never guess from prose.
-function fallbackMerchant(a: ParsedAlert): string {
-  if (a.counterpartyLast4) return `A/c ••${a.counterpartyLast4}`;
-  const label = a.mode === 'other' ? 'Bank' : MODE_LABELS[a.mode];
-  return `${label} ${a.direction === 'credit' ? 'credit' : 'payment'}`;
 }
