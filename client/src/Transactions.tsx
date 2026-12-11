@@ -2,7 +2,7 @@ import { ChevronRight, Download, Image, Mail, PencilLine, Plus, Search } from 'l
 import { AnimatePresence, motion } from 'motion/react';
 import { useDeferredValue, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
-import { CATEGORIES, MODES, MODE_LABELS } from '@ledgerline/shared';
+import { CATEGORIES, MODES, MODE_LABELS, OUTSIDE_TOTALS } from '@ledgerline/shared';
 import type { SourceKind, TransactionDTO } from '@ledgerline/shared';
 import { errorMessage, exportTransactions, useTransactions } from './api';
 import { dateLabel, dayKey, money, monthLabel } from './format';
@@ -86,7 +86,7 @@ function TransactionList({
         <section key={day} className="transaction-day card" aria-labelledby={`entries-${day}`}>
           <h2 id={`entries-${day}`}>
             <time dateTime={day}>{dateLabel(day)}</time>
-            <span className="amount"><span className="sr-only">Spent </span>{money(items.reduce((total, { direction, amountPaise }) => total + (direction === 'debit' ? amountPaise : 0), 0))}</span>
+            <span className="amount"><span className="sr-only">Spent </span>{money(items.reduce((total, { direction, category, amountPaise }) => total + (direction === 'debit' && !OUTSIDE_TOTALS.includes(category) ? amountPaise : 0), 0))}</span>
           </h2>
           <ul className="ledger-list">
             <AnimatePresence initial={false}>
