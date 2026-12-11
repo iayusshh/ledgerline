@@ -5,6 +5,7 @@ Read `.claude/context/ledgerline.md` (settled decisions + API contract) and `doc
 `docs/research-redesign.md` (tokens, motion vocabulary, haptics, art pipeline).
 Gmail linking: `docs/research-gmail.md` (OAuth flow, sync cursor, why the redirect lands on the web app).
 Banks and card issuers: `docs/research-banks.md` (RBI lists, `.bank.in` rule, `server/src/parsers/banks.ts`).
+v2 features (balances, card statements, foreign currency, SMS, splits, all time, trends, auto sync): `docs/research-v2.md`.
 
 ## Commands
 - `npm install` at the root: npm workspaces `shared`, `server`, `client`
@@ -15,7 +16,9 @@ Banks and card issuers: `docs/research-banks.md` (RBI lists, `.bank.in` rule, `s
 ## Rules of this codebase
 - The server runs TypeScript directly on Node 24 (type stripping). Use erasable-only TS: no enums, no
   parameter properties, and add `.ts` extensions on relative imports. `tsc` only type-checks.
-- Money is integer paise. The API takes rupees on input (manual entry, budgets) and returns paise.
+- Money is integer paise. The API takes rupees on input (manual entry, budgets, split share) and returns paise.
+- Spending totals use your share: `SPENT` (`$ifNull: ['$sharePaise', '$amountPaise']`) in `services/insights.ts`, debits only,
+  `OUTSIDE_TOTALS` excluded. Card cycles and "Repaid to cards" use the full amount.
 - Months and dates are IST (`+05:30`).
 - Never store raw email text or images: only parsed fields plus a sha256 hash.
 - Gmail: only the AES-256-GCM sealed refresh token is stored (`GMAIL_TOKEN_KEY`), never access tokens. Google is
