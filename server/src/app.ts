@@ -15,18 +15,23 @@ import { transactionsRouter } from './routes/transactions.ts';
 type AppEnv = Pick<Env, 'JWT_SECRET' | 'CLIENT_ORIGIN' | 'NODE_ENV'> &
   Partial<Pick<Env, 'GOOGLE_CLIENT_ID' | 'GOOGLE_CLIENT_SECRET' | 'GMAIL_TOKEN_KEY'>>;
 
+const originsOf = (env: Pick<Env, 'CLIENT_ORIGIN'>) => env.CLIENT_ORIGIN.split(',').map((o) => o.trim());
+
+export function gmailConfig(env: AppEnv): GmailConfig | null {
+  return env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET && env.GMAIL_TOKEN_KEY
+    ? {
+        clientId: env.GOOGLE_CLIENT_ID,
+        clientSecret: env.GOOGLE_CLIENT_SECRET,
+        tokenKey: Buffer.from(env.GMAIL_TOKEN_KEY, 'base64'),
+        redirectUri: `${originsOf(env)[0]}/import`, // must be listed in the Google OAuth client
+      }
+    : null;
+}
+
 export function createApp(env: AppEnv) {
   const app = express();
-  const origins = env.CLIENT_ORIGIN.split(',').map((o) => o.trim());
-  const gmail: GmailConfig | null =
-    env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET && env.GMAIL_TOKEN_KEY
-      ? {
-          clientId: env.GOOGLE_CLIENT_ID,
-          clientSecret: env.GOOGLE_CLIENT_SECRET,
-          tokenKey: Buffer.from(env.GMAIL_TOKEN_KEY, 'base64'),
-          redirectUri: `${origins[0]}/import`, // must be listed in the Google OAuth client
-        }
-      : null;
+  const origins = originsOf(env);
+  const gmail = gmailConfig(env);
   app.set('trust proxy', 1); // behind Render's proxy: rate limiting needs the real client IP
   app.use(helmet());
   app.use(cors({ origin: origins }));
