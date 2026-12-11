@@ -97,6 +97,12 @@ export interface MonthSummary {
   budgets: BudgetProgress[];
 }
 
+// GET /trends: spending per IST month, oldest first, zero-filled, ending with the current month.
+export interface Trends {
+  months: { month: string; spentPaise: number }[]; // month is YYYY-MM; only the asked category when filtered
+  categories: Category[]; // categories with spending in the window, most first (ignores the filter)
+}
+
 export interface RecurringItem {
   merchant: string;
   cadence: 'weekly' | 'monthly';
