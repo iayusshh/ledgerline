@@ -87,6 +87,8 @@ export function GmailImport({ onSynced }: { onSynced: (sync: GmailSync) => void 
     <>
       {redirectError && <p className="inline-error" role="alert">{redirectError}</p>}
       {error && <p className="inline-error" role="alert">{errorMessage(error)}</p>}
+      {/* Also on the Connect screen: an expired grant ends the sync and removes the link. */}
+      {progress && !progress.running && progress.error && <p className="inline-error" role="alert">{progress.error}</p>}
     </>
   );
   const privacy = (
@@ -101,8 +103,8 @@ export function GmailImport({ onSynced }: { onSynced: (sync: GmailSync) => void 
       <>
         <h2 className="panel-title">Connect Gmail</h2>
         <p className="gmail-note">
-          Ledgerline searches your inbox for transaction alerts from HDFC, ICICI, SBI, Axis, Kotak and
-          IDFC FIRST. The first sync looks back 90 days.
+          Ledgerline searches your inbox for transaction alerts from Indian banks and credit card
+          issuers. The first sync looks back 90 days.
         </p>
         <p className="gmail-note muted">
           Ledgerline is in Google’s testing mode, so Google shows an “unverified app” screen and asks
@@ -132,7 +134,6 @@ export function GmailImport({ onSynced }: { onSynced: (sync: GmailSync) => void 
         <div><dt>Last synced</dt><dd>{gmail.lastSyncedAt ? dateTimeLabel(gmail.lastSyncedAt) : 'Not yet'}</dd></div>
       </dl>
       {progress?.running && <SyncProgress sync={progress} />}
-      {progress && !progress.running && progress.error && <p className="inline-error" role="alert">{progress.error}</p>}
       {progress && !progress.running && !progress.error && progress.total === 0 && (
         <p className="gmail-note muted">No new bank alerts since the last sync.</p>
       )}

@@ -208,6 +208,17 @@ describe('gmail linking', () => {
     expect(google.queries).toHaveLength(1);
   });
 
+  it('lets the user sync again after a database error before the sync started', async () => {
+    const h = await signUp();
+    await connectGmail(h);
+    const exists = vi.spyOn(GmailLink, 'exists').mockRejectedValueOnce(new Error('db down'));
+    expect((await request(app).post('/api/gmail/sync').set(h)).status).toBe(500);
+    exists.mockRestore();
+    expect((await request(app).get('/api/gmail').set(h)).body.sync).toBeNull();
+    const sync = await syncAndWait(h);
+    expect(sync.error).toBeNull();
+  });
+
   it('drops the link and asks to reconnect when Google rejects the refresh token', async () => {
     const h = await signUp();
     await connectGmail(h);
@@ -215,6 +226,9 @@ describe('gmail linking', () => {
     const sync = await syncAndWait(h);
     expect(sync.error).toBe('Gmail access has expired. Connect Gmail again.');
     expect((await request(app).get('/api/gmail').set(h)).body.connected).toBe(false);
+    google.refreshFails = false;
+    await connectGmail(h);
+    expect((await request(app).get('/api/gmail').set(h)).body.sync).toBeNull(); // the old error is gone
   });
 
   it('disconnects by revoking the token and keeps imported transactions', async () => {
