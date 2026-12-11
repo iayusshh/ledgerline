@@ -1,12 +1,35 @@
-import { Trash2 } from 'lucide-react';
+import { Minus, Plus, Trash2 } from 'lucide-react';
+import { AnimatePresence, motion } from 'motion/react';
 import { useEffect, useId, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { CATEGORIES, MODES, MODE_LABELS } from '@ledgerline/shared';
-import type { TransactionDTO } from '@ledgerline/shared';
+import type { Direction, TransactionDTO } from '@ledgerline/shared';
 import { ApiError, errorMessage, useDeleteTransaction, useSaveTransaction } from './api';
 import { dateInputISO, dayKey, money, todayKey } from './format';
 import { haptic } from './haptics';
-import { CategoryArt, Field, Sheet } from './ui';
+import { CategoryArt, Field, Sheet, spring } from './ui';
+
+const SPLIT_MODES = [
+  { id: 'off', label: 'Not split' },
+  { id: 'ways', label: 'Equally' },
+  { id: 'custom', label: 'Custom' },
+] as const;
+type SplitMode = (typeof SPLIT_MODES)[number]['id'];
+
+/** How many equal ways give this share, so a saved equal split reopens as one. */
+function waysFor(amountPaise: number, sharePaise: number) {
+  for (let ways = 2; ways <= 10; ways++) if (Math.round(amountPaise / ways) === sharePaise) return ways;
+  return undefined;
+}
+
+const toPaise = (rupees: string) => Math.round(Number(rupees) * 100) || 0;
+
+const reveal = {
+  initial: { opacity: 0, y: -6 },
+  animate: { opacity: 1, y: 0 },
+  exit: { opacity: 0, transition: { duration: 0.12 } },
+  transition: spring,
+};
 
 export function TransactionSheet({
   entry,
@@ -28,6 +51,13 @@ export function TransactionSheet({
   const hasFormError = save.error && (details.length === 0 || details.some(({ path }) => !path));
   const today = todayKey();
   const initialDay = entry ? dayKey(entry.occurredAt) : month < today.slice(0, 7) ? `${month}-01` : today;
+  const savedWays = entry?.sharePaise != null ? waysFor(entry.amountPaise, entry.sharePaise) : undefined;
+  const [direction, setDirection] = useState<Direction>(entry?.direction ?? 'debit');
+  const [amountPaise, setAmountPaise] = useState(entry?.amountPaise ?? 0);
+  const [split, setSplit] = useState<SplitMode>(entry?.sharePaise == null ? 'off' : savedWays ? 'ways' : 'custom');
+  const [ways, setWays] = useState(savedWays ?? 2);
+  const [customPaise, setCustomPaise] = useState(entry?.sharePaise ?? 0);
+  const sharePaise = direction !== 'debit' || split === 'off' ? null : split === 'ways' ? Math.round(amountPaise / ways) : customPaise;
 
   useEffect(() => {
     if (confirming) cancelDelete.current?.focus();
@@ -63,10 +93,10 @@ export function TransactionSheet({
     const category = CATEGORIES.find((value) => value === form.get('category'));
 
     if (!entry) {
-      const direction = form.get('direction') === 'credit' ? 'credit' : 'debit';
       const mode = MODES.find((value) => value === form.get('mode')) ?? 'cash';
+      const share = sharePaise === null ? undefined : sharePaise / 100;
       save.mutate(
-        { body: { amount, merchant, category, occurredAt: dateInputISO(day), note, direction, mode } },
+        { body: { amount, merchant, category, occurredAt: dateInputISO(day), note, direction, mode, share } },
         saved,
       );
       return;
@@ -78,6 +108,7 @@ export function TransactionSheet({
       ...(merchant !== entry.merchant && { merchant }),
       ...(day !== initialDay && { occurredAt: dateInputISO(day) }),
       ...(note !== entry.note && { note }),
+      ...(sharePaise !== entry.sharePaise && { share: sharePaise === null ? null : sharePaise / 100 }),
       ...(category && (category !== entry.category || applyToMerchant) && { category, applyToMerchant }),
     };
     if (Object.keys(body).length === 0) {
@@ -126,6 +157,7 @@ export function TransactionSheet({
                 step="0.01"
                 placeholder="0.00"
                 defaultValue={entry ? (entry.amountPaise / 100).toFixed(2) : ''}
+                onChange={(event) => setAmountPaise(toPaise(event.currentTarget.value))}
               />
             </Field>
             <Field label="Date (IST)" htmlFor={fieldProps('occurredAt').id} error={fieldError('occurredAt')}>
@@ -135,7 +167,7 @@ export function TransactionSheet({
           {!entry && (
             <div className="transaction-field-row">
               <Field label="Direction" htmlFor={fieldProps('direction').id} error={fieldError('direction')}>
-                <select {...fieldProps('direction')} defaultValue="debit">
+                <select {...fieldProps('direction')} value={direction} onChange={(event) => setDirection(event.currentTarget.value === 'credit' ? 'credit' : 'debit')}>
                   <option value="debit">Debit</option>
                   <option value="credit">Credit</option>
                 </select>
@@ -146,6 +178,66 @@ export function TransactionSheet({
                 </select>
               </Field>
             </div>
+          )}
+          {direction === 'debit' && (
+            <fieldset className="split">
+              <legend>Split this payment</legend>
+              <div className="split-modes">
+                {SPLIT_MODES.map(({ id, label }) => (
+                  <label key={id} className="split-mode" data-active={split === id || undefined}>
+                    {split === id && <motion.span layoutId="split-pill" className="split-pill" transition={spring} />}
+                    <input
+                      className="sr-only"
+                      type="radio"
+                      name="split"
+                      checked={split === id}
+                      onChange={() => {
+                        haptic();
+                        if (id === 'custom' && sharePaise !== null) setCustomPaise(sharePaise);
+                        setSplit(id);
+                      }}
+                    />
+                    <span>{label}</span>
+                  </label>
+                ))}
+              </div>
+              <AnimatePresence mode="wait" initial={false}>
+                {split === 'ways' && (
+                  <motion.div key="ways" className="split-ways" role="group" aria-label="Number of people sharing" {...reveal}>
+                    <button type="button" className="icon-button" aria-label="Fewer people" disabled={ways <= 2} onClick={() => { haptic(); setWays(ways - 1); }}>
+                      <Minus size={17} aria-hidden="true" />
+                    </button>
+                    <span>{ways} ways</span>
+                    <button type="button" className="icon-button" aria-label="More people" disabled={ways >= 10} onClick={() => { haptic(); setWays(ways + 1); }}>
+                      <Plus size={17} aria-hidden="true" />
+                    </button>
+                  </motion.div>
+                )}
+                {split === 'custom' && (
+                  <motion.div key="custom" {...reveal}>
+                    <Field label="Your share (₹)" htmlFor={fieldProps('share').id} error={fieldError('share')}>
+                      <input
+                        {...fieldProps('share')}
+                        required
+                        type="number"
+                        inputMode="decimal"
+                        min="0.01"
+                        max={amountPaise > 0 ? (amountPaise / 100).toFixed(2) : undefined}
+                        step="0.01"
+                        placeholder="0.00"
+                        defaultValue={customPaise > 0 ? (customPaise / 100).toFixed(2) : ''}
+                        onChange={(event) => setCustomPaise(toPaise(event.currentTarget.value))}
+                      />
+                    </Field>
+                  </motion.div>
+                )}
+              </AnimatePresence>
+              <p className="split-summary" role="status">
+                {sharePaise !== null && sharePaise > 0 && amountPaise > 0 && (
+                  <>Your share <span className="amount">{money(sharePaise)}</span> of {money(amountPaise)}</>
+                )}
+              </p>
+            </fieldset>
           )}
           <Field label="Category" htmlFor={fieldProps('category').id} error={fieldError('category')}>
             <select {...fieldProps('category')} defaultValue={entry?.category ?? ''}>
