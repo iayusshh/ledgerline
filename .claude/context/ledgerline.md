@@ -107,3 +107,13 @@ payment arriving as an email and a screenshot is stored once, matched on the 12-
   on the Connect screen and is cleared on reconnect.
 - 2026-12-11 docs pass: README (banks, review fixes, UI added since the redesign, 115 tests), research-gmail query,
   research-ingestion gotchas, research-redesign "Screens added", CLAUDE.md SHARED_ART rule; CRED payment added to sample alerts.
+
+## v2 (2026-12-12): eight features, see docs/research-v2.md
+Integration branch `feat/v2` (off feat/banks). Each chunk works on its own branch in its own worktree, then I merge
+into feat/v2 and audit (tests + live browser run) before the next wave. Append a Log line when you finish.
+- Wave 1 (parallel): `feat/v2-parsers` (SMS paste, foreign currency + Frankfurter, balancePaise from Avl Bal),
+  `feat/v2-splits` (sharePaise, share-aware totals/budgets/CSV, sheet UI), `feat/v2-autosync` (3 h timer + on-open).
+- Wave 2 (parallel, after wave 1 is merged): `feat/v2-search-trends` (All time on Ledger, /trends + Overview section),
+  `feat/v2-accounts` (CardStatement + statement parser + Accounts dock tab with balances and cards).
+- Shared files several chunks touch: shared/index.ts (TransactionDTO), server/src/models/transaction.ts (+toDTO).
+  Add only your own fields, in the order given in research-v2.md "Data model", so merges stay mechanical.
