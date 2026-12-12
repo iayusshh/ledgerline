@@ -128,7 +128,8 @@ alert with one is the truth; a second store could drift.
 PDF, and asking for the PDF password means storing a secret derived from name + date of birth. Not worth it.
 
 **Why both a timer and on-open sync?** Render's free tier sleeps, so a timer alone misses syncs; on-open alone means
-nothing syncs on an always-on host until someone opens the app. Together they work on both hosts.
+nothing syncs on an always-on host until someone opens the app. Together they work on both hosts. The API has since
+moved to the always-on Oracle VM (2026-12-12), where the timer does the work and on-open covers restarts.
 
 **Why does the Frankfurter call failing fail the import?** Saving a wrong rupee amount silently is worse than asking
 to retry; a failed import stores nothing, so the retry isn't counted as a duplicate.
