@@ -289,7 +289,9 @@ already imported, rejected 390 (OTPs, reminders, notices, support replies), and 
 
 **Known limitations** (full list: [docs/research-ingestion.md](docs/research-ingestion.md#known-limitations)):
 - When OCR drops the ₹ entirely (it can on some fonts), a bare amount like `180.00` isn't accepted, and the screenshot
-  is reported as unreadable instead of guessed.
+  is reported as unreadable instead of guessed. Tesseract can also skip a very large, isolated amount line: a 720 px
+  receipt with a 64 px amount (about 125 px after the upscale to 1,400 px) lost the line, while 40–56 px read every
+  time.
 - PhonePe and Paytm receipt layouts are reconstructed, not checked against many real screenshots.
 - Foreign-currency amounts use the ECB reference rate without the card's markup (flagged for review).
 - SMS formats come from documented bank wording; I didn't have real SMS exports to test against.
