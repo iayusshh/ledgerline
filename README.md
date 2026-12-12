@@ -6,6 +6,7 @@ lists), upload `.eml` files, or drop in UPI payment screenshots (GPay, PhonePe, 
 files each payment by category, and shows where your money went this month. No bank login.
 
 > **Live app:** https://ledgerline.openinvestor.in · **API health:** https://ledgerline-api.openinvestor.in/api/health
+> **Videos:** [1-minute launch film](YOUTUBE_LAUNCH) · [2-minute narrated walkthrough](YOUTUBE_WALKTHROUGH)
 > **Reviewing this?** Click **Try the demo** on the sign-in screen: a private account with six months of sample
 > payments, deleted when you sign out or after 24 hours. [SUBMISSION.md](SUBMISSION.md) has a 5-minute tour and maps
 > each evaluation criterion to where it is in the code.
@@ -302,6 +303,16 @@ already imported, rejected 390 (OTPs, reminders, notices, support replies), and 
   "unverified app" screen, and access expires after 7 days. Opening it to everyone needs Google's verification and a
   security assessment for the restricted `gmail.readonly` scope.
 
+## Videos
+- **[Launch film](YOUTUBE_LAUNCH)** (56 s): one ₹412 Swiggy payment arrives as an SMS, a bank email and a UPI
+  screenshot, and Ledgerline turns the three into one row.
+- **[Walkthrough](YOUTUBE_WALKTHROUGH)** (2 min, voiceover and captions): the architecture, then the demo account
+  screen by screen, each scene labelled with the endpoint or service behind it.
+
+Both are recorded from the real app on a demo account (no personal data) and built as
+[HyperFrames](https://hyperframes.heygen.com) projects in [video/](video): `capture/record.mjs` drives the app with
+Playwright, `build.py` writes the scenes, and each project's `REVIEW.md` lists what review caught and fixed.
+
 ## Screenshots
 Dark-first design: electric lime on violet-black, with a light theme, a floating dock instead of a sidebar, and 3D
 art for every spending category. Motion uses the `motion` package and switches off under reduced motion; taps, saves
@@ -361,9 +372,9 @@ around it with `/etc/hosts` entries so the extension uses IPv6. After that, inde
 | # | Task | Code0 features | Outcome |
 |---|---|---|---|
 | 1 | Trace how a UPI screenshot becomes a transaction, and how it de-duplicates against the bank email | Code Graph, Chat | Walkthrough with 14 file:line references, all checked; it surfaced the HEIC bug below |
-| 2 | Reject iPhone HEIC uploads with a clear message (sharp's prebuilt build can't decode HEVC) | Chat edits with per-edit approval, Git Tree commit | `bf6c209`, +1 test |
-| 3 | `GET /api/rules` and `DELETE /api/rules/:merchantKey` for the categories the app learns | Plans & Tasks, clarifying questions | `c1ba5d7`, `b533fd4`, `82641b6`, +5 tests incl. user isolation |
-| 4 | Share one rupees→paise helper between the transactions and budgets routes | Plans & Tasks | `15dc03a`, `2287d08`, +1 test for budget validation |
+| 2 | Reject iPhone HEIC uploads with a clear message (sharp's prebuilt build can't decode HEVC) | Chat edits with per-edit approval, Git Tree commit | `ee5f48d`, +1 test |
+| 3 | `GET /api/rules` and `DELETE /api/rules/:merchantKey` for the categories the app learns | Plans & Tasks, clarifying questions | `efc969c`, `71a10f1`, `71f5e89`, +5 tests incl. user isolation |
+| 4 | Share one rupees→paise helper between the transactions and budgets routes | Plans & Tasks | `5c174b2`, `038cd77`, +1 test for budget validation |
 
 After every task I ran the server suite and the typecheck myself (53 → 60 tests) and reviewed the diff before it
 reached `main`.

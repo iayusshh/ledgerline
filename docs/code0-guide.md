@@ -110,7 +110,7 @@ For each task:
 - **What I verified independently:** reviewed each edit before approving it, then ran the full server suite myself
   (`npx vitest run`: 54 passed, up from 53). A second check with Claude Code read the final `git diff` (2 files, +17 −1)
   and ran `npm run typecheck` (clean on both packages).
-- **Outcome:** commit `bf6c209`, made from Code0's Git Tree view (Code0 adds a `Co-authored-by: Code-Zero` trailer).
+- **Outcome:** commit `ee5f48d`, made from Code0's Git Tree view (Code0 adds a `Co-authored-by: Code-Zero` trailer).
 - **Screenshots:** `docs/screenshots/code0-3.png` (approved edits), `docs/screenshots/code0-4.png` (test + summary),
   `docs/screenshots/code0-5.png` (reviewing the staged diff in Git Tree before committing)
 
@@ -132,8 +132,8 @@ For each task:
 - **What I verified independently:** read the plan file before approving; ran `npm test` (59 passed, up from 54) and
   `npm run typecheck` (clean). Claude Code reviewed the branch diff (6 files, +118) before it was fast-forwarded into
   `main`. That review also turned up an unrelated mistake from earlier: a 5 MB Tesseract language file had been committed.
-  It is now gitignored and untracked (`58bdde7`).
-- **Outcome:** commits `c1ba5d7` (router), `b533fd4` (tests), `82641b6` (docs) on `main`.
+  It is now gitignored and untracked (`abc6181`).
+- **Outcome:** commits `efc969c` (router), `71a10f1` (tests), `71f5e89` (docs) on `main`.
 
 ### Task 4: Refactor duplicated rupee → paise conversion (Plans & Tasks + Git review)
 - **How I used Code0:** Chat → Plans & Tasks. I asked it to plan a minimal refactor: `transactions.ts` had a `rupees`
@@ -147,5 +147,5 @@ For each task:
   condition it added that test; it did ("refuses a budget limit of zero or less").
 - **What I verified independently:** checked both validation chains myself before approving; ran `npx vitest run`
   (60 passed, up from 59). Claude Code reviewed the branch diff (5 files, +30 −4) before it was fast-forwarded into `main`.
-- **Outcome:** commits `15dc03a` (shared helper) and `2287d08` (budget validation test) on `main`.
+- **Outcome:** commits `5c174b2` (shared helper) and `038cd77` (budget validation test) on `main`.
 - **Screenshot:** `docs/screenshots/code0-6.png` (the approved plan, "Approved by Ayush Anand", tasks 2/2)

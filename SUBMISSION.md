@@ -4,6 +4,7 @@ Software Developer Intern challenge, Frigga Cloud Labs. MERN application, built 
 
 - **Repository:** https://github.com/iayusshh/ledgerline
 - **Live app:** https://ledgerline.openinvestor.in
+- **Videos:** [1-minute launch film](YOUTUBE_LAUNCH) · [2-minute narrated walkthrough](YOUTUBE_WALKTHROUGH)
 - **API health:** https://ledgerline-api.openinvestor.in/api/health
 - **Architecture:** [docs/architecture.md](docs/architecture.md) · **README:** [README.md](README.md)
 

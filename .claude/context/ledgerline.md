@@ -209,7 +209,7 @@ into feat/v2 and audit (tests + live browser run) before the next wave. Append a
   a credit; HDFC pre-2026 statement PDF name has no counter; the sync skips "Re:"/"<Auto>" subjects (support
   replies); MARKETING_DOMAINS gained ICICI custcomm/customercomm.icicibank.com, HDFC mailers./updates., Axis
   digital.axisbankmail.bank.in. Those domains had put 165 fake rows in the owner's ledger (deleted on the VM).
-  Independent audit + fixes. 301 tests. Deployed 323ebe3.
+  Independent audit + fixes. 301 tests. Deployed 0a514d3.
 - Submission docs (2026-12-12, under 24 h left). Frigga's brief grades: Technical skills 25%, Code quality 20%,
   Problem solving 15%, AI tool usage (Code0) 15%, Functionality & testing 10%, GitHub repo & docs 10%,
   Independent understanding 5%. README must have: name/description, features, tech, architecture, setup, run,
@@ -225,3 +225,7 @@ into feat/v2 and audit (tests + live browser run) before the next wave. Append a
   Vercel's per-project target, DNS only; the domain was already attached in the Vercel project). The vercel.app
   address still serves. VM `CLIENT_ORIGIN` lists both; the first entry sets the Gmail redirect
   (`<first>/import`), so the new domain goes first only once Google's client lists its /import URI.
+- 2026-12-13 public-repo cleanup: history rewritten with git filter-repo (author email -> GitHub noreply; real account
+  endings, balances, card-statement figures and NEFT refs in fixtures/research notes -> fixed fakes; owner's name in
+  test data -> "Rohan Mehta"; SSH host and local paths removed). Old hashes cited in docs remapped. Remote feature
+  branches (all merged) deleted. Videos linked from README "Videos" and SUBMISSION.md.
