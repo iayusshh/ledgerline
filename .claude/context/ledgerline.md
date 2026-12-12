@@ -159,3 +159,18 @@ into feat/v2 and audit (tests + live browser run) before the next wave. Append a
   400px), Overview AccountsSummary right after the statement card. 226 tests, typecheck + build green. Not verified:
   browser run, real statement emails beyond the doc's wording, whether every issuer's PDF stays under Gmail's
   `smaller:1M` query filter.
+
+## 2026-12-12 Profile + fixes (branch feat/profile, off feat/v2)
+- Gmail first sync / rescan 12 months (FIRST_SYNC_DAYS 365, MAX_LISTED 5000): the API moved to an always-on VM.
+- OCR: `restoreRupeeSign` (sources.ts, Tesseract `blocks` output: unsure + short leading "2" = ₹), `amountInWords`
+  overrides digits when "Rupees … Only" is printed, `dropAvatarInitials`, Paytm "To" line skips badge noise, VPA may
+  end a sentence. The owner's Paytm receipt (₹1,00,000) now reads right at 828/1179/1290/1400/2000 px.
+- Profile (docs/research-profile.md): `User.accounts` embedded; GET /api/profile {accounts, banks}; PUT
+  /api/profile/accounts {accounts:[{id?, kind, bank, last4, balance?(₹)}]} replaces the list (bank must be an ISSUERS
+  name, 4 digits, cards no balance, ≤20, no duplicates; a balance keeps its anchor time unless it changes).
+  /accounts: registered-only per kind once any exist; balance = newer of typed anchor and newest alert Avl Bal +
+  credits − debits after; cards get profileId, paidSinceStatementPaise, lastPayment. Ingest: counterparty digits of
+  a registered account = Self transfer. Client: avatar opens ProfileSheet (Outlet context `openProfile`), Accounts
+  nudge when anything is detected-only, LastPayment line on cards. 247 tests. Browser-verified locally: all three
+  import methods (paste incl. SMS lines, .eml alert + statement, Paytm screenshots at 828/1179 merged by UTR),
+  Profile validation + save, registered-only Accounts, bill paid line, 375 px.
