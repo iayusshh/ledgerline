@@ -326,3 +326,24 @@ describe('profile accounts: audit cases', () => {
     expect(res.body.details).toEqual([{ path: 'accounts.1.id', message: 'Listed twice' }]);
   });
 });
+
+describe('profile accounts: re-audit cases', () => {
+  it("dates a date-only email alert at the email's send time that day", async () => {
+    const { h } = await signUp();
+    const eml = [
+      'From: HDFC Bank InstaAlerts <alerts@hdfcbank.net>', 'Subject: UPI txn', 'Date: Sat, 05 Dec 2026 14:07:00 +0530',
+      'Content-Type: text/plain; charset=utf-8', '',
+      'Rs.250.00 has been debited from account 4321 to VPA chai.point@okaxis CHAI POINT on 05-12-26. Your UPI transaction reference number is 534812349876.', '',
+    ].join('\r\n');
+    const res = await request(app).post('/api/imports/emails').set(h).attach('files', Buffer.from(eml), 'a.eml');
+    expect(res.body.results[0].transaction.occurredAt).toBe(ist('2026-12-05T14:07:00').toISOString());
+  });
+
+  it("doesn't take a card's own alert digits as one of your accounts", async () => {
+    const { h, userId } = await signUp();
+    await tx(userId, { bank: 'HDFC Bank', accountLast4: '4321', mode: 'credit_card', occurredAt: ist('2026-12-01T10:00:00') });
+    const text = 'Rs.5000.00 debited from A/c XX1234 on 05-12-26 and credited to A/c XX4321 via NEFT. Ref 534912345678.';
+    const [result] = (await request(app).post('/api/imports/text').set(h).send({ text })).body.results;
+    expect(result.transaction.category).not.toBe('Self transfer');
+  });
+});

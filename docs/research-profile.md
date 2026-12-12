@@ -37,9 +37,10 @@ A balance keeps its anchor time unless its value changes.
   "HDFC" would never equal "HDFC Bank", and matching would fall back to digits alone.
 - **Why does a debit card spend not move the balance?** The alert names the card's digits, not the account's.
   Register the account with the digits its alerts print; the next alert that prints "Avl Bal" re-anchors it.
-- **What about alerts with a date but no time?** They sit at IST midnight, before a balance typed later that day.
-  One dated the day the balance was typed and imported after it is counted; one imported before it is taken as
-  already in the typed figure.
+- **What about alerts with a date but no time?** An email alert takes the email's send time when it was sent that
+  same IST day, so it orders correctly against a typed balance. Pasted alerts stay at IST midnight: one dated the
+  day the balance was typed and imported after it is counted, one imported before it is taken as already in the
+  typed figure.
 - **Can a bill paid to a registered card be a self transfer?** No: only registered bank accounts' digits mark a
   transfer as your own.
 - **What if an alert prints a balance older than the typed one?** The newer of the two wins, so a typed

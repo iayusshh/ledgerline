@@ -25,7 +25,7 @@ function AccountsForm({ initial, banks, onClose }: { initial: ProfileAccount[]; 
   const [rows, setRows] = useState(() => initial.map(toRow));
   const errors = save.error instanceof ApiError ? save.error.details : [];
   const errorFor = (index: number, field: string) => errors.find(({ path }) => path === `accounts.${index}.${field}`)?.message;
-  const onField = errors.some(({ path }) => /^accounts\.\d+\.(bank|last4|balance)$/.test(path));
+  const unmapped = errors.find(({ path }) => !/^accounts\.\d+\.(bank|last4|balance)$/.test(path));
 
   function update(key: string, patch: Partial<Row>) {
     setRows((current) => current.map((row) => (row.key === key ? { ...row, ...patch } : row)));
@@ -102,7 +102,7 @@ function AccountsForm({ initial, banks, onClose }: { initial: ProfileAccount[]; 
                         placeholder="Optional"
                         disabled={save.isPending}
                         aria-invalid={!!errorFor(index, 'balance')}
-                      aria-describedby={errorFor(index, 'balance') ? `balance-${row.key}-error` : undefined}
+                        aria-describedby={errorFor(index, 'balance') ? `balance-${row.key}-error` : undefined}
                         value={row.balance}
                         onChange={(event) => update(row.key, { balance: event.target.value })}
                       />
@@ -131,8 +131,8 @@ function AccountsForm({ initial, banks, onClose }: { initial: ProfileAccount[]; 
           </button>
         </section>
       ))}
-      {save.isError && !onField && (
-        <p className="inline-error" role="alert">{errors[0]?.message ?? errorMessage(save.error)}</p>
+      {save.isError && (unmapped || !errors.length) && (
+        <p className="inline-error" role="alert">{unmapped?.message ?? errorMessage(save.error)}</p>
       )}
       <div className="transaction-sheet-actions">
         <button type="button" className="button" onClick={onClose} disabled={save.isPending}>Cancel</button>

@@ -37,7 +37,8 @@ function trackedBalance(txs: Tx[], typed: { paise: number; at: Date } | null): P
   if (!anchor) return { balancePaise: null, balanceAt: null };
   // An alert with a date but no time sits at IST midnight, before a balance typed later that day. Imported after
   // the balance was typed, it is taken as after it.
-  // ponytail: a same-day payment made before typing but imported after is counted twice; alerts with times are exact.
+  // ponytail: only pasted/SMS alerts stay at midnight (emails take their send time, see ingest); one made before the
+  // balance was typed but pasted after is counted twice. Exact once alerts carry a time.
   const sameDayLater = (t: Tx) =>
     !fromAlert && t.occurredAt.getTime() === istDayOf(t.occurredAt) && istDayOf(t.occurredAt) === istDayOf(anchor.at) && t.createdAt > anchor.at;
   const after = txs.filter((t) => t.occurredAt > anchor.at || sameDayLater(t));
