@@ -180,6 +180,7 @@ export interface UserDTO {
   id: string;
   name: string;
   email: string;
+  demo: boolean; // a one-click demo account: deleted on sign-out or after 24 hours
 }
 
 export interface GmailStatus {
