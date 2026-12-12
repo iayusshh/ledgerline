@@ -20,7 +20,10 @@ const account = z
 const body = z.object({
   accounts: z.array(account).max(20).superRefine((accounts, ctx) => {
     const seen = new Set<string>();
+    const ids = new Set<string>();
     accounts.forEach((a, i) => {
+      if (a.id && ids.has(a.id)) ctx.addIssue({ code: 'custom', message: 'Listed twice', path: [i, 'id'] });
+      if (a.id) ids.add(a.id);
       const key = `${a.kind}:${a.bank}:${a.last4}`;
       if (seen.has(key)) ctx.addIssue({ code: 'custom', message: 'Already in the list', path: [i, 'last4'] });
       seen.add(key);

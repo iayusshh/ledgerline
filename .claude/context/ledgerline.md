@@ -174,3 +174,9 @@ into feat/v2 and audit (tests + live browser run) before the next wave. Append a
   nudge when anything is detected-only, LastPayment line on cards. 247 tests. Browser-verified locally: all three
   import methods (paste incl. SMS lines, .eml alert + statement, Paytm screenshots at 828/1179 merged by UTR),
   Profile validation + save, registered-only Accounts, bill paid line, 375 px.
+- Audit (independent agent) found 8; fixed: words only undo the ₹→2 slip (boilerplate "Rupees One Lakh Only per
+  day" no longer overrides digits); restoreRupeeSign replaces only the standalone amount; same-day date-only alerts
+  imported after a typed balance count; registered cards' digits never make a Self transfer; issuer-name payments
+  only with one card per issuer, never one naming another card's digits; payments from the cycle start; duplicate
+  ids 400; Profile field errors wired with aria-describedby. Kept: a late payment of the previous bill after a new
+  statement counts towards the new one. 257 tests; real receipt re-checked at 5 widths.

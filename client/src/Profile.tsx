@@ -25,6 +25,7 @@ function AccountsForm({ initial, banks, onClose }: { initial: ProfileAccount[]; 
   const [rows, setRows] = useState(() => initial.map(toRow));
   const errors = save.error instanceof ApiError ? save.error.details : [];
   const errorFor = (index: number, field: string) => errors.find(({ path }) => path === `accounts.${index}.${field}`)?.message;
+  const onField = errors.some(({ path }) => /^accounts\.\d+\.(bank|last4|balance)$/.test(path));
 
   function update(key: string, patch: Partial<Row>) {
     setRows((current) => current.map((row) => (row.key === key ? { ...row, ...patch } : row)));
@@ -71,6 +72,7 @@ function AccountsForm({ initial, banks, onClose }: { initial: ProfileAccount[]; 
                       placeholder="Search banks"
                       disabled={save.isPending}
                       aria-invalid={!!errorFor(index, 'bank')}
+                      aria-describedby={errorFor(index, 'bank') ? `bank-${row.key}-error` : undefined}
                       value={row.bank}
                       onChange={(event) => update(row.key, { bank: event.target.value })}
                     />
@@ -84,6 +86,7 @@ function AccountsForm({ initial, banks, onClose }: { initial: ProfileAccount[]; 
                       placeholder="1234"
                       disabled={save.isPending}
                       aria-invalid={!!errorFor(index, 'last4')}
+                      aria-describedby={errorFor(index, 'last4') ? `last4-${row.key}-error` : undefined}
                       value={row.last4}
                       onChange={(event) => update(row.key, { last4: event.target.value.replace(/\D/g, '').slice(0, 4) })}
                     />
@@ -99,6 +102,7 @@ function AccountsForm({ initial, banks, onClose }: { initial: ProfileAccount[]; 
                         placeholder="Optional"
                         disabled={save.isPending}
                         aria-invalid={!!errorFor(index, 'balance')}
+                      aria-describedby={errorFor(index, 'balance') ? `balance-${row.key}-error` : undefined}
                         value={row.balance}
                         onChange={(event) => update(row.key, { balance: event.target.value })}
                       />
@@ -127,7 +131,9 @@ function AccountsForm({ initial, banks, onClose }: { initial: ProfileAccount[]; 
           </button>
         </section>
       ))}
-      {save.isError && !errors.length && <p className="inline-error" role="alert">{errorMessage(save.error)}</p>}
+      {save.isError && !onField && (
+        <p className="inline-error" role="alert">{errors[0]?.message ?? errorMessage(save.error)}</p>
+      )}
       <div className="transaction-sheet-actions">
         <button type="button" className="button" onClick={onClose} disabled={save.isPending}>Cancel</button>
         <button type="submit" className="button button-primary" disabled={save.isPending}>

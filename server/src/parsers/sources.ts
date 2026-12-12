@@ -99,7 +99,9 @@ export function restoreRupeeSign(page: Pick<Page, 'text' | 'blocks'>): string {
       const tallest = Math.max(...digits.map(height));
       const sure = Math.min(...digits.map((s) => s.confidence));
       if (first.confidence < 92 && sure >= 95 && height(first) < 0.96 * tallest) {
-        text = text.replace(word.text, `₹${word.text.slice(1)}`);
+        // Only the standalone amount: the same digits inside a UPI reference stay as they are.
+        const standalone = new RegExp(`(?<![\\d,.])${word.text.replace(/\./g, '\\.')}(?![\\d,.])`);
+        text = text.replace(standalone, `₹${word.text.slice(1)}`);
       }
     }
   }

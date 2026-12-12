@@ -277,3 +277,52 @@ describe('profile accounts', () => {
     expect(result.transaction).toMatchObject({ category: 'Self transfer' });
   });
 });
+
+describe('profile accounts: audit cases', () => {
+  it('counts a date-only alert imported after the typed balance, on the same day', async () => {
+    const { h, userId } = await signUp();
+    const [mine] = (await saveProfile(h, [{ kind: 'bank', bank: 'SBI', last4: '1111', balance: 1000 }])).body.accounts;
+    const ist = new Date(Date.parse(mine.balanceAt) + 330 * 60_000);
+    const istMidnightToday = new Date(Date.UTC(ist.getUTCFullYear(), ist.getUTCMonth(), ist.getUTCDate()) - 330 * 60_000);
+    await tx(userId, { bank: 'SBI', accountLast4: '1111', amountPaise: 20000, occurredAt: istMidnightToday }); // "on 12-12-26", no time
+    expect((await accounts(h)).accounts[0].balancePaise).toBe(80000);
+  });
+
+  it('files a bill paid to a registered card as a card repayment, not a self transfer', async () => {
+    const { h } = await signUp();
+    await saveProfile(h, [{ kind: 'card', bank: 'HDFC Bank', last4: '4321' }]);
+    const text = 'Rs.5000.00 debited from A/c XX1234 on 05-12-26 and credited to A/c XX4321 via NEFT towards credit card bill. Ref 534912345678.';
+    const [result] = (await request(app).post('/api/imports/text').set(h).send({ text })).body.results;
+    expect(result.transaction.category).not.toBe('Self transfer');
+  });
+
+  it('counts a bank-side payment named only by issuer for a card only when that issuer has one card', async () => {
+    const { h, userId } = await signUp();
+    await saveProfile(h, [{ kind: 'card', bank: 'HDFC Bank', last4: '1111' }, { kind: 'card', bank: 'HDFC Bank', last4: '2222' }]);
+    const repay = { bank: 'SBI', accountLast4: '9999', category: 'Card repayment', mode: 'netbanking' };
+    await tx(userId, { ...repay, merchant: 'HDFC Bank Credit Card', amountPaise: 50000, occurredAt: ist('2026-12-02T10:00:00') });
+    await tx(userId, { ...repay, merchant: 'Card ••2222', amountPaise: 70000, occurredAt: ist('2026-12-03T10:00:00') });
+    const { cards } = await accounts(h);
+    expect(cards.map((c: { lastPayment: unknown }) => c.lastPayment)).toEqual([
+      null,
+      { amountPaise: 70000, paidAt: ist('2026-12-03T10:00:00').toISOString() },
+    ]);
+  });
+
+  it('counts a payment on the statement date towards the previous bill', async () => {
+    const { h, userId } = await signUp();
+    await saveProfile(h, [{ kind: 'card', bank: 'Axis Bank', last4: '9942' }]);
+    await statement(userId, { bank: 'Axis Bank', cardHint: '42', statementDate: ist('2026-11-20T00:00:00'), totalDuePaise: 100000 });
+    const card = { bank: 'Axis Bank', accountLast4: '9942', mode: 'credit_card', direction: 'credit', category: 'Card repayment' };
+    await tx(userId, { ...card, amountPaise: 90000, occurredAt: ist('2026-11-20T15:00:00') });
+    expect((await accounts(h)).cards[0].paidSinceStatementPaise).toBe(0);
+  });
+
+  it('rejects the same id twice', async () => {
+    const { h } = await signUp();
+    const [a] = (await saveProfile(h, [{ kind: 'bank', bank: 'SBI', last4: '1111' }])).body.accounts;
+    const res = await saveProfile(h, [{ id: a.id, kind: 'bank', bank: 'SBI', last4: '1111' }, { id: a.id, kind: 'bank', bank: 'SBI', last4: '2222' }]);
+    expect(res.status).toBe(400);
+    expect(res.body.details).toEqual([{ path: 'accounts.1.id', message: 'Listed twice' }]);
+  });
+});
