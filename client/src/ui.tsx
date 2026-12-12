@@ -144,7 +144,9 @@ const monthPattern = /^\d{4}-(0[1-9]|1[0-2])$/;
 export function useMonth() {
   const [params, setParams] = useSearchParams();
   const selected = params.get('month');
-  const month = selected && monthPattern.test(selected) ? selected : currentMonth();
+  const now = currentMonth();
+  // There's nothing to show after this month: a future month in the URL falls back to this one.
+  const month = selected && monthPattern.test(selected) && selected <= now ? selected : now;
   return [
     month,
     (next: string) => setParams((previous) => {
@@ -197,7 +199,7 @@ export function MonthControl({ month, onChange }: { month: string; onChange: (mo
           </motion.time>
         </AnimatePresence>
       </span>
-      <button className="icon-button" type="button" aria-label="Next month" onClick={() => step(1)}>
+      <button className="icon-button" type="button" aria-label="Next month" disabled={month >= currentMonth()} onClick={() => step(1)}>
         <ChevronRight size={17} aria-hidden="true" />
       </button>
     </div>
