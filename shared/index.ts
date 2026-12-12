@@ -121,13 +121,16 @@ export interface RecurringItem {
   category: Category;
 }
 
-// GET /accounts. Balances come from the newest alert that printed one; card cycles from statement emails.
+// GET /accounts. Registered (Profile) accounts only, once the user has any of that kind; otherwise the ones
+// alerts name. A balance is the newer of the Profile balance and the newest alert's "Avl Bal", plus credits
+// minus debits on the account since (docs/research-profile.md).
 export interface BankAccount {
+  profileId: string | null; // null: detected from alerts, not registered in Profile
   bank: string | null;
   last4: string;
-  balancePaise: number | null; // null: no alert for this account has printed a balance yet
-  balanceAt: string | null; // ISO, when that alert's transaction happened
-  lastActivityAt: string; // ISO
+  balancePaise: number | null; // null: no balance typed in Profile and none printed in an alert
+  balanceAt: string | null; // ISO, the latest transaction (or anchor) the balance accounts for
+  lastActivityAt: string | null; // ISO; null for a registered account no alert has named yet
 }
 
 export interface CardStatementSummary {
@@ -145,11 +148,32 @@ export interface Card {
   // The day after the latest statement, or the 1st of this IST month without one. Full amounts: the card
   // was charged in full even when you split the payment.
   cycle: { since: string; spentPaise: number; creditsPaise: number };
+  profileId: string | null;
+  paidSinceStatementPaise: number; // bill payments on or after the latest statement's date (0 without one)
+  lastPayment: { amountPaise: number; paidAt: string } | null; // the newest bill payment to this card
 }
 
 export interface AccountsOverview {
   accounts: BankAccount[];
   cards: Card[];
+}
+
+// GET /profile, PUT /profile/accounts: the accounts the user says are theirs.
+export const ACCOUNT_KINDS = ['bank', 'card'] as const;
+export type AccountKind = (typeof ACCOUNT_KINDS)[number];
+
+export interface ProfileAccount {
+  id: string;
+  kind: AccountKind;
+  bank: string; // one of Profile.banks
+  last4: string;
+  balancePaise: number | null; // bank accounts only
+  balanceAt: string | null; // ISO, when that balance was saved
+}
+
+export interface Profile {
+  accounts: ProfileAccount[];
+  banks: string[]; // names alerts report (server/src/parsers/banks.ts), for the bank picker
 }
 
 export interface UserDTO {

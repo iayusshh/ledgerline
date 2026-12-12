@@ -10,6 +10,7 @@ import { gmailRouter } from './routes/gmail.ts';
 import type { GmailConfig } from './services/gmail.ts';
 import { importsRouter } from './routes/imports.ts';
 import { insightsRouter } from './routes/insights.ts';
+import { profileRouter } from './routes/profile.ts';
 import { rulesRouter } from './routes/rules.ts';
 import { transactionsRouter } from './routes/transactions.ts';
 
@@ -49,6 +50,7 @@ export function createApp(env: AppEnv) {
   app.use('/api/rules', auth, rulesRouter());
   app.use('/api/gmail', auth, gmailRouter(gmail, env.JWT_SECRET));
   app.use('/api/accounts', auth, accountsRouter());
+  app.use('/api/profile', auth, profileRouter());
   app.use('/api', auth, insightsRouter());
 
   app.use((_req, _res) => {
