@@ -6,7 +6,7 @@ lists), upload `.eml` files, or drop in UPI payment screenshots (GPay, PhonePe, 
 files each payment by category, and shows where your money went this month. No bank login.
 
 > **Live app:** https://ledgerline.openinvestor.in · **API health:** https://ledgerline-api.openinvestor.in/api/health
-> **Videos:** [1-minute launch film](YOUTUBE_LAUNCH) · [2-minute narrated walkthrough](YOUTUBE_WALKTHROUGH)
+> **Videos:** [1-minute launch film](https://youtu.be/trSJ2XGskWA) · [2-minute narrated walkthrough](https://youtu.be/690FH_aJW5A)
 > **Reviewing this?** Click **Try the demo** on the sign-in screen: a private account with six months of sample
 > payments, deleted when you sign out or after 24 hours. [SUBMISSION.md](SUBMISSION.md) has a 5-minute tour and maps
 > each evaluation criterion to where it is in the code.
@@ -304,9 +304,9 @@ already imported, rejected 390 (OTPs, reminders, notices, support replies), and 
   security assessment for the restricted `gmail.readonly` scope.
 
 ## Videos
-- **[Launch film](YOUTUBE_LAUNCH)** (56 s): one ₹412 Swiggy payment arrives as an SMS, a bank email and a UPI
+- **[Launch film](https://youtu.be/trSJ2XGskWA)** (56 s): one ₹412 Swiggy payment arrives as an SMS, a bank email and a UPI
   screenshot, and Ledgerline turns the three into one row.
-- **[Walkthrough](YOUTUBE_WALKTHROUGH)** (2 min, voiceover and captions): the architecture, then the demo account
+- **[Walkthrough](https://youtu.be/690FH_aJW5A)** (2 min, voiceover and captions): the architecture, then the demo account
   screen by screen, each scene labelled with the endpoint or service behind it.
 
 Both are recorded from the real app on a demo account (no personal data) and built as
