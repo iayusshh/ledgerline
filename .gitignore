@@ -10,3 +10,6 @@ coverage
 .wt
 # Tesseract downloads its language data at runtime
 *.traineddata
+
+.claude/worktrees/
+server/.vitest/

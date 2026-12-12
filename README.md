@@ -1,12 +1,24 @@
 # Ledgerline
 
 **A spend ledger that builds itself from your bank alerts.**
-Connect Gmail, or paste the transaction alert emails your bank already sends you (any Indian bank or credit
-card issuer, from RBI's lists), or drop in UPI payment screenshots (GPay, PhonePe, Paytm). Ledgerline reads them,
-categorises each payment, and shows where your money went this month. No bank login.
+Connect Gmail, paste the alert emails or SMS your bank already sends (any Indian bank or card issuer on RBI's
+lists), upload `.eml` files, or drop in UPI payment screenshots (GPay, PhonePe, Paytm). Ledgerline reads them,
+files each payment by category, and shows where your money went this month. No bank login.
 
-> **Live demo:** https://ledgerline-web-delta.vercel.app · **API:** https://ledgerline-api.openinvestor.in/api/health
-> **Try the demo** on the sign-in screen: a private account with six months of sample payments, deleted when you sign out or after 24 hours. Or create an account, then **Import → Try sample alerts**.
+> **Live app:** https://ledgerline-web-delta.vercel.app · **API health:** https://ledgerline-api.openinvestor.in/api/health
+> **Reviewing this?** Click **Try the demo** on the sign-in screen: a private account with six months of sample
+> payments, deleted when you sign out or after 24 hours. [SUBMISSION.md](SUBMISSION.md) has a 5-minute tour and maps
+> each evaluation criterion to where it is in the code.
+
+![Five ways in, one pipeline, one ledger](docs/architecture.svg)
+
+**In numbers:**
+- **302 tests**, all passing: 193 of them parser cases over 56 alert formats (most from real alerts, 23 reconstructed from bank wording).
+- **53 banks and card issuers** recognised by sender, from RBI's lists.
+- **Tested on a real inbox:** the first 12-month Gmail sync of my own inbox read **1,953 bank emails**. Reviewing the
+  ones it rejected led to the parser fixes listed under [Testing and debugging](#testing-and-debugging).
+- **MERN:** MongoDB Atlas, Express 5, React 19 and Node 24, in TypeScript end to end. Architecture:
+  [docs/architecture.md](docs/architecture.md).
 
 ## The problem
 Indian spending is spread across UPI apps, credit cards, debit cards and NEFT/IMPS. Every bank sends an alert
@@ -15,10 +27,37 @@ Budgeting apps either want your bank credentials or make you type everything in 
 Ledgerline uses what you already receive and treats the **UPI reference number** as the bank-wide ID of a
 payment. An email and a screenshot of the same payment become **one** transaction.
 
+## How data gets in
+Five inputs, one pipeline. Every input becomes plain text, the text is parsed into the same fields, and the same
+de-duplication decides whether it is a new payment, a second copy of one you already have, or the same payment from
+another source.
+
+| Input | What you do | Endpoint | What reads it |
+|---|---|---|---|
+| **Gmail** | Connect once (read-only). It syncs every 3 hours and on **Sync now**; the first sync goes back 12 months | `POST /api/gmail/sync` | `services/gmail.ts`: searches bank domains only, then skips marketing addresses and support replies |
+| **Bank SMS** | Paste them, one per line | `POST /api/imports/text` | `parsers/sources.ts` splits them, `parsers/extract.ts` parses each |
+| **Alert text** | Paste one or more alert emails, separated by a `---` line or two blank lines | `POST /api/imports/text` | same as SMS |
+| **`.eml` files** | Save the alert from your mail app and upload it (steps for Gmail, Outlook, Apple Mail on the tab) | `POST /api/imports/emails` | `mailparser`, then the same parser; card statements go to `parsers/statements.ts` |
+| **UPI screenshot** | Upload the app's "payment successful" screen | `POST /api/imports/screenshots` | `sharp` cleans the image, Tesseract OCR reads it, then the same parser |
+
+| ![Bank SMS pasted one per line](docs/screenshots/import-sms-dark.jpg) | ![A UPI screenshot read by OCR](docs/screenshots/import-screenshot-dark.jpg) |
+|---|---|
+| **SMS:** three banks' formats in one paste, three payments | **Screenshot:** OCR reads payee, amount and UPI reference |
+| ![An .eml file imported](docs/screenshots/import-eml-dark.jpg) | ![The Gmail tab](docs/screenshots/import-gmail-dark.jpg) |
+| **`.eml`:** the same parser as Gmail | **Gmail:** linking is real but limited to test users (see limitations); the demo explains this |
+
+**What is stored, and what isn't.** Each payment is one `Transaction` document: amount in integer paise, your share
+if it was split, direction, mode, payee, category, bank, account last 4, UPI reference, date (IST), any foreign
+currency, a review flag, and a list of `sources`, each holding only the input kind and a SHA-256 hash. The raw email
+text and the image are never stored. The hash is how an import of the same email or image is recognised. The UPI
+reference (unique per user) is how a bank email and a screenshot of the same payment become one row. Everything
+else (month totals, budgets, recurring payments, account balances, card bills, CSV export) is computed from these
+documents. Details and a worked example: [docs/architecture.md](docs/architecture.md).
+
 ## Features
 - **Import alerts:** paste one or many alert emails (separated by `---`) or bank SMS (one per line), or upload `.eml` files.
 - **Gmail linking:** connect Gmail (read-only) to pull bank alerts straight from the inbox. It syncs every 3 hours
-  (server timer, plus on open when the server slept) and on **Sync now**.
+  (a server timer, plus when you open the app if the last sync is over 3 hours old) and on **Sync now**.
   The first sync looks back 12 months and takes the whole backlog in the background with a progress bar;
   the next sync resumes where the last one stopped (or rescans the 12 months on request).
   Gmail messages go through the same pipeline as `.eml` uploads, so an email you already uploaded is not counted twice.
@@ -36,7 +75,7 @@ payment. An email and a screenshot of the same payment become **one** transactio
 - **Extracts** amount, direction, mode (UPI / credit card / debit card / NEFT / IMPS / RTGS / ATM / net banking),
   merchant, date (IST), bank, account last-4 and UPI reference.
 - **Rejects non-payments:** OTPs, e-mandate reminders, declined transactions, EMI and balance-transfer offers,
-  fraud-awareness mails and anything dated after the email was sent are not saved.
+  fraud-awareness mails and anything dated more than a day after the email was sent are not saved.
 - **Real payee names only:** the name comes from the alert's payee field or UPI ID, never from surrounding prose.
   An alert with no payee is named after the other account (`A/c ••1234`) or the mode ("UPI payment") and flagged
   for review.
@@ -63,7 +102,7 @@ payment. An email and a screenshot of the same payment become **one** transactio
 - **Monthly overview:** spent vs received, change vs last month, by category, by payment mode, daily spend.
   Credit card bill payments (CRED included) and transfers between your own accounts are kept out of spent and
   received; card repayments show as their own "Repaid to cards" figure. A transfer counts as your own when the
-  payee is your name (banks' truncations like "ROHAN MEH" included) or one of your own accounts, and the row is
+  payee is your name (banks' truncations like "ASHA RA" included) or one of your own accounts, and the row is
   renamed to your name.
 - **Budgets** per category, with warnings at 80% and 100%.
 - **Recurring payment detection:** weekly or monthly merchants with stable amounts, and when the next one is due.
@@ -81,13 +120,16 @@ payment. An email and a screenshot of the same payment become **one** transactio
 | Database | MongoDB (Atlas) with Mongoose 9 |
 | Parsing | mailparser (.eml), Tesseract.js + sharp (screenshots), custom field extractors |
 | Auth | bcrypt-hashed passwords, JWT bearer tokens, rate-limited login |
-| Tests | Vitest, Supertest, mongodb-memory-server; GitHub Actions CI |
+| Tests | Vitest, Supertest, mongodb-memory-server (302 tests); GitHub Actions CI |
 | Hosting | Vercel (client), Oracle Cloud VM behind Caddy (API), MongoDB Atlas |
 
 ## Architecture
+The full write-up, with diagrams of the deployment, the import pipeline and the data model, a worked example and
+an FAQ, is in [docs/architecture.md](docs/architecture.md). In short:
+
 ```
 client/ (React) ──HTTP/JSON──▶ server/ (Express)
-                                 ├─ routes/        auth · transactions · imports · gmail · insights · accounts (Zod)
+                                 ├─ routes/        auth · transactions · imports · gmail · insights · accounts · profile · rules (Zod)
                                  ├─ parsers/
                                  │   ├─ sources.ts  paste / .eml / screenshot ──▶ plain text + sha256
                                  │   ├─ extract.ts  text ──▶ { amount, direction, mode, merchant, date, bank, last4, utr, balance, foreign }
@@ -147,7 +189,7 @@ says linking isn't set up. The OAuth redirect URI is `<CLIENT_ORIGIN>/import`.
 
 ### Test
 ```bash
-npm test               # 302 tests: parsers (real bank/app formats), OCR, API, de-duplication, insights, Gmail (Google faked at fetch)
+npm test               # 302 tests: parsers (56 alert formats), OCR, API, de-duplication, accounts, Gmail (Google faked at fetch)
 npm run typecheck
 ```
 
@@ -171,18 +213,21 @@ npm run typecheck
 | GET | `/api/summary?month=` | Month overview with budget status |
 | GET | `/api/trends?months=6&category=` | Monthly spending, oldest first, zero-filled |
 | GET | `/api/accounts` | Bank accounts with tracked balance, credit cards with cycle, latest statement and last payment |
-| GET | `/api/profile` | Your registered accounts and cards, plus the bank names alerts report |
+| GET | `/api/profile` | Your registered accounts and cards, plus the 53 bank names you can pick from |
 | PUT | `/api/profile/accounts` | Replace them: `{ accounts: [{ id?, kind: bank\|card, bank, last4, balance? (₹) }] }` |
 | GET | `/api/recurring` | Detected recurring payments |
-| GET / PUT / DELETE | `/api/budgets` | Per-category monthly limits |
+| GET / PUT | `/api/budgets` | Per-category monthly limits |
+| DELETE | `/api/budgets/:category` | Remove one category's limit |
 
 ## Deployment
-- **Database:** MongoDB Atlas free M0 cluster. Network access allows the VM (`161.118.185.249/32`) and the IP Atlas added
-  at setup, no longer `0.0.0.0/0`. Local dev uses `MONGODB_URI=memory`, so it needs no entry; add your current IP in
+- **Database:** MongoDB Atlas free M0 cluster. Network access allows only the API's VM and the IP Atlas added at setup, no longer
+  `0.0.0.0/0`. Local dev uses `MONGODB_URI=memory`, so it needs no entry; add your current IP in
   Atlas → Network Access to reach the cluster from elsewhere.
-- **API:** an always-on Oracle Cloud VM (Ubuntu 22.04, arm64), so the 3-hourly Gmail sync timer keeps running.
+- **API:** an always-on Oracle Cloud VM (Ubuntu 22.04, arm64), so the Gmail sync timer keeps running (it checks every 15 minutes and syncs a mailbox last synced over 3 hours ago).
   `https://ledgerline-api.openinvestor.in` → Caddy (automatic TLS, one site block in `/etc/caddy/Caddyfile`) →
   `localhost:4000` → the `ledgerline-api` systemd service ([deploy/ledgerline-api.service](deploy/ledgerline-api.service)).
+  <details><summary>Operating the VM (deploy, logs, secrets, one-time setup)</summary>
+
   - Deploy: `scripts/deploy-vm.sh` (fetches `main` into `/opt/ledgerline`, `npm ci` for the server workspace,
     installs the unit, restarts, prints `/api/health`). `scripts/deploy-vm.sh <ssh-host> <branch>` deploys a branch.
   - Logs: `ssh <ssh-host> journalctl -u ledgerline-api -f`. A timer run logs `Scheduled Gmail sync: N mailbox(es) due`.
@@ -197,46 +242,87 @@ npm run typecheck
     security list and iptables for the VM's other Caddy site.
   - Gmail linking: add `https://<vercel-domain>/import` as a redirect URI on the Google OAuth client. The redirect
     lands on the web app, so moving the API doesn't touch it.
+
+  </details>
 - **Client:** Vercel project at the repo root. [vercel.json](vercel.json) builds only the `client` workspace (so the `shared` package resolves) and adds the SPA rewrite. Set `VITE_API_URL=https://ledgerline-api.openinvestor.in` for Production.
 
-## Testing and known limitations
-What's covered, and what's known not to work yet:
-[docs/research-ingestion.md#known-limitations](docs/research-ingestion.md#known-limitations).
-In short:
-- PhonePe and Paytm receipt layouts are reconstructed, not checked against real screenshots.
+## Testing and debugging
+**Automated:** `npm test` runs 302 server tests (Vitest + Supertest) against an in-memory MongoDB, with Google faked at
+`fetch`. CI runs them and typechecks the server on every push to `main` and every pull request; `npm run typecheck` checks both packages.
+
+| File | Tests | What it covers |
+|---|---|---|
+| `parsers.test.ts` | 193 | 56 alert formats across banks, cards, UPI apps and SMS (anonymised; 23 reconstructed from documented wording); OTPs, declines, promotions and EMI offers that must be rejected; sender checks |
+| `api.test.ts` | 40 | Auth, validation errors, imports, duplicates, UPI-reference merges under concurrent imports, edits, budgets, insights, CSV |
+| `accounts.test.ts` | 22 | Profile accounts, balances, card cycles, statements, bill payments, user isolation |
+| `gmail.test.ts` | 17 | OAuth state, sealed token, oldest-first sync and resume, rate-limit retries, skipped senders and replies |
+| `statements.test.ts` | 12 | Card statement emails and PDF names from Axis, HDFC, ICICI, Kotak, SBI Card |
+| `demo.test.ts` | 11 | Seeded demo data, rate limit, deletion on sign-out and expiry |
+| `ocr.test.ts` | 4 | Real OCR on rendered receipts, the ₹-read-as-2 fix |
+| `recurring.test.ts` | 3 | Weekly and monthly recurring detection |
+
+**On real data.** I ran the first 12-month Gmail sync on my own inbox: **1,953 bank emails**, 1,006 new payments,
+328 already imported, 9 merged with another source, 65 card statements, 545 rejected. I then checked the 509 rejects
+that came from bank addresses by hand. **32 were real payments the parser missed:**
+- HDFC card spends with a SmartEMI tip in the footer;
+- Kotak's "has been done on your card" wording;
+- Axis USD remittances;
+- an HDFC statement whose PDF name had no counter.
+
+The same review found the opposite problem: **165 offer emails from bank marketing addresses** had been accepted as
+payments. Those addresses are skipped now and the rows were deleted.
+
+After the fixes, a 12-month rescan of **1,718 emails** added 28 payments and 1 statement, recognised 1,299 as
+already imported, rejected 390 (OTPs, reminders, notices, support replies), and had 0 errors.
+
+**Bugs found and fixed** (each with a test that failed first):
+
+| Bug | Cause | Fix |
+|---|---|---|
+| A ₹1,00,000 receipt read as ₹21,00,000 | Tesseract has no ₹ and reads the big sign as "2" | A leading "2" that is OCR's only unsure symbol is read as ₹; "Rupees One Lakh Only" wins when present |
+| Gmail sync stopped after ~100 of ~2,000 emails | Gmail's per-user quota is 6,000 units a minute, and a message with a PDF costs far more than 5 units | Retries back off for up to 60 s per attempt, so a sync waits out the minute window instead of failing |
+| Real card alerts rejected as promotions | HDFC and Kotak add EMI offers in the footer | Promo words only count up to the end of the amount's sentence, unless the mail has no card, account, reference or date |
+| Kotak spends saved as credits | "available Credit Limit" matched "credit" | "Credit Limit" is ignored for direction; "has been done on" is a debit |
+| Profile crashed for older accounts | Users created before Profile had no `accounts` field, and `.lean()` skips defaults | Missing field treated as empty in both readers |
+| A signed-out demo could still write data | A demo's 7-day token outlived the deleted user | `requireAuth` checks the user exists and isn't an expired demo |
+| Overview could open on a future month | The month picker had no upper bound | Next stops at the current IST month; a future `?month=` falls back to it |
+
+**Known limitations** (full list: [docs/research-ingestion.md](docs/research-ingestion.md#known-limitations)):
+- When OCR drops the ₹ entirely (it can on some fonts), a bare amount like `180.00` isn't accepted, and the screenshot
+  is reported as unreadable instead of guessed.
+- PhonePe and Paytm receipt layouts are reconstructed, not checked against many real screenshots.
 - Foreign-currency amounts use the ECB reference rate without the card's markup (flagged for review).
-- SMS formats are built from documented bank wording, not real messages.
+- SMS formats come from documented bank wording; I didn't have real SMS exports to test against.
+- HDFC and ICICI put the statement amount only in a password-protected PDF, so those cards show the due date alone.
 - The JWT is kept in `localStorage` (simpler cross-site hosting; an httpOnly cookie would be safer against XSS).
 - Gmail linking runs in Google's **Testing** mode: only test users added in Google Cloud can connect, Google shows an
-  "unverified app" screen, and access expires after 7 days (the app then asks you to connect again). Opening it to
-  everyone needs Google's verification and a security assessment for the restricted `gmail.readonly` scope.
+  "unverified app" screen, and access expires after 7 days. Opening it to everyone needs Google's verification and a
+  security assessment for the restricted `gmail.readonly` scope.
 
 ## Screenshots
-Dark-first fintech design: electric lime on violet-black with a light variant, a floating dock instead of a
-sidebar, and glossy 3D art for every spending category (generated with Codex, shipped as WebP). Motion comes from
-the `motion` package and switches off under reduced-motion; taps, saves and imports give haptic feedback on
-Android and iOS 18+. Design notes: [docs/research-redesign.md](docs/research-redesign.md).
-
-Added since the redesign:
-- **Gmail tab:** connect, then **Sync now** shows a lime progress bar ("Reading 120 of 435 emails") while the
-  server works through the backlog. It keeps running if you leave the page. When it finishes, the results card
-  shows counts (new · merged · already imported · couldn't read) and lists only the emails it couldn't read, with
-  the reason.
-- **Overview:** a "Repaid to cards" figure under Spent and Received when you paid card bills that month. The totals
-  column widens to fit lakh-size amounts.
-- **Email files tab:** a "How do I save an email as a file?" panel with steps for Gmail, Outlook and Apple Mail.
-- **New categories:** Card repayment and Self transfer reuse the Bills and Transfers art, and can't be budgeted.
+Dark-first design: electric lime on violet-black, with a light theme, a floating dock instead of a sidebar, and 3D
+art for every spending category. Motion uses the `motion` package and switches off under reduced motion; taps, saves
+and imports give haptic feedback on Android and iOS 18+. Design notes: [docs/research-redesign.md](docs/research-redesign.md).
+All screenshots are of the demo account.
 
 | | |
 |---|---|
-| ![Sign in, dark theme](docs/screenshots/sign-in-dark.jpg) | ![Monthly overview, dark theme](docs/screenshots/overview-dark.jpg) |
-| **Sign in:** floating 3D hero with sample entries | **Overview:** count-up total, Received and Repaid to cards, peak day in lime |
-| ![Ledger, light theme](docs/screenshots/transactions-light.jpg) | ![Import result with success art](docs/screenshots/import-success.jpg) |
-| **Ledger:** grouped by day, category art on every row | **Import:** paste, .eml or screenshots; results animate in |
-| ![Budgets, light theme](docs/screenshots/budgets-light.jpg) | ![Mobile overview](docs/screenshots/mobile-overview.jpg) |
-| **Budgets:** near limit at 80%, over limit at 100% | **Mobile:** the dock and sheets adapt at 375px |
-| ![Email files tab with saving steps open](docs/screenshots/import-eml-steps.jpg) | |
-| **Email files:** how to save an alert as `.eml`, per mail app | |
+| ![Sign in](docs/screenshots/sign-in-dark.jpg) | ![Monthly overview](docs/screenshots/overview-dark.jpg) |
+| **Sign in:** sign in, create an account, or try the demo | **Overview:** spent vs received, change vs last month, daily spend, money in your accounts |
+| ![Last 6 months and categories](docs/screenshots/overview-trends-dark.jpg) | ![Overview, light theme](docs/screenshots/overview-light.jpg) |
+| **Trends:** last 6 months by category, spending by category, budgets | **Light theme** |
+| ![Ledger](docs/screenshots/ledger-dark.jpg) | ![All time](docs/screenshots/ledger-all-time-dark.jpg) |
+| **Ledger:** filters, search, review flags, CSV export | **All time:** every month, grouped, with totals |
+| ![Edit and split a payment](docs/screenshots/edit-sheet-dark.jpg) | ![Accounts](docs/screenshots/accounts-dark.jpg) |
+| **Edit:** category (optionally for every payment to that merchant), split equally or by share | **Accounts:** balances kept up to date, each card's cycle, last bill and when it was paid |
+| ![Profile](docs/screenshots/profile-dark.jpg) | ![Pasted alerts imported](docs/screenshots/import-results-dark.jpg) |
+| **Profile:** your bank accounts with today's balance, and your cards | **Import:** each alert's result, here all created |
+| ![Budgets](docs/screenshots/budgets-dark.jpg) | ![Budgets, light theme](docs/screenshots/budgets-light.jpg) |
+| **Budgets:** on track, near the limit at 80%, over at 100% | **Budgets, light theme** |
+
+| ![Mobile overview](docs/screenshots/mobile-overview.jpg) | ![Mobile accounts](docs/screenshots/mobile-accounts.jpg) | ![Mobile ledger](docs/screenshots/mobile-ledger.jpg) |
+|---|---|---|
+| **Mobile:** Overview | **Mobile:** Accounts | **Mobile:** Ledger |
 
 ## AI development experience: Code0
 

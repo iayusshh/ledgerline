@@ -1,0 +1,223 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 560" width="1200" height="560" role="img" aria-labelledby="title desc">
+  <title id="title">Ledgerline architecture</title>
+  <desc id="desc">The React app on Vercel talks over HTTPS to an Express API on an Oracle Cloud VM behind Caddy, which stores data in MongoDB Atlas and calls Gmail and Frankfurter. Five inputs (screenshot, bank SMS, pasted alerts, .eml upload, Gmail sync) become plain text plus a sha256 hash, then pass one pipeline: duplicate check, card statement check, field parsing, UPI reference merge and categorisation, before being stored in MongoDB.</desc>
+  <defs>
+    <radialGradient id="glowViolet" cx="0.12" cy="0" r="0.7">
+      <stop offset="0" stop-color="#3b1f9e" stop-opacity="0.55"/>
+      <stop offset="1" stop-color="#3b1f9e" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="glowLime" cx="0.95" cy="1" r="0.55">
+      <stop offset="0" stop-color="#3d5a06" stop-opacity="0.45"/>
+      <stop offset="1" stop-color="#3d5a06" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="hero" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#2c1d5e"/>
+      <stop offset="1" stop-color="#1e172e"/>
+    </linearGradient>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,1 L9,5 L0,9 Z" fill="#8b6cff"/>
+    </marker>
+    <marker id="arrowMuted" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0,1 L9,5 L0,9 Z" fill="#a49cba"/>
+    </marker>
+    <style>
+      text { font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+      .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+      .ink { fill: #f4f1fb; }
+      .muted { fill: #a49cba; }
+      .violet { fill: #b7a6ff; }
+      .danger { fill: #ff6b88; }
+      .onlime { fill: #12100a; }
+      .h1 { font-size: 24px; font-weight: 700; letter-spacing: -0.3px; }
+      .lede { font-size: 13px; }
+      .kicker { font-size: 10.5px; font-weight: 600; letter-spacing: 1.6px; }
+      .title { font-size: 14px; font-weight: 600; }
+      .sub { font-size: 11.5px; }
+      .small { font-size: 10.5px; }
+      .stage { font-size: 12.5px; font-weight: 600; }
+      .chip { font-size: 11.5px; font-weight: 600; }
+      .stat { font-size: 12px; font-weight: 600; }
+      .box { fill: #151022; stroke: #f4f1fb; stroke-opacity: 0.1; }
+      .raised { fill: #1e172e; stroke: #f4f1fb; stroke-opacity: 0.1; }
+      .flow { fill: none; stroke: #8b6cff; stroke-width: 1.6; }
+      .flowMuted { fill: none; stroke: #a49cba; stroke-opacity: 0.55; stroke-width: 1.2; }
+      .branch { fill: none; stroke: #a49cba; stroke-opacity: 0.5; stroke-width: 1.1; stroke-dasharray: 3 3; }
+    </style>
+  </defs>
+
+  <!-- Backdrop: violet-black with the app's two light pools -->
+  <rect width="1200" height="560" rx="28" fill="#0b0814"/>
+  <rect width="1200" height="560" rx="28" fill="url(#glowViolet)"/>
+  <rect width="1200" height="560" rx="28" fill="url(#glowLime)"/>
+
+  <!-- Header -->
+  <rect x="40" y="30" width="22" height="22" rx="7" fill="#c6ff3d"/>
+  <path d="M46,46 L46,36 M46,46 L56,46" stroke="#12100a" stroke-width="2.4" stroke-linecap="round" fill="none"/>
+  <text x="72" y="49" class="ink h1">Ledgerline</text>
+  <text x="208" y="48" class="muted lede">How a bank alert becomes one row in your ledger</text>
+  <text x="1160" y="48" text-anchor="end" class="muted sub mono">React · Express 5 · MongoDB · Node 24</text>
+
+  <!-- ===== System ===== -->
+  <text x="40" y="86" class="muted kicker">SYSTEM</text>
+  <text x="486" y="86" class="muted small">Oracle Cloud VM · ledgerline-api.openinvestor.in</text>
+  <rect x="476" y="92" width="466" height="104" rx="20" fill="none" stroke="#8b6cff" stroke-opacity="0.45" stroke-dasharray="5 5"/>
+
+  <rect x="40" y="104" width="160" height="80" rx="16" class="box"/>
+  <text x="58" y="136" class="ink title">Vercel</text>
+  <text x="58" y="156" class="muted sub">static SPA build</text>
+  <text x="58" y="171" class="muted sub">SPA rewrite</text>
+
+  <rect x="258" y="104" width="170" height="80" rx="16" class="box"/>
+  <text x="276" y="136" class="ink title">Browser</text>
+  <text x="276" y="156" class="muted sub">React 19 · Vite</text>
+  <text x="276" y="171" class="muted sub">TanStack Query · motion</text>
+
+  <rect x="486" y="104" width="140" height="80" rx="16" class="box"/>
+  <text x="504" y="136" class="ink title">Caddy</text>
+  <text x="504" y="156" class="muted sub">automatic TLS</text>
+  <text x="504" y="171" class="muted sub">reverse proxy</text>
+
+  <rect x="684" y="104" width="250" height="80" rx="16" fill="url(#hero)" stroke="#8b6cff" stroke-opacity="0.8"/>
+  <text x="702" y="136" class="ink title">Express 5 API</text>
+  <text x="702" y="156" class="muted sub">Node 24 runs the .ts directly · Zod · JWT</text>
+  <text x="702" y="171" class="muted sub">timers: Gmail sync, demo cleanup</text>
+
+  <rect x="992" y="104" width="168" height="80" rx="16" class="box"/>
+  <text x="1010" y="136" class="ink title">MongoDB Atlas</text>
+  <text x="1010" y="156" class="muted sub">Mongoose 9</text>
+  <text x="1010" y="171" class="muted sub">6 collections</text>
+
+  <path d="M200,144 H256" class="flow" marker-end="url(#arrow)"/>
+  <text x="229" y="137" text-anchor="middle" class="muted small">serves</text>
+  <path d="M428,144 H484" class="flow" marker-end="url(#arrow)"/>
+  <text x="450" y="137" text-anchor="middle" class="muted small">HTTPS</text>
+  <path d="M626,144 H682" class="flow" marker-end="url(#arrow)"/>
+  <text x="654" y="137" text-anchor="middle" class="muted small">:4000</text>
+  <path d="M934,144 H990" class="flow" marker-end="url(#arrow)"/>
+  <text x="966" y="137" text-anchor="middle" class="muted small">TLS</text>
+
+  <path d="M735,184 V208" class="flowMuted" marker-end="url(#arrowMuted)"/>
+  <path d="M909,184 V208" class="flowMuted" marker-end="url(#arrowMuted)"/>
+  <rect x="650" y="210" width="170" height="30" rx="15" class="raised"/>
+  <text x="735" y="229" text-anchor="middle" class="ink sub">Google OAuth · Gmail API</text>
+  <rect x="834" y="210" width="150" height="30" rx="15" class="raised"/>
+  <text x="909" y="229" text-anchor="middle" class="ink sub">Frankfurter FX rates</text>
+
+  <!-- Atlas is also where the pipeline writes -->
+  <path d="M1112,184 V354" class="branch"/>
+
+  <line x1="40" y1="262" x2="1060" y2="262" stroke="#f4f1fb" stroke-opacity="0.08"/>
+
+  <!-- ===== Import pipeline ===== -->
+  <text x="40" y="288" class="muted kicker">FIVE WAYS IN</text>
+
+  <!-- Inputs -->
+  <g>
+    <rect x="40" y="298" width="210" height="36" rx="12" class="box"/>
+    <circle cx="58" cy="316" r="4" fill="#c6ff3d"/>
+    <text x="70" y="320" class="ink chip">Screenshot</text>
+    <text x="238" y="320" text-anchor="end" class="muted small">sharp + Tesseract</text>
+
+    <rect x="40" y="340" width="210" height="36" rx="12" class="box"/>
+    <circle cx="58" cy="358" r="4" fill="#c6ff3d"/>
+    <text x="70" y="362" class="ink chip">Bank SMS</text>
+    <text x="238" y="362" text-anchor="end" class="muted small">one per line</text>
+
+    <rect x="40" y="382" width="210" height="36" rx="12" class="box"/>
+    <circle cx="58" cy="400" r="4" fill="#c6ff3d"/>
+    <text x="70" y="404" class="ink chip">Pasted alerts</text>
+    <text x="238" y="404" text-anchor="end" class="muted small mono">--- between</text>
+
+    <rect x="40" y="424" width="210" height="36" rx="12" class="box"/>
+    <circle cx="58" cy="442" r="4" fill="#c6ff3d"/>
+    <text x="70" y="446" class="ink chip">.eml upload</text>
+    <text x="238" y="446" text-anchor="end" class="muted small">mailparser</text>
+
+    <rect x="40" y="466" width="210" height="36" rx="12" fill="#1e172e" stroke="#8b6cff" stroke-opacity="0.8"/>
+    <circle cx="58" cy="484" r="4" fill="#c6ff3d"/>
+    <text x="70" y="488" class="ink chip">Gmail sync</text>
+    <text x="238" y="488" text-anchor="end" class="muted small">bank senders only</text>
+  </g>
+
+  <!-- Converge into sources.ts -->
+  <path d="M250,316 C270,316 266,400 284,400" class="flowMuted"/>
+  <path d="M250,358 C270,358 266,400 284,400" class="flowMuted"/>
+  <path d="M250,400 H284" class="flowMuted"/>
+  <path d="M250,442 C270,442 266,400 284,400" class="flowMuted"/>
+  <path d="M250,484 C270,484 266,400 284,400" class="flowMuted" marker-end="url(#arrowMuted)"/>
+
+  <rect x="286" y="352" width="152" height="96" rx="16" class="raised"/>
+  <text x="302" y="378" class="ink stage mono">sources.ts</text>
+  <text x="302" y="398" class="muted sub">plain text</text>
+  <text x="302" y="414" class="muted sub">+ sha256 hash</text>
+  <text x="302" y="432" class="muted sub">raw input dropped</text>
+
+  <text x="476" y="350" class="muted small mono">services/ingest.ts · one pipeline for all five</text>
+
+  <!-- Stages -->
+  <path d="M438,400 H474" class="flow" marker-end="url(#arrow)"/>
+
+  <rect x="476" y="364" width="100" height="72" rx="14" class="box"/>
+  <text x="526" y="394" text-anchor="middle" class="ink stage">Seen it?</text>
+  <text x="526" y="412" text-anchor="middle" class="muted small mono">sha256 match</text>
+
+  <path d="M576,400 H590" class="flow" marker-end="url(#arrow)"/>
+  <rect x="592" y="364" width="100" height="72" rx="14" class="box"/>
+  <text x="642" y="394" text-anchor="middle" class="ink stage">Statement?</text>
+  <text x="642" y="412" text-anchor="middle" class="muted small mono">statements.ts</text>
+
+  <path d="M692,400 H706" class="flow" marker-end="url(#arrow)"/>
+  <rect x="708" y="364" width="100" height="72" rx="14" class="box"/>
+  <text x="758" y="394" text-anchor="middle" class="ink stage">Parse fields</text>
+  <text x="758" y="412" text-anchor="middle" class="muted small mono">extract.ts</text>
+
+  <path d="M808,400 H822" class="flow" marker-end="url(#arrow)"/>
+  <rect x="824" y="364" width="100" height="72" rx="14" class="box"/>
+  <text x="874" y="394" text-anchor="middle" class="ink stage">Same UTR?</text>
+  <text x="874" y="412" text-anchor="middle" class="muted small mono">utr index</text>
+
+  <path d="M924,400 H938" class="flow" marker-end="url(#arrow)"/>
+  <rect x="940" y="364" width="100" height="72" rx="14" fill="url(#hero)" stroke="#8b6cff" stroke-opacity="0.8"/>
+  <text x="990" y="394" text-anchor="middle" class="ink stage">Categorise</text>
+  <text x="990" y="412" text-anchor="middle" class="muted small mono">rule, keywords</text>
+
+  <path d="M1040,400 H1062" class="flow" marker-end="url(#arrow)"/>
+
+  <!-- MongoDB cylinder -->
+  <path d="M1064,364 V438 A48,11 0 0 0 1160,438 V364" fill="#1e172e" stroke="#c6ff3d" stroke-opacity="0.55"/>
+  <ellipse cx="1112" cy="364" rx="48" ry="11" fill="#c6ff3d"/>
+  <text x="1112" y="402" text-anchor="middle" class="ink stage">MongoDB</text>
+  <text x="1112" y="418" text-anchor="middle" class="muted small">fields + hash</text>
+
+  <!-- Outcomes -->
+  <path d="M526,436 V458" class="branch"/>
+  <path d="M642,436 V458" class="branch"/>
+  <path d="M758,436 V458" class="branch"/>
+  <path d="M874,436 V458" class="branch"/>
+  <path d="M990,436 V458" class="branch"/>
+
+  <rect x="484" y="460" width="84" height="26" rx="13" fill="none" stroke="#a49cba" stroke-opacity="0.6"/>
+  <text x="526" y="477" text-anchor="middle" class="muted chip">duplicate</text>
+  <rect x="600" y="460" width="84" height="26" rx="13" fill="#c6ff3d" fill-opacity="0.85"/>
+  <text x="642" y="477" text-anchor="middle" class="onlime chip">statement</text>
+  <rect x="716" y="460" width="84" height="26" rx="13" fill="none" stroke="#ff6b88" stroke-opacity="0.8"/>
+  <text x="758" y="477" text-anchor="middle" class="danger chip">failed</text>
+  <rect x="832" y="460" width="84" height="26" rx="13" fill="#8b6cff" fill-opacity="0.25" stroke="#8b6cff"/>
+  <text x="874" y="477" text-anchor="middle" class="violet chip">merged</text>
+  <rect x="948" y="460" width="84" height="26" rx="13" fill="#c6ff3d"/>
+  <text x="990" y="477" text-anchor="middle" class="onlime chip">created</text>
+
+  <!-- Real figures -->
+  <g>
+    <rect x="131" y="520" width="134" height="26" rx="13" class="raised"/>
+    <text x="198" y="537" text-anchor="middle" class="ink stat">302 <tspan class="muted" font-weight="400">tests in 8 files</tspan></text>
+    <rect x="277" y="520" width="182" height="26" rx="13" class="raised"/>
+    <text x="368" y="537" text-anchor="middle" class="ink stat">56 <tspan class="muted" font-weight="400">alert-format fixtures</tspan></text>
+    <rect x="471" y="520" width="164" height="26" rx="13" class="raised"/>
+    <text x="553" y="537" text-anchor="middle" class="ink stat">53 <tspan class="muted" font-weight="400">banks and card issuers</tspan></text>
+    <rect x="647" y="520" width="186" height="26" rx="13" class="raised"/>
+    <text x="740" y="537" text-anchor="middle" class="ink stat">1,953 <tspan class="muted" font-weight="400">emails in the first sync</tspan></text>
+    <rect x="845" y="520" width="224" height="26" rx="13" class="raised"/>
+    <text x="957" y="537" text-anchor="middle" class="ink stat">0 <tspan class="muted" font-weight="400">errors on the 1,718-email rescan</tspan></text>
+  </g>
+</svg>

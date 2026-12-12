@@ -160,12 +160,12 @@ into feat/v2 and audit (tests + live browser run) before the next wave. Append a
   browser run, real statement emails beyond the doc's wording, whether every issuer's PDF stays under Gmail's
   `smaller:1M` query filter.
 - 2026-12-12 deploy/oracle-vm: API moved off Render's free tier to the Oracle VM (ssh host `<ssh-host>`, Ubuntu 22.04
-  arm64, 161.118.185.249) so the Gmail timer runs. https://ledgerline-api.openinvestor.in (Cloudflare A record, DNS
+  arm64) so the Gmail timer runs. https://ledgerline-api.openinvestor.in (Cloudflare A record, DNS
   only) → Caddy site block → :4000 → systemd `ledgerline-api` (deploy/ledgerline-api.service, user `ledgerline`,
   /opt/ledgerline clone, Node 24 tarball in /opt/node-v24 beside the system Node 12). Secrets in
   /etc/ledgerline/api.env (root 0600), same JWT_SECRET/GMAIL_TOKEN_KEY as Render. scripts/deploy-vm.sh [host]
   [branch]. syncDueLinks now logs `Scheduled Gmail sync: N mailbox(es) due`. Vercel VITE_API_URL → the new URL.
-  Then Render retired: service suspended, render.yaml removed, Atlas network access narrowed to 161.118.185.249/32 (plus the auto-setup IP; 0.0.0.0/0 removed).
+  Then Render retired: service suspended, render.yaml removed, Atlas network access narrowed to the VM's IP (plus the auto-setup IP; 0.0.0.0/0 removed).
 
 ## 2026-12-12 Profile + fixes (branch feat/profile, off feat/v2)
 - Gmail first sync / rescan 12 months (FIRST_SYNC_DAYS 365, MAX_LISTED 5000): the API moved to an always-on VM.
@@ -210,3 +210,14 @@ into feat/v2 and audit (tests + live browser run) before the next wave. Append a
   replies); MARKETING_DOMAINS gained ICICI custcomm/customercomm.icicibank.com, HDFC mailers./updates., Axis
   digital.axisbankmail.bank.in. Those domains had put 165 fake rows in the owner's ledger (deleted on the VM).
   Independent audit + fixes. 301 tests. Deployed 323ebe3.
+- Submission docs (2026-12-12, under 24 h left). Frigga's brief grades: Technical skills 25%, Code quality 20%,
+  Problem solving 15%, AI tool usage (Code0) 15%, Functionality & testing 10%, GitHub repo & docs 10%,
+  Independent understanding 5%. README must have: name/description, features, tech, architecture, setup, run,
+  screenshots or demo, Code0 experience with 3-5 tasks. Decisions: README keeps a one-screen recruiter summary on
+  top, full reference below; SUBMISSION.md at root maps each criterion to evidence; docs/architecture.md with
+  Mermaid diagrams + one rendered SVG (app colours) at the top of the README; evidence = design decisions, bugs
+  found and fixed, anonymised real-inbox numbers (12-month scan: 1,953 bank emails, 509 rejects reviewed, 165
+  marketing rows caught), test coverage by area. Screenshots from the demo account only (Asha Rao), never real
+  data. Code0 section stays as written. Videos after docs: a 1-minute public launch video (3D + real UI, user's
+  hyperframes/3D skills, the animatedshorts project) and a 2-3 minute walkthrough with AI voiceover +
+  captions, script in docs/walkthrough-script.md.
