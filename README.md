@@ -162,8 +162,8 @@ npm run typecheck
 | GET / PUT / DELETE | `/api/budgets` | Per-category monthly limits |
 
 ## Deployment
-- **Database:** MongoDB Atlas free M0 cluster, network access open to `0.0.0.0/0` (Render's IPs aren't fixed; the VM's
-  is 161.118.185.249 if you narrow it once Render is retired).
+- **Database:** MongoDB Atlas free M0 cluster. Network access allows only the VM (`161.118.185.249/32`); local dev uses
+  `MONGODB_URI=memory`, so it needs no entry. Add your own IP in Atlas → Network Access to reach the cluster from elsewhere.
 - **API:** an always-on Oracle Cloud VM (Ubuntu 22.04, arm64), so the 3-hourly Gmail sync timer keeps running.
   `https://ledgerline-api.openinvestor.in` → Caddy (automatic TLS, one site block in `/etc/caddy/Caddyfile`) →
   `localhost:4000` → the `ledgerline-api` systemd service ([deploy/ledgerline-api.service](deploy/ledgerline-api.service)).
@@ -179,7 +179,6 @@ npm run typecheck
     as it is), a `ledgerline` system user owning a clone of this repo in `/opt/ledgerline`, the env file, the
     Caddy site, and a DNS-only (grey cloud) Cloudflare A record. Ports 80/443 were already open in the OCI
     security list and iptables for the VM's other Caddy site.
-  - Fallback: [render.yaml](render.yaml) still describes the old Render free-tier service (it sleeps when idle).
   - Gmail linking: add `https://<vercel-domain>/import` as a redirect URI on the Google OAuth client. The redirect
     lands on the web app, so moving the API doesn't touch it.
 - **Client:** Vercel project at the repo root. [vercel.json](vercel.json) builds only the `client` workspace (so the `shared` package resolves) and adds the SPA rewrite. Set `VITE_API_URL=https://ledgerline-api.openinvestor.in` for Production.

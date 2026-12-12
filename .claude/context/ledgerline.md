@@ -16,7 +16,7 @@ payment arriving as an email and a screenshot is stored once, matched on the 12-
 - Privacy: only parsed fields + a sha256 of the source are stored. Raw email text and images are never stored.
 - Months are Indian calendar months (IST, +05:30).
 - Shared vocabulary/types live in `shared/index.ts` (`@ledgerline/shared`) — client imports them too.
-- Hosting: MongoDB Atlas + Oracle VM `tradescan` (API, systemd + Caddy, since 2026-12-12; Render kept as fallback) + Vercel (client). Local dev: `MONGODB_URI=memory`.
+- Hosting: MongoDB Atlas + Oracle VM `tradescan` (API, systemd + Caddy, since 2026-12-12; Render retired) + Vercel (client). Local dev: `MONGODB_URI=memory`.
 - Tests: Vitest + Supertest + mongodb-memory-server. No E2E.
 - Gmail import (2026-12-11): server-side OAuth with an encrypted refresh token, Google Testing mode, manual
   "Sync now", 90-day first lookback, whole backlog per sync in the background with a progress bar (owner's call,
@@ -165,4 +165,4 @@ into feat/v2 and audit (tests + live browser run) before the next wave. Append a
   /opt/ledgerline clone, Node 24 tarball in /opt/node-v24 beside the system Node 12). Secrets in
   /etc/ledgerline/api.env (root 0600), same JWT_SECRET/GMAIL_TOKEN_KEY as Render. scripts/deploy-vm.sh [host]
   [branch]. syncDueLinks now logs `Scheduled Gmail sync: N mailbox(es) due`. Vercel VITE_API_URL → the new URL.
-  Render service and render.yaml kept until the owner retires them.
+  Then Render retired: service suspended, render.yaml removed, Atlas network access narrowed to 161.118.185.249/32.

@@ -9,8 +9,8 @@ createApp(env).listen(env.PORT, () => {
   console.log(`Ledgerline API listening on :${env.PORT}`);
 });
 
-// Background Gmail sync. Tests never load this file; they call syncDueLinks directly. A host that sleeps
-// (Render free) only runs the timer while awake, so the web app also syncs on open.
+// Background Gmail sync. Tests never load this file; they call syncDueLinks directly. The web app also syncs on
+// open, which covers restarts (and covered Render's free tier, which slept through this timer).
 const gmail = gmailConfig(env);
 if (gmail) {
   const tick = () => {
