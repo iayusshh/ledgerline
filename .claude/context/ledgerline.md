@@ -202,3 +202,11 @@ into feat/v2 and audit (tests + live browser run) before the next wave. Append a
   (429)"); demo error shows in the danger colour; Profile shows "Demo account" instead of the generated email;
   demo sign-out doesn't wait for the DELETE; sign-in form disabled while a demo starts. Kept: budgets only hold
   from the 3rd; a demo started on a month's last day rolls into a near-empty month. 270 tests.
+- Gmail parser on real mail (2026-12-12): a scan of the owner's 12-month inbox found 509 rejects. Fixed (with
+  anonymised fixtures): promo footers on real alerts (HDFC SmartEMI tip, Kotak EMI offer) only count up to the
+  end of the amount's sentence; a promo word anywhere still rejects a mail with no card/account digits, UTR or
+  date; "outward remittance transaction" is a debit; Kotak "has been done on" is a debit and "Credit Limit" isn't
+  a credit; HDFC pre-2026 statement PDF name has no counter; the sync skips "Re:"/"<Auto>" subjects (support
+  replies); MARKETING_DOMAINS gained ICICI custcomm/customercomm.icicibank.com, HDFC mailers./updates., Axis
+  digital.axisbankmail.bank.in. Those domains had put 165 fake rows in the owner's ledger (deleted on the VM).
+  Independent audit + fixes. 301 tests. Deployed 323ebe3.
