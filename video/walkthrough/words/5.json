@@ -1,0 +1,446 @@
+[
+  {
+    "text": "Data",
+    "start": 0.21,
+    "end": 0.35,
+    "id": "w0"
+  },
+  {
+    "text": "comes",
+    "start": 0.35,
+    "end": 0.79,
+    "id": "w1"
+  },
+  {
+    "text": "in",
+    "start": 0.79,
+    "end": 0.95,
+    "id": "w2"
+  },
+  {
+    "text": "five",
+    "start": 1.04,
+    "end": 1.31,
+    "id": "w3"
+  },
+  {
+    "text": "ways.",
+    "start": 1.31,
+    "end": 1.86,
+    "id": "w4"
+  },
+  {
+    "text": "Gmail,",
+    "start": 1.9,
+    "end": 2.32,
+    "id": "w5"
+  },
+  {
+    "text": "pasted",
+    "start": 2.32,
+    "end": 2.84,
+    "id": "w6"
+  },
+  {
+    "text": "alert",
+    "start": 2.84,
+    "end": 3.08,
+    "id": "w7"
+  },
+  {
+    "text": "emails,",
+    "start": 3.08,
+    "end": 3.48,
+    "id": "w8"
+  },
+  {
+    "text": "bank",
+    "start": 3.48,
+    "end": 4.05,
+    "id": "w9"
+  },
+  {
+    "text": "SMS,",
+    "start": 4.05,
+    "end": 4.56,
+    "id": "w10"
+  },
+  {
+    "text": "saved",
+    "start": 4.6,
+    "end": 4.79,
+    "id": "w11"
+  },
+  {
+    "text": "email",
+    "start": 4.83,
+    "end": 5.16,
+    "id": "w12"
+  },
+  {
+    "text": "files,",
+    "start": 5.16,
+    "end": 5.7,
+    "id": "w13"
+  },
+  {
+    "text": "and",
+    "start": 5.7,
+    "end": 5.88,
+    "id": "w14"
+  },
+  {
+    "text": "UPI",
+    "start": 5.96,
+    "end": 6.16,
+    "id": "w15"
+  },
+  {
+    "text": "screenshots,",
+    "start": 6.16,
+    "end": 6.89,
+    "id": "w16"
+  },
+  {
+    "text": "which",
+    "start": 6.91,
+    "end": 7.19,
+    "id": "w17"
+  },
+  {
+    "text": "are",
+    "start": 7.19,
+    "end": 7.35,
+    "id": "w18"
+  },
+  {
+    "text": "read",
+    "start": 7.36,
+    "end": 7.58,
+    "id": "w19"
+  },
+  {
+    "text": "with",
+    "start": 7.58,
+    "end": 7.8,
+    "id": "w20"
+  },
+  {
+    "text": "OCR.",
+    "start": 7.8,
+    "end": 8,
+    "id": "w21"
+  },
+  {
+    "text": "They",
+    "start": 8.21,
+    "end": 8.26,
+    "id": "w22"
+  },
+  {
+    "text": "all",
+    "start": 8.26,
+    "end": 8.45,
+    "id": "w23"
+  },
+  {
+    "text": "go",
+    "start": 8.47,
+    "end": 8.55,
+    "id": "w24"
+  },
+  {
+    "text": "through",
+    "start": 8.62,
+    "end": 9.05,
+    "id": "w25"
+  },
+  {
+    "text": "one",
+    "start": 9.05,
+    "end": 9.24,
+    "id": "w26"
+  },
+  {
+    "text": "pipeline.",
+    "start": 9.25,
+    "end": 10,
+    "id": "w27"
+  },
+  {
+    "text": "The",
+    "start": 10,
+    "end": 10.21,
+    "id": "w28"
+  },
+  {
+    "text": "same",
+    "start": 10.21,
+    "end": 10.38,
+    "id": "w29"
+  },
+  {
+    "text": "email",
+    "start": 10.38,
+    "end": 10.65,
+    "id": "w30"
+  },
+  {
+    "text": "twice",
+    "start": 10.65,
+    "end": 10.92,
+    "id": "w31"
+  },
+  {
+    "text": "is",
+    "start": 10.92,
+    "end": 10.95,
+    "id": "w32"
+  },
+  {
+    "text": "caught",
+    "start": 11.04,
+    "end": 11.36,
+    "id": "w33"
+  },
+  {
+    "text": "by",
+    "start": 11.36,
+    "end": 11.47,
+    "id": "w34"
+  },
+  {
+    "text": "a",
+    "start": 11.47,
+    "end": 11.52,
+    "id": "w35"
+  },
+  {
+    "text": "fingerprint",
+    "start": 11.9,
+    "end": 12.13,
+    "id": "w36"
+  },
+  {
+    "text": "of",
+    "start": 12.13,
+    "end": 12.23,
+    "id": "w37"
+  },
+  {
+    "text": "its",
+    "start": 12.23,
+    "end": 12.36,
+    "id": "w38"
+  },
+  {
+    "text": "content.",
+    "start": 12.46,
+    "end": 13,
+    "id": "w39"
+  },
+  {
+    "text": "The",
+    "start": 13.2,
+    "end": 13.24,
+    "id": "w40"
+  },
+  {
+    "text": "same",
+    "start": 13.24,
+    "end": 13.55,
+    "id": "w41"
+  },
+  {
+    "text": "payment",
+    "start": 13.56,
+    "end": 14.11,
+    "id": "w42"
+  },
+  {
+    "text": "from",
+    "start": 14.11,
+    "end": 14.43,
+    "id": "w43"
+  },
+  {
+    "text": "two",
+    "start": 14.43,
+    "end": 14.63,
+    "id": "w44"
+  },
+  {
+    "text": "sources,",
+    "start": 14.9,
+    "end": 15.36,
+    "id": "w45"
+  },
+  {
+    "text": "say",
+    "start": 15.36,
+    "end": 15.61,
+    "id": "w46"
+  },
+  {
+    "text": "an",
+    "start": 15.73,
+    "end": 15.77,
+    "id": "w47"
+  },
+  {
+    "text": "SMS",
+    "start": 15.77,
+    "end": 16.01,
+    "id": "w48"
+  },
+  {
+    "text": "and",
+    "start": 16.01,
+    "end": 16.25,
+    "id": "w49"
+  },
+  {
+    "text": "an",
+    "start": 16.25,
+    "end": 16.41,
+    "id": "w50"
+  },
+  {
+    "text": "email,",
+    "start": 16.41,
+    "end": 17,
+    "id": "w51"
+  },
+  {
+    "text": "is",
+    "start": 17,
+    "end": 17.09,
+    "id": "w52"
+  },
+  {
+    "text": "matched",
+    "start": 17.15,
+    "end": 17.56,
+    "id": "w53"
+  },
+  {
+    "text": "by",
+    "start": 17.6,
+    "end": 17.72,
+    "id": "w54"
+  },
+  {
+    "text": "its",
+    "start": 17.72,
+    "end": 17.92,
+    "id": "w55"
+  },
+  {
+    "text": "UPI",
+    "start": 17.92,
+    "end": 18.11,
+    "id": "w56"
+  },
+  {
+    "text": "reference",
+    "start": 18.11,
+    "end": 18.7,
+    "id": "w57"
+  },
+  {
+    "text": "and",
+    "start": 18.7,
+    "end": 18.88,
+    "id": "w58"
+  },
+  {
+    "text": "becomes",
+    "start": 18.96,
+    "end": 19.36,
+    "id": "w59"
+  },
+  {
+    "text": "one",
+    "start": 19.36,
+    "end": 19.56,
+    "id": "w60"
+  },
+  {
+    "text": "row.",
+    "start": 19.56,
+    "end": 20,
+    "id": "w61"
+  },
+  {
+    "text": "Only",
+    "start": 20,
+    "end": 20.21,
+    "id": "w62"
+  },
+  {
+    "text": "the",
+    "start": 20.21,
+    "end": 20.35,
+    "id": "w63"
+  },
+  {
+    "text": "extracted",
+    "start": 20.35,
+    "end": 20.79,
+    "id": "w64"
+  },
+  {
+    "text": "fields",
+    "start": 20.84,
+    "end": 21.1,
+    "id": "w65"
+  },
+  {
+    "text": "are",
+    "start": 21.1,
+    "end": 21.24,
+    "id": "w66"
+  },
+  {
+    "text": "stored,",
+    "start": 21.25,
+    "end": 21.64,
+    "id": "w67"
+  },
+  {
+    "text": "never",
+    "start": 21.71,
+    "end": 21.9,
+    "id": "w68"
+  },
+  {
+    "text": "the",
+    "start": 21.91,
+    "end": 22.05,
+    "id": "w69"
+  },
+  {
+    "text": "email",
+    "start": 22.05,
+    "end": 22.3,
+    "id": "w70"
+  },
+  {
+    "text": "or",
+    "start": 22.3,
+    "end": 22.36,
+    "id": "w71"
+  },
+  {
+    "text": "the",
+    "start": 22.46,
+    "end": 22.55,
+    "id": "w72"
+  },
+  {
+    "text": "image.",
+    "start": 22.55,
+    "end": 23,
+    "id": "w73"
+  }
+]

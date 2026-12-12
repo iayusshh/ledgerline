@@ -1,0 +1,47 @@
+[
+ {
+  "id": "s1",
+  "title": "Hook",
+  "text": "Every bank in India sends you an alert for every payment. Ledgerline turns those alerts into a ledger: no bank login, no typing."
+ },
+ {
+  "id": "s2",
+  "title": "Sign in and the demo",
+  "text": "Anyone can try it. The demo makes a private account with six months of payments, and deletes it when you sign out or after twenty-four hours."
+ },
+ {
+  "id": "s3",
+  "title": "Overview",
+  "text": "Overview shows what you spent this month against last month, day by day, and how much is in your accounts. Card bill payments and transfers between your own accounts are kept out of spending, so nothing is counted twice. The last six months can be filtered by category. You cannot go past the current month."
+ },
+ {
+  "id": "s4",
+  "title": "Ledger",
+  "text": "The Ledger has every payment, searchable, month by month or all time. Change a category once and future payments to that merchant follow. Split a dinner, and only your share counts in totals and budgets."
+ },
+ {
+  "id": "s5",
+  "title": "Budgets",
+  "text": "Set a monthly budget per category. It warns you at eighty percent and again when you go over."
+ },
+ {
+  "id": "s6",
+  "title": "Import: five ways in",
+  "text": "Data comes in five ways: Gmail, pasted alert emails, bank SMS, saved email files, and UPI screenshots, which are read with OCR. They all go through one pipeline. The same email twice is caught by a fingerprint of its content. The same payment from two sources, say an SMS and an email, is matched by its UPI reference and becomes one row. Only the extracted fields are stored, never the email or the image."
+ },
+ {
+  "id": "s7",
+  "title": "Gmail",
+  "text": "Connect Gmail once, read-only. It reads only mail from banks' own addresses, skips their marketing, and syncs in the background every three hours. On my own inbox the first sync read nearly two thousand bank emails from the past year."
+ },
+ {
+  "id": "s8",
+  "title": "Accounts and Profile",
+  "text": "Accounts keeps each balance up to date from your alerts. For each card it shows this cycle's spending, the last bill and when you paid it. In Profile you list your own accounts, so someone else's account number in an alert never shows up as yours."
+ },
+ {
+  "id": "s9",
+  "title": "Close",
+  "text": "It's tested with three hundred and two automated tests and on a year of real bank email. Built with MongoDB, Express, React and Node."
+ }
+]

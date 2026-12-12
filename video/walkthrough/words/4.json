@@ -1,0 +1,104 @@
+[
+  {
+    "text": "Set",
+    "start": 0.25,
+    "end": 0.26,
+    "id": "w0"
+  },
+  {
+    "text": "a",
+    "start": 0.28,
+    "end": 0.34,
+    "id": "w1"
+  },
+  {
+    "text": "monthly",
+    "start": 0.34,
+    "end": 0.96,
+    "id": "w2"
+  },
+  {
+    "text": "budget",
+    "start": 0.96,
+    "end": 1.49,
+    "id": "w3"
+  },
+  {
+    "text": "per",
+    "start": 1.49,
+    "end": 1.75,
+    "id": "w4"
+  },
+  {
+    "text": "category.",
+    "start": 1.75,
+    "end": 2.72,
+    "id": "w5"
+  },
+  {
+    "text": "It",
+    "start": 2.74,
+    "end": 2.88,
+    "id": "w6"
+  },
+  {
+    "text": "warns",
+    "start": 2.92,
+    "end": 3.25,
+    "id": "w7"
+  },
+  {
+    "text": "you",
+    "start": 3.26,
+    "end": 3.49,
+    "id": "w8"
+  },
+  {
+    "text": "at",
+    "start": 3.49,
+    "end": 3.64,
+    "id": "w9"
+  },
+  {
+    "text": "80%",
+    "start": 3.64,
+    "end": 4.2,
+    "id": "w10"
+  },
+  {
+    "text": "and",
+    "start": 4.2,
+    "end": 4.39,
+    "id": "w11"
+  },
+  {
+    "text": "again",
+    "start": 4.39,
+    "end": 4.72,
+    "id": "w12"
+  },
+  {
+    "text": "when",
+    "start": 4.72,
+    "end": 4.89,
+    "id": "w13"
+  },
+  {
+    "text": "you",
+    "start": 4.89,
+    "end": 5.01,
+    "id": "w14"
+  },
+  {
+    "text": "go",
+    "start": 5.03,
+    "end": 5.12,
+    "id": "w15"
+  },
+  {
+    "text": "over.",
+    "start": 5.12,
+    "end": 5.68,
+    "id": "w16"
+  }
+]

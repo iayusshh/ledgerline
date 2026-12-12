@@ -1,0 +1,47 @@
+<template>
+  <style>
+    #root { position:absolute; inset:0; background:var(--ground); overflow:hidden; }
+    #close-ribbons { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; opacity:.3; }
+    #close-lockup { position:absolute; left:0; right:0; top:120px; display:flex; justify-content:center; align-items:center; gap:28px; }
+    #close-lockup img { width:110px; height:110px; }
+    #close-lockup span { font-family:var(--display); font-weight:700; font-size:84px; letter-spacing:-0.03em; }
+    #close-stats { position:absolute; left:0; right:0; top:340px; display:flex; justify-content:center; gap:150px; text-align:center; }
+    #close-stats b { display:block; font-family:var(--display); font-weight:700; font-size:120px; letter-spacing:-0.04em; line-height:1; }
+    #close-stats span { display:block; margin-top:14px; font-size:34px; font-weight:500; color:var(--muted); }
+    #close-links { position:absolute; left:0; right:0; top:640px; display:flex; flex-direction:column; align-items:center; gap:18px; font-size:44px; font-weight:600; }
+    #close-links em { font-style:normal; display:inline-block; width:120px; margin-right:18px; text-align:right; color:var(--lime); font-size:30px; font-weight:600; }
+    #close-stack { position:absolute; left:0; right:0; top:820px; text-align:center; font-size:30px; font-weight:500; color:var(--muted); }
+    .cursor { position:absolute; left:0; top:0; margin:-4px 0 0 -6px; filter:drop-shadow(0 6px 10px rgba(0,0,0,.45)); }
+    .ring { position:absolute; left:-36px; top:-36px; width:72px; height:72px; border-radius:50%; border:4px solid var(--lime); opacity:0; }
+    .chip { position:absolute; left:0; right:0; top:22px; margin:0 auto; width:max-content; display:flex; align-items:center; gap:14px;
+      padding:12px 26px; border-radius:999px; background:var(--raised); border:1px solid rgba(244,241,251,.14);
+      box-shadow:0 24px 60px -20px rgba(0,0,0,.8); font-size:28px; font-weight:600; color:var(--ink); white-space:nowrap; }
+    .chip em { font-style:normal; color:var(--lime); }
+    .chip code { font-family:"Geist Mono", monospace; font-size:28px; font-weight:500; color:var(--muted); padding-left:14px; border-left:1px solid rgba(244,241,251,.18); }
+  </style>
+  <div id="root" data-composition-id="close" data-width="1920" data-height="1080">
+    <img id="close-ribbons" src="assets/art/bg-ribbons-dark.webp" alt="" />
+      <div id="close-lockup"><img src="assets/art/ledgerline.svg" alt="" /><span>Ledgerline</span></div>
+      <div id="close-stats">
+        <div id="close-s0"><b>302</b><span>automated tests</span></div>
+        <div id="close-s1"><b>53</b><span>banks and card issuers</span></div>
+        <div id="close-s2"><b>1,953</b><span>real bank emails, one inbox</span></div>
+      </div>
+      <div id="close-links">
+        <div id="close-l0"><em>Live</em>ledgerline.openinvestor.in</div>
+        <div id="close-l1"><em>Code</em>github.com/iayusshh/ledgerline</div>
+      </div>
+      <div id="close-stack">MongoDB · Express · React · Node</div>
+  </div>
+  <script>
+    const tl = gsap.timeline({ paused: true });
+    tl.fromTo("#close-lockup", { y: 30, opacity: 0 }, { y: 0, opacity: 1, duration: 0.5, ease: "expo.out" }, 0.2);
+    tl.fromTo("#close-s0", { y: 40, opacity: 0 }, { y: 0, opacity: 1, duration: 0.5, ease: "expo.out" }, 0.7);
+    tl.fromTo("#close-s1", { y: 40, opacity: 0 }, { y: 0, opacity: 1, duration: 0.5, ease: "expo.out" }, 1.2);
+    tl.fromTo("#close-s2", { y: 40, opacity: 0 }, { y: 0, opacity: 1, duration: 0.5, ease: "expo.out" }, 1.7);
+    tl.fromTo("#close-l0", { y: 30, opacity: 0 }, { y: 0, opacity: 1, duration: 0.5, ease: "expo.out" }, 5.0);
+    tl.fromTo("#close-l1", { y: 30, opacity: 0 }, { y: 0, opacity: 1, duration: 0.5, ease: "expo.out" }, 5.3);
+    tl.fromTo("#close-stack", { opacity: 0 }, { opacity: 1, duration: 0.5, ease: "power2.out" }, 6.0);
+    window.__timelines["close"] = tl;
+  </script>
+</template>

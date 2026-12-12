@@ -1,0 +1,332 @@
+[
+  {
+    "text": "Overview",
+    "start": 0.25,
+    "end": 0.48,
+    "id": "w0"
+  },
+  {
+    "text": "shows",
+    "start": 0.48,
+    "end": 0.76,
+    "id": "w1"
+  },
+  {
+    "text": "what",
+    "start": 0.8,
+    "end": 1.01,
+    "id": "w2"
+  },
+  {
+    "text": "you",
+    "start": 1.01,
+    "end": 1.2,
+    "id": "w3"
+  },
+  {
+    "text": "spent",
+    "start": 1.2,
+    "end": 1.52,
+    "id": "w4"
+  },
+  {
+    "text": "this",
+    "start": 1.52,
+    "end": 1.64,
+    "id": "w5"
+  },
+  {
+    "text": "month",
+    "start": 1.64,
+    "end": 1.84,
+    "id": "w6"
+  },
+  {
+    "text": "against",
+    "start": 1.84,
+    "end": 2.18,
+    "id": "w7"
+  },
+  {
+    "text": "last",
+    "start": 2.27,
+    "end": 2.52,
+    "id": "w8"
+  },
+  {
+    "text": "month,",
+    "start": 2.56,
+    "end": 3.11,
+    "id": "w9"
+  },
+  {
+    "text": "day",
+    "start": 3.15,
+    "end": 3.29,
+    "id": "w10"
+  },
+  {
+    "text": "by",
+    "start": 3.32,
+    "end": 3.41,
+    "id": "w11"
+  },
+  {
+    "text": "day,",
+    "start": 3.41,
+    "end": 3.68,
+    "id": "w12"
+  },
+  {
+    "text": "and",
+    "start": 3.68,
+    "end": 3.88,
+    "id": "w13"
+  },
+  {
+    "text": "how",
+    "start": 3.88,
+    "end": 4,
+    "id": "w14"
+  },
+  {
+    "text": "much",
+    "start": 4,
+    "end": 4.22,
+    "id": "w15"
+  },
+  {
+    "text": "is",
+    "start": 4.22,
+    "end": 4.35,
+    "id": "w16"
+  },
+  {
+    "text": "in",
+    "start": 4.35,
+    "end": 4.48,
+    "id": "w17"
+  },
+  {
+    "text": "your",
+    "start": 4.48,
+    "end": 4.6,
+    "id": "w18"
+  },
+  {
+    "text": "accounts.",
+    "start": 4.6,
+    "end": 5.29,
+    "id": "w19"
+  },
+  {
+    "text": "Card",
+    "start": 5.29,
+    "end": 5.56,
+    "id": "w20"
+  },
+  {
+    "text": "bill",
+    "start": 5.56,
+    "end": 5.78,
+    "id": "w21"
+  },
+  {
+    "text": "payments",
+    "start": 5.78,
+    "end": 6.25,
+    "id": "w22"
+  },
+  {
+    "text": "and",
+    "start": 6.29,
+    "end": 6.44,
+    "id": "w23"
+  },
+  {
+    "text": "transfers",
+    "start": 6.45,
+    "end": 6.95,
+    "id": "w24"
+  },
+  {
+    "text": "between",
+    "start": 7.01,
+    "end": 7.43,
+    "id": "w25"
+  },
+  {
+    "text": "your",
+    "start": 7.43,
+    "end": 7.67,
+    "id": "w26"
+  },
+  {
+    "text": "own",
+    "start": 7.67,
+    "end": 7.81,
+    "id": "w27"
+  },
+  {
+    "text": "accounts",
+    "start": 7.9,
+    "end": 8.36,
+    "id": "w28"
+  },
+  {
+    "text": "are",
+    "start": 8.45,
+    "end": 8.58,
+    "id": "w29"
+  },
+  {
+    "text": "kept",
+    "start": 8.58,
+    "end": 8.82,
+    "id": "w30"
+  },
+  {
+    "text": "out",
+    "start": 8.82,
+    "end": 9,
+    "id": "w31"
+  },
+  {
+    "text": "of",
+    "start": 9,
+    "end": 9.12,
+    "id": "w32"
+  },
+  {
+    "text": "spending,",
+    "start": 9.12,
+    "end": 9.72,
+    "id": "w33"
+  },
+  {
+    "text": "so",
+    "start": 9.72,
+    "end": 9.84,
+    "id": "w34"
+  },
+  {
+    "text": "nothing",
+    "start": 9.84,
+    "end": 10.27,
+    "id": "w35"
+  },
+  {
+    "text": "is",
+    "start": 10.27,
+    "end": 10.4,
+    "id": "w36"
+  },
+  {
+    "text": "counted",
+    "start": 10.4,
+    "end": 10.84,
+    "id": "w37"
+  },
+  {
+    "text": "twice.",
+    "start": 11.07,
+    "end": 11.2,
+    "id": "w38"
+  },
+  {
+    "text": "The",
+    "start": 11.2,
+    "end": 11.45,
+    "id": "w39"
+  },
+  {
+    "text": "last",
+    "start": 11.45,
+    "end": 11.69,
+    "id": "w40"
+  },
+  {
+    "text": "six",
+    "start": 11.69,
+    "end": 11.9,
+    "id": "w41"
+  },
+  {
+    "text": "months",
+    "start": 11.9,
+    "end": 12.31,
+    "id": "w42"
+  },
+  {
+    "text": "can",
+    "start": 12.31,
+    "end": 12.47,
+    "id": "w43"
+  },
+  {
+    "text": "be",
+    "start": 12.56,
+    "end": 12.67,
+    "id": "w44"
+  },
+  {
+    "text": "filtered",
+    "start": 12.67,
+    "end": 13.24,
+    "id": "w45"
+  },
+  {
+    "text": "by",
+    "start": 13.24,
+    "end": 13.38,
+    "id": "w46"
+  },
+  {
+    "text": "category.",
+    "start": 13.38,
+    "end": 14.19,
+    "id": "w47"
+  },
+  {
+    "text": "You",
+    "start": 14.3,
+    "end": 14.41,
+    "id": "w48"
+  },
+  {
+    "text": "cannot",
+    "start": 14.41,
+    "end": 14.82,
+    "id": "w49"
+  },
+  {
+    "text": "go",
+    "start": 14.82,
+    "end": 14.92,
+    "id": "w50"
+  },
+  {
+    "text": "past",
+    "start": 14.99,
+    "end": 15.24,
+    "id": "w51"
+  },
+  {
+    "text": "the",
+    "start": 15.24,
+    "end": 15.42,
+    "id": "w52"
+  },
+  {
+    "text": "current",
+    "start": 15.47,
+    "end": 15.91,
+    "id": "w53"
+  },
+  {
+    "text": "month.",
+    "start": 15.93,
+    "end": 16.3,
+    "id": "w54"
+  }
+]

@@ -13,3 +13,17 @@ coverage
 
 .claude/worktrees/
 server/.vitest/
+video/**/renders/
+video/**/node_modules/
+video/**/.media/
+video/**/.hyperframes/
+video/**/capture/raw/
+video/**/capture/*.webm
+video/**/capture/*.mp4
+video/**/capture/*-end.png
+# licensed music and sound effects (HeyGen catalog): fetched with media-use, not redistributed
+video/**/assets/audio/
+video/**/assets/sfx/
+video/**/.thumbnails/
+video/**/.transcode-cache/
+video/**/.waveform-cache/

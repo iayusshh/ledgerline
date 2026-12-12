@@ -1,0 +1,242 @@
+[
+  {
+    "text": "Connect",
+    "start": 0.23,
+    "end": 0.5,
+    "id": "w0"
+  },
+  {
+    "text": "Gmail",
+    "start": 0.6,
+    "end": 0.98,
+    "id": "w1"
+  },
+  {
+    "text": "once",
+    "start": 0.98,
+    "end": 1.26,
+    "id": "w2"
+  },
+  {
+    "text": "read",
+    "start": 1.35,
+    "end": 1.65,
+    "id": "w3"
+  },
+  {
+    "text": "only.",
+    "start": 1.65,
+    "end": 2,
+    "id": "w4"
+  },
+  {
+    "text": "It",
+    "start": 2,
+    "end": 2.23,
+    "id": "w5"
+  },
+  {
+    "text": "reads",
+    "start": 2.23,
+    "end": 2.5,
+    "id": "w6"
+  },
+  {
+    "text": "only",
+    "start": 2.6,
+    "end": 2.82,
+    "id": "w7"
+  },
+  {
+    "text": "mail",
+    "start": 2.82,
+    "end": 3.12,
+    "id": "w8"
+  },
+  {
+    "text": "from",
+    "start": 3.12,
+    "end": 3.42,
+    "id": "w9"
+  },
+  {
+    "text": "bank's",
+    "start": 3.42,
+    "end": 3.89,
+    "id": "w10"
+  },
+  {
+    "text": "own",
+    "start": 3.89,
+    "end": 3.92,
+    "id": "w11"
+  },
+  {
+    "text": "addresses,",
+    "start": 3.92,
+    "end": 4,
+    "id": "w12"
+  },
+  {
+    "text": "skips",
+    "start": 4,
+    "end": 4.52,
+    "id": "w13"
+  },
+  {
+    "text": "their",
+    "start": 4.52,
+    "end": 5.04,
+    "id": "w14"
+  },
+  {
+    "text": "marketing",
+    "start": 5.04,
+    "end": 6,
+    "id": "w15"
+  },
+  {
+    "text": "and",
+    "start": 6,
+    "end": 6.13,
+    "id": "w16"
+  },
+  {
+    "text": "syncs",
+    "start": 6.13,
+    "end": 6.34,
+    "id": "w17"
+  },
+  {
+    "text": "in",
+    "start": 6.34,
+    "end": 6.41,
+    "id": "w18"
+  },
+  {
+    "text": "the",
+    "start": 6.41,
+    "end": 6.55,
+    "id": "w19"
+  },
+  {
+    "text": "background",
+    "start": 6.55,
+    "end": 7,
+    "id": "w20"
+  },
+  {
+    "text": "every",
+    "start": 7,
+    "end": 7.38,
+    "id": "w21"
+  },
+  {
+    "text": "3",
+    "start": 7.38,
+    "end": 7.61,
+    "id": "w22"
+  },
+  {
+    "text": "hours.",
+    "start": 7.61,
+    "end": 8,
+    "id": "w23"
+  },
+  {
+    "text": "On",
+    "start": 8,
+    "end": 8.23,
+    "id": "w24"
+  },
+  {
+    "text": "my",
+    "start": 8.23,
+    "end": 8.28,
+    "id": "w25"
+  },
+  {
+    "text": "own",
+    "start": 8.28,
+    "end": 8.48,
+    "id": "w26"
+  },
+  {
+    "text": "inbox,",
+    "start": 8.61,
+    "end": 8.99,
+    "id": "w27"
+  },
+  {
+    "text": "the",
+    "start": 8.99,
+    "end": 9.2,
+    "id": "w28"
+  },
+  {
+    "text": "first",
+    "start": 9.2,
+    "end": 9.53,
+    "id": "w29"
+  },
+  {
+    "text": "sync",
+    "start": 9.53,
+    "end": 9.79,
+    "id": "w30"
+  },
+  {
+    "text": "read",
+    "start": 9.79,
+    "end": 10.07,
+    "id": "w31"
+  },
+  {
+    "text": "nearly",
+    "start": 10.07,
+    "end": 10.47,
+    "id": "w32"
+  },
+  {
+    "text": "2000",
+    "start": 10.47,
+    "end": 11.28,
+    "id": "w33"
+  },
+  {
+    "text": "bank",
+    "start": 11.28,
+    "end": 11.55,
+    "id": "w34"
+  },
+  {
+    "text": "emails",
+    "start": 11.55,
+    "end": 11.95,
+    "id": "w35"
+  },
+  {
+    "text": "from",
+    "start": 11.95,
+    "end": 12.2,
+    "id": "w36"
+  },
+  {
+    "text": "the",
+    "start": 12.21,
+    "end": 12.41,
+    "id": "w37"
+  },
+  {
+    "text": "past",
+    "start": 12.41,
+    "end": 12.68,
+    "id": "w38"
+  },
+  {
+    "text": "year.",
+    "start": 12.76,
+    "end": 13,
+    "id": "w39"
+  }
+]

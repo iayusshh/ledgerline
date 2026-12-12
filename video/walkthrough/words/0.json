@@ -1,0 +1,146 @@
+[
+  {
+    "text": "Every",
+    "start": 0.25,
+    "end": 0.35,
+    "id": "w0"
+  },
+  {
+    "text": "bank",
+    "start": 0.35,
+    "end": 0.63,
+    "id": "w1"
+  },
+  {
+    "text": "in",
+    "start": 0.63,
+    "end": 0.77,
+    "id": "w2"
+  },
+  {
+    "text": "India",
+    "start": 0.77,
+    "end": 1.11,
+    "id": "w3"
+  },
+  {
+    "text": "sends",
+    "start": 1.13,
+    "end": 1.47,
+    "id": "w4"
+  },
+  {
+    "text": "you",
+    "start": 1.47,
+    "end": 1.67,
+    "id": "w5"
+  },
+  {
+    "text": "an",
+    "start": 1.7,
+    "end": 1.84,
+    "id": "w6"
+  },
+  {
+    "text": "alert",
+    "start": 1.84,
+    "end": 2,
+    "id": "w7"
+  },
+  {
+    "text": "for",
+    "start": 2,
+    "end": 2.13,
+    "id": "w8"
+  },
+  {
+    "text": "every",
+    "start": 2.29,
+    "end": 2.53,
+    "id": "w9"
+  },
+  {
+    "text": "payment.",
+    "start": 2.53,
+    "end": 3.39,
+    "id": "w10"
+  },
+  {
+    "text": "Ledger",
+    "start": 3.6,
+    "end": 3.79,
+    "id": "w11"
+  },
+  {
+    "text": "Line",
+    "start": 3.8,
+    "end": 4.07,
+    "id": "w12"
+  },
+  {
+    "text": "turns",
+    "start": 4.07,
+    "end": 4.41,
+    "id": "w13"
+  },
+  {
+    "text": "those",
+    "start": 4.41,
+    "end": 4.71,
+    "id": "w14"
+  },
+  {
+    "text": "alerts",
+    "start": 4.84,
+    "end": 5.16,
+    "id": "w15"
+  },
+  {
+    "text": "into",
+    "start": 5.16,
+    "end": 5.43,
+    "id": "w16"
+  },
+  {
+    "text": "a",
+    "start": 5.43,
+    "end": 5.49,
+    "id": "w17"
+  },
+  {
+    "text": "ledger.",
+    "start": 5.49,
+    "end": 6.11,
+    "id": "w18"
+  },
+  {
+    "text": "No",
+    "start": 6.32,
+    "end": 6.34,
+    "id": "w19"
+  },
+  {
+    "text": "bank",
+    "start": 6.41,
+    "end": 6.73,
+    "id": "w20"
+  },
+  {
+    "text": "login,",
+    "start": 6.74,
+    "end": 7.44,
+    "id": "w21"
+  },
+  {
+    "text": "no",
+    "start": 7.44,
+    "end": 7.66,
+    "id": "w22"
+  },
+  {
+    "text": "typing.",
+    "start": 7.66,
+    "end": 8.36,
+    "id": "w23"
+  }
+]

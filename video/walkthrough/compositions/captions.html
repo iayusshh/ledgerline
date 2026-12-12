@@ -1,0 +1,60 @@
+<template>
+  <style>
+    #root { position:absolute; inset:0; pointer-events:none; }
+    .cap { position:absolute; left:0; right:0; top:900px; display:flex; justify-content:center; }
+    .cap span { max-width:1400px; padding:10px 24px; border-radius:14px; background:rgb(11 8 20 / 86%); text-align:center;
+      font-size:40px; line-height:1.3; font-weight:600; color:var(--ink); }
+  </style>
+  <div id="root" data-composition-id="captions" data-width="1920" data-height="1080">
+    <div id="cap0" class="clip cap" data-start="0.750" data-duration="3.350" data-track-index="0"><span>Every bank in India sends you an alert for every payment.</span></div>
+    <div id="cap1" class="clip cap" data-start="4.100" data-duration="2.720" data-track-index="0"><span>Ledgerline turns those alerts into a ledger.</span></div>
+    <div id="cap2" class="clip cap" data-start="6.820" data-duration="2.040" data-track-index="0"><span>No bank login, no typing.</span></div>
+    <div id="cap3" class="clip cap" data-start="10.640" data-duration="1.870" data-track-index="0"><span>Anyone can try it.</span></div>
+    <div id="cap4" class="clip cap" data-start="12.510" data-duration="1.890" data-track-index="0"><span>The demo makes a private account with 6 months</span></div>
+    <div id="cap5" class="clip cap" data-start="14.400" data-duration="2.740" data-track-index="0"><span>of payments and deletes it when you sign out</span></div>
+    <div id="cap6" class="clip cap" data-start="17.140" data-duration="1.260" data-track-index="0"><span>or after 24 hours.</span></div>
+    <div id="cap7" class="clip cap" data-start="20.450" data-duration="2.310" data-track-index="0"><span>Overview shows what you spent this month against last</span></div>
+    <div id="cap8" class="clip cap" data-start="22.760" data-duration="2.730" data-track-index="0"><span>month, day by day, and how much is in your accounts.</span></div>
+    <div id="cap9" class="clip cap" data-start="25.490" data-duration="3.160" data-track-index="0"><span>Card bill payments and transfers between your own accounts</span></div>
+    <div id="cap10" class="clip cap" data-start="28.650" data-duration="1.270" data-track-index="0"><span>are kept out of spending,</span></div>
+    <div id="cap11" class="clip cap" data-start="29.920" data-duration="1.480" data-track-index="0"><span>so nothing is counted twice.</span></div>
+    <div id="cap12" class="clip cap" data-start="31.400" data-duration="3.100" data-track-index="0"><span>The last six months can be filtered by category.</span></div>
+    <div id="cap13" class="clip cap" data-start="34.500" data-duration="2.000" data-track-index="0"><span>You cannot go past the current month.</span></div>
+    <div id="cap14" class="clip cap" data-start="38.260" data-duration="1.610" data-track-index="0"><span>The Ledger has every payment,</span></div>
+    <div id="cap15" class="clip cap" data-start="39.870" data-duration="2.470" data-track-index="0"><span>searchable month by month or all time.</span></div>
+    <div id="cap16" class="clip cap" data-start="42.340" data-duration="4.000" data-track-index="0"><span>Change a category once and future payments to that merchant follow.</span></div>
+    <div id="cap17" class="clip cap" data-start="46.340" data-duration="3.400" data-track-index="0"><span>Split a dinner, and only your share counts in totals and budgets.</span></div>
+    <div id="cap18" class="clip cap" data-start="51.325" data-duration="2.490" data-track-index="0"><span>Set a monthly budget per category.</span></div>
+    <div id="cap19" class="clip cap" data-start="53.815" data-duration="2.940" data-track-index="0"><span>It warns you at 80% and again when you go over.</span></div>
+    <div id="cap20" class="clip cap" data-start="58.460" data-duration="1.690" data-track-index="0"><span>Data comes in five ways.</span></div>
+    <div id="cap21" class="clip cap" data-start="60.150" data-duration="2.700" data-track-index="0"><span>Gmail, pasted alert emails, bank SMS,</span></div>
+    <div id="cap22" class="clip cap" data-start="62.850" data-duration="2.310" data-track-index="0"><span>saved email files, and UPI screenshots,</span></div>
+    <div id="cap23" class="clip cap" data-start="65.160" data-duration="1.300" data-track-index="0"><span>which are read with OCR.</span></div>
+    <div id="cap24" class="clip cap" data-start="66.460" data-duration="1.790" data-track-index="0"><span>They all go through one pipeline.</span></div>
+    <div id="cap25" class="clip cap" data-start="68.250" data-duration="1.900" data-track-index="0"><span>The same email twice is caught by a</span></div>
+    <div id="cap26" class="clip cap" data-start="70.150" data-duration="1.300" data-track-index="0"><span>fingerprint of its content.</span></div>
+    <div id="cap27" class="clip cap" data-start="71.450" data-duration="2.160" data-track-index="0"><span>The same payment from two sources,</span></div>
+    <div id="cap28" class="clip cap" data-start="73.610" data-duration="1.640" data-track-index="0"><span>say an SMS and an email,</span></div>
+    <div id="cap29" class="clip cap" data-start="75.250" data-duration="3.000" data-track-index="0"><span>is matched by its UPI reference and becomes one row.</span></div>
+    <div id="cap30" class="clip cap" data-start="78.250" data-duration="1.710" data-track-index="0"><span>Only the extracted fields are stored,</span></div>
+    <div id="cap31" class="clip cap" data-start="79.960" data-duration="1.290" data-track-index="0"><span>never the email or the image.</span></div>
+    <div id="cap32" class="clip cap" data-start="83.755" data-duration="1.770" data-track-index="0"><span>Connect Gmail once, read-only.</span></div>
+    <div id="cap33" class="clip cap" data-start="85.525" data-duration="2.000" data-track-index="0"><span>It reads only mail from banks' own addresses,</span></div>
+    <div id="cap34" class="clip cap" data-start="87.525" data-duration="4.000" data-track-index="0"><span>skips their marketing and syncs in the background every 3 hours.</span></div>
+    <div id="cap35" class="clip cap" data-start="91.525" data-duration="2.470" data-track-index="0"><span>On my own inbox, the first sync read nearly</span></div>
+    <div id="cap36" class="clip cap" data-start="93.995" data-duration="2.530" data-track-index="0"><span>2,000 bank emails from the past year.</span></div>
+    <div id="cap37" class="clip cap" data-start="98.465" data-duration="2.760" data-track-index="0"><span>Accounts keeps each balance up to date from your alerts.</span></div>
+    <div id="cap38" class="clip cap" data-start="101.225" data-duration="2.220" data-track-index="0"><span>For each card it shows this cycle's spending,</span></div>
+    <div id="cap39" class="clip cap" data-start="103.445" data-duration="1.780" data-track-index="0"><span>the last bill and when you paid it.</span></div>
+    <div id="cap40" class="clip cap" data-start="105.225" data-duration="2.000" data-track-index="0"><span>In Profile you list your own accounts.</span></div>
+    <div id="cap41" class="clip cap" data-start="107.225" data-duration="2.930" data-track-index="0"><span>So someone else's account number in an alert never</span></div>
+    <div id="cap42" class="clip cap" data-start="110.155" data-duration="1.070" data-track-index="0"><span>shows up as yours.</span></div>
+    <div id="cap43" class="clip cap" data-start="113.185" data-duration="3.290" data-track-index="0"><span>It's tested with 302 automated tests and on a</span></div>
+    <div id="cap44" class="clip cap" data-start="116.475" data-duration="3.230" data-track-index="0"><span>year of real bank email, built with MongoDB,</span></div>
+    <div id="cap45" class="clip cap" data-start="119.705" data-duration="1.560" data-track-index="0"><span>Express, React and Node.</span></div>
+  </div>
+  <script>
+    const tl = gsap.timeline({ paused: true });
+    window.__timelines["captions"] = tl;
+  </script>
+</template>

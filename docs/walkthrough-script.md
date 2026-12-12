@@ -27,7 +27,7 @@ to *Last 6 months*, tap the Food chip, then back to *All*. Tap the month picker 
 Next is disabled.
 **Narration:** "Overview shows what you spent this month against last month, day by day, and how much is in your
 accounts. Card bill payments and transfers between your own accounts are kept out of spending, so nothing is counted
-twice. The last six months can be filtered by category. You can't go past the current month."
+twice. The last six months can be filtered by category. You cannot go past the current month."
 **Tag:** `GET /api/summary · one $facet aggregation in IST`
 
 ### 4. Ledger (0:45–1:08)
@@ -54,7 +54,7 @@ future payments to that merchant follow. Split a dinner, and only your share cou
 **Narration:** "Data comes in five ways: Gmail, pasted alert emails, bank SMS, saved email files, and UPI
 screenshots, which are read with OCR. They all go through one pipeline. The same email twice is caught by a
 fingerprint of its content. The same payment from two sources, say an SMS and an email, is matched by its UPI
-reference and becomes one row. Only the parsed fields are stored, never the email or the image."
+reference and becomes one row. Only the extracted fields are stored, never the email or the image."
 **Tag:** `services/ingest.ts · sha256 · unique {userId, utr}`
 
 ### 7. Gmail (1:57–2:12)

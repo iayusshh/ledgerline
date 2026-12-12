@@ -1,0 +1,34 @@
+<template>
+  <style>
+    #root { position:absolute; inset:0; background:var(--ground); overflow:hidden; }
+    #overview-v0 { position:absolute; inset:0; width:1920px; height:1080px; }
+    .cursor { position:absolute; left:0; top:0; margin:-4px 0 0 -6px; filter:drop-shadow(0 6px 10px rgba(0,0,0,.45)); }
+    .ring { position:absolute; left:-36px; top:-36px; width:72px; height:72px; border-radius:50%; border:4px solid var(--lime); opacity:0; }
+    .chip { position:absolute; left:0; right:0; top:22px; margin:0 auto; width:max-content; display:flex; align-items:center; gap:14px;
+      padding:12px 26px; border-radius:999px; background:var(--raised); border:1px solid rgba(244,241,251,.14);
+      box-shadow:0 24px 60px -20px rgba(0,0,0,.8); font-size:28px; font-weight:600; color:var(--ink); white-space:nowrap; }
+    .chip em { font-style:normal; color:var(--lime); }
+    .chip code { font-family:"Geist Mono", monospace; font-size:28px; font-weight:500; color:var(--muted); padding-left:14px; border-left:1px solid rgba(244,241,251,.18); }
+  </style>
+  <div id="root" data-composition-id="overview" data-width="1920" data-height="1080">
+    <video id="overview-v0" class="clip" src="assets/ui/w3-overview.mp4" data-start="0" data-duration="17.900" data-media-start="1.0" data-playback-rate="1.0" data-track-index="0" muted playsinline></video>
+    <div id="overview-ring0" class="ring"></div><div id="overview-cursor0" class="cursor"><svg width="40" height="51" viewBox="0 0 22 28"><path d="M2 2v21l5.5-5 3.6 8.2 3.6-1.6-3.5-8H19z" fill="#fff" stroke="#0b0814" stroke-width="1.6" stroke-linejoin="round"/></svg></div>
+    <div id="overview-chip" class="chip"><em>02</em>Overview<code>GET /api/summary</code></div>
+  </div>
+  <script>
+    const tl = gsap.timeline({ paused: true });
+    tl.fromTo("#overview-v0", { opacity: 0 }, { opacity: 1, duration: 0.35, ease: "power2.out" }, 0);
+    tl.fromTo("#overview-cursor0", { x: 1099, y: 290, opacity: 0 }, { opacity: 1, duration: 0.25 }, 4.19);
+    tl.fromTo("#overview-cursor0", { x: 1099, y: 290 }, { x: 959, y: 200, duration: 0.55, ease: "power3.inOut", immediateRender: false }, 4.54);
+    tl.fromTo("#overview-ring0", { x: 959, y: 200, scale: 0.3, opacity: 0.9 }, { scale: 1.6, opacity: 0, duration: 0.45, ease: "expo.out", immediateRender: false }, 5.09);
+    tl.fromTo("#overview-cursor0", { x: 959, y: 200 }, { x: 438, y: 200, duration: 0.55, ease: "power3.inOut", immediateRender: false }, 7.03);
+    tl.fromTo("#overview-ring0", { x: 438, y: 200, scale: 0.3, opacity: 0.9 }, { scale: 1.6, opacity: 0, duration: 0.45, ease: "expo.out", immediateRender: false }, 7.58);
+    tl.fromTo("#overview-cursor0", { x: 438, y: 200 }, { x: 1375, y: 133, duration: 0.55, ease: "power3.inOut", immediateRender: false }, 10.71);
+    tl.fromTo("#overview-ring0", { x: 1375, y: 133, scale: 0.3, opacity: 0.9 }, { scale: 1.6, opacity: 0, duration: 0.45, ease: "expo.out", immediateRender: false }, 11.26);
+    tl.fromTo("#overview-cursor0", { x: 1375, y: 133 }, { x: 1509, y: 133, duration: 0.55, ease: "power3.inOut", immediateRender: false }, 13.16);
+    tl.fromTo("#overview-ring0", { x: 1509, y: 133, scale: 0.3, opacity: 0.9 }, { scale: 1.6, opacity: 0, duration: 0.45, ease: "expo.out", immediateRender: false }, 13.71);
+    tl.to("#overview-cursor0", { opacity: 0, duration: 0.25 }, 17.60);
+    tl.fromTo("#overview-chip", { y: -30, opacity: 0 }, { y: 0, opacity: 1, duration: 0.45, ease: "back.out(1.6)" }, 0.2);
+    window.__timelines["overview"] = tl;
+  </script>
+</template>

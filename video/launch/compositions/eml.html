@@ -1,0 +1,52 @@
+<template>
+  <style>
+    #root { position: absolute; inset: 0; background: var(--ground); overflow: hidden; }
+    #eml-frame { position: absolute; inset: 0; }
+    #eml-frame video, #eml-frame .ui-still { position: absolute; inset: 0; width: 1920px; height: 1080px; }
+    #eml-cursor { position: absolute; left: 0; top: 0; width: 44px; height: 56px; margin: -4px 0 0 -6px; filter: drop-shadow(0 6px 10px rgba(0,0,0,.45)); }
+    #eml-cursor svg { transform-origin: 4px 4px; }
+    #eml-ring { position: absolute; left: -40px; top: -40px; width: 80px; height: 80px; border-radius: 50%; border: 4px solid var(--lime); opacity: 0; }
+    .ui-pill { position: absolute; left: 50%; top: 26px; transform: translateX(-50%); }
+    #eml-pills { position: absolute; left: 0; right: 0; top: 0; height: 120px; }
+    #eml-pills .ui-pill { left: 0; right: 0; margin: 0 auto; width: max-content; transform: none; padding: 16px 30px; border-radius: 999px;
+      background: var(--raised); border: 1px solid rgba(244,241,251,.14); box-shadow: 0 24px 60px -20px rgba(0,0,0,.8);
+      font-size: 34px; font-weight: 600; letter-spacing: -0.01em; color: var(--ink); white-space: nowrap; }
+    #eml-pills em { font-style: normal; color: var(--lime); margin-right: 6px; }
+    #eml-flyer { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+    #eml-flyer .ui-note { width: 520px; margin: -80px 0 0 -260px; padding: 22px 24px; border-radius: 26px; background: #2a2340;
+      color: #fff; box-shadow: 0 40px 80px rgba(0,0,0,.55); }
+    #eml-flyer .head { font-size: 20px; font-weight: 600; color: rgba(255,255,255,.75); }
+    #eml-flyer p { margin-top: 8px; font-size: 24px; line-height: 1.3; }
+    #eml-flyer .file { display: inline-block; margin-top: 12px; padding: 6px 12px; border-radius: 10px; background: rgba(255,255,255,.12); font-size: 18px; }
+    #eml-flyer .ui-receipt { width: 360px; margin: -180px 0 0 -180px; border-radius: 18px; box-shadow: 0 40px 80px rgba(0,0,0,.55); }
+  </style>
+  <div id="root" data-composition-id="eml" data-width="1920" data-height="1080">
+    <div id="eml-frame">
+      <video id="eml-video" class="clip" src="assets/ui/c2-eml.mp4" data-start="0" data-duration="3.400" data-media-start="1.3" data-track-index="0" muted playsinline></video>
+      <img id="eml-still" class="clip ui-still" src="assets/ui/c2-eml-end.png" data-start="3.3" data-duration="2.602" data-track-index="1" alt="" />
+      <div id="eml-ring"></div><div id="eml-cursor"><svg width="44" height="56" viewBox="0 0 22 28"><path d="M2 2v21l5.5-5 3.6 8.2 3.6-1.6-3.5-8H19z" fill="#fff" stroke="#0b0814" stroke-width="1.6" stroke-linejoin="round"/></svg></div>
+    </div>
+    <div id="eml-flyer" class="ui-flyer"><div class="ui-note"><div class="head">Mail · HDFC Bank InstaAlerts</div><p><b>Rs.412.00</b> has been debited from account **4821 to VPA swiggy@icici</p><span class="file">hdfc-swiggy.eml</span></div></div>
+    <div id="eml-pills"><div id="eml-pill0" class="ui-pill"><em>02</em> Drop the bank email</div><div id="eml-pill1" class="ui-pill"><em>Merged</em> same UPI reference</div></div>
+  </div>
+  <script>
+    const tl = gsap.timeline({ paused: true });
+    tl.fromTo("#eml-frame", { scale: 1.05, opacity: 0.4 }, { scale: 1, opacity: 1, duration: 0.5, ease: "expo.out", transformOrigin: "50% 50%" }, 0);
+    tl.fromTo("#eml-pill0", { y: -30, opacity: 0 }, { y: 0, opacity: 1, duration: 0.45, ease: "back.out(1.6)" }, 0.15);
+    tl.to("#eml-pill0", { y: -30, opacity: 0, duration: 0.25, ease: "power2.in" }, 3.15);
+    tl.fromTo("#eml-pill1", { y: 30, opacity: 0 }, { y: 0, opacity: 1, duration: 0.45, ease: "back.out(1.6)" }, 3.4);
+    tl.fromTo("#eml-frame", { scale: 1 }, { scale: 1.8, duration: 0.6, ease: "power2.inOut", transformOrigin: "1303px 560px", immediateRender: false }, 3.3);
+    tl.fromTo("#eml-cursor", { x: 900, y: 420, opacity: 0 }, { opacity: 1, duration: 0.2 }, 0);
+    tl.fromTo("#eml-cursor", { x: 900, y: 420 }, { x: 612, y: 246, duration: 0.33, ease: "power3.inOut", immediateRender: false }, 0.0);
+    tl.fromTo("#eml-cursor svg", { scale: 1 }, { scale: 0.82, duration: 0.08, ease: "power2.out", yoyo: true, repeat: 1, immediateRender: false }, 0.33);
+    tl.fromTo("#eml-ring", { x: 612, y: 246, scale: 0.3, opacity: 0.9 }, { scale: 1.6, opacity: 0, duration: 0.45, ease: "expo.out", immediateRender: false }, 0.33);
+    tl.fromTo("#eml-cursor", { x: 612, y: 246 }, { x: 495, y: 843, duration: 0.43, ease: "power3.inOut", immediateRender: false }, 1.9);
+    tl.fromTo("#eml-cursor svg", { scale: 1 }, { scale: 0.82, duration: 0.08, ease: "power2.out", yoyo: true, repeat: 1, immediateRender: false }, 2.33);
+    tl.fromTo("#eml-ring", { x: 495, y: 843, scale: 0.3, opacity: 0.9 }, { scale: 1.6, opacity: 0, duration: 0.45, ease: "expo.out", immediateRender: false }, 2.33);
+    tl.to("#eml-cursor", { opacity: 0, duration: 0.2 }, 3.0999999999999996);
+    tl.fromTo("#eml-flyer", { x: 1480, y: 260, scale: 1, opacity: 0 }, { opacity: 1, duration: 0.12 }, 0.78);
+    tl.fromTo("#eml-flyer", { x: 1480, y: 260, scale: 1 }, { x: 710, y: 470, scale: 0.45, duration: 0.52, ease: "power3.in", immediateRender: false }, 0.9);
+    tl.to("#eml-flyer", { opacity: 0, duration: 0.1 }, 1.3699999999999999);
+    window.__timelines["eml"] = tl;
+  </script>
+</template>

@@ -1,0 +1,33 @@
+<template>
+  <style>
+    #root { position:absolute; inset:0; background:var(--ground); overflow:hidden; }
+    #hook-diagram { position:absolute; inset:0; } #hook-diagram img { position:absolute; left:90px; top:70px; width:1740px; height:812px; } #hook-diagram .mark { position:absolute; border:3px solid var(--lime); border-radius:16px; background:rgb(198 255 61 / 10%); }
+    .cursor { position:absolute; left:0; top:0; margin:-4px 0 0 -6px; filter:drop-shadow(0 6px 10px rgba(0,0,0,.45)); }
+    .ring { position:absolute; left:-36px; top:-36px; width:72px; height:72px; border-radius:50%; border:4px solid var(--lime); opacity:0; }
+    .chip { position:absolute; left:0; right:0; top:22px; margin:0 auto; width:max-content; display:flex; align-items:center; gap:14px;
+      padding:12px 26px; border-radius:999px; background:var(--raised); border:1px solid rgba(244,241,251,.14);
+      box-shadow:0 24px 60px -20px rgba(0,0,0,.8); font-size:28px; font-weight:600; color:var(--ink); white-space:nowrap; }
+    .chip em { font-style:normal; color:var(--lime); }
+    .chip code { font-family:"Geist Mono", monospace; font-size:28px; font-weight:500; color:var(--muted); padding-left:14px; border-left:1px solid rgba(244,241,251,.18); }
+  </style>
+  <div id="root" data-composition-id="hook" data-width="1920" data-height="1080">
+    <div id="hook-diagram"><img src="assets/art/architecture.svg" alt="" /><div id="hook-m0" class="mark" style="left:142px;top:496px;width:316px;height:64px"></div><div id="hook-m1" class="mark" style="left:142px;top:557px;width:316px;height:64px"></div><div id="hook-m2" class="mark" style="left:142px;top:618px;width:316px;height:64px"></div><div id="hook-m3" class="mark" style="left:142px;top:679px;width:316px;height:64px"></div><div id="hook-m4" class="mark" style="left:142px;top:740px;width:316px;height:64px"></div><div id="hook-m5" class="mark" style="left:499px;top:574px;width:232px;height:151px"></div><div id="hook-m6" class="mark" style="left:774px;top:592px;width:157px;height:116px"></div><div id="hook-m7" class="mark" style="left:942px;top:592px;width:157px;height:116px"></div><div id="hook-m8" class="mark" style="left:1111px;top:592px;width:157px;height:116px"></div><div id="hook-m9" class="mark" style="left:1279px;top:592px;width:157px;height:116px"></div><div id="hook-m10" class="mark" style="left:1447px;top:592px;width:157px;height:116px"></div><div id="hook-m11" class="mark" style="left:1615px;top:564px;width:174px;height:174px"></div></div>
+  </div>
+  <script>
+    const tl = gsap.timeline({ paused: true });
+    tl.fromTo("#hook-diagram img", { opacity: 0.5, scale: 1.03 }, { opacity: 1, scale: 1, duration: 0.6, ease: "expo.out" }, 0);
+    tl.fromTo("#hook-m0", { opacity: 0, scale: 1.12 }, { opacity: 1, scale: 1, duration: 0.35, ease: "back.out(1.6)" }, 0.9);
+    tl.fromTo("#hook-m1", { opacity: 0, scale: 1.12 }, { opacity: 1, scale: 1, duration: 0.35, ease: "back.out(1.6)" }, 1.35);
+    tl.fromTo("#hook-m2", { opacity: 0, scale: 1.12 }, { opacity: 1, scale: 1, duration: 0.35, ease: "back.out(1.6)" }, 1.8);
+    tl.fromTo("#hook-m3", { opacity: 0, scale: 1.12 }, { opacity: 1, scale: 1, duration: 0.35, ease: "back.out(1.6)" }, 2.25);
+    tl.fromTo("#hook-m4", { opacity: 0, scale: 1.12 }, { opacity: 1, scale: 1, duration: 0.35, ease: "back.out(1.6)" }, 2.7);
+    tl.fromTo("#hook-m5", { opacity: 0, scale: 1.12 }, { opacity: 1, scale: 1, duration: 0.35, ease: "back.out(1.6)" }, 3.6);
+    tl.fromTo("#hook-m6", { opacity: 0, scale: 1.12 }, { opacity: 1, scale: 1, duration: 0.35, ease: "back.out(1.6)" }, 4.2);
+    tl.fromTo("#hook-m7", { opacity: 0, scale: 1.12 }, { opacity: 1, scale: 1, duration: 0.35, ease: "back.out(1.6)" }, 4.5);
+    tl.fromTo("#hook-m8", { opacity: 0, scale: 1.12 }, { opacity: 1, scale: 1, duration: 0.35, ease: "back.out(1.6)" }, 4.8);
+    tl.fromTo("#hook-m9", { opacity: 0, scale: 1.12 }, { opacity: 1, scale: 1, duration: 0.35, ease: "back.out(1.6)" }, 5.1);
+    tl.fromTo("#hook-m10", { opacity: 0, scale: 1.12 }, { opacity: 1, scale: 1, duration: 0.35, ease: "back.out(1.6)" }, 5.4);
+    tl.fromTo("#hook-m11", { opacity: 0, scale: 1.12 }, { opacity: 1, scale: 1, duration: 0.35, ease: "back.out(1.6)" }, 6.0);
+    window.__timelines["hook"] = tl;
+  </script>
+</template>

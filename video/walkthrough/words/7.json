@@ -1,0 +1,278 @@
+[
+  {
+    "text": "Accounts",
+    "start": 0.24,
+    "end": 0.49,
+    "id": "w0"
+  },
+  {
+    "text": "keeps",
+    "start": 0.49,
+    "end": 0.8,
+    "id": "w1"
+  },
+  {
+    "text": "each",
+    "start": 0.8,
+    "end": 1.05,
+    "id": "w2"
+  },
+  {
+    "text": "balance",
+    "start": 1.05,
+    "end": 1.48,
+    "id": "w3"
+  },
+  {
+    "text": "up",
+    "start": 1.48,
+    "end": 1.57,
+    "id": "w4"
+  },
+  {
+    "text": "to",
+    "start": 1.62,
+    "end": 1.71,
+    "id": "w5"
+  },
+  {
+    "text": "date",
+    "start": 1.81,
+    "end": 2,
+    "id": "w6"
+  },
+  {
+    "text": "from",
+    "start": 2,
+    "end": 2.28,
+    "id": "w7"
+  },
+  {
+    "text": "your",
+    "start": 2.28,
+    "end": 2.56,
+    "id": "w8"
+  },
+  {
+    "text": "alerts.",
+    "start": 2.56,
+    "end": 3,
+    "id": "w9"
+  },
+  {
+    "text": "For",
+    "start": 3,
+    "end": 3.24,
+    "id": "w10"
+  },
+  {
+    "text": "each",
+    "start": 3.24,
+    "end": 3.39,
+    "id": "w11"
+  },
+  {
+    "text": "card",
+    "start": 3.39,
+    "end": 3.61,
+    "id": "w12"
+  },
+  {
+    "text": "it",
+    "start": 3.61,
+    "end": 3.7,
+    "id": "w13"
+  },
+  {
+    "text": "shows",
+    "start": 3.73,
+    "end": 4,
+    "id": "w14"
+  },
+  {
+    "text": "this",
+    "start": 4,
+    "end": 4.13,
+    "id": "w15"
+  },
+  {
+    "text": "cycle",
+    "start": 4.24,
+    "end": 4.5,
+    "id": "w16"
+  },
+  {
+    "text": "spending,",
+    "start": 4.5,
+    "end": 5.13,
+    "id": "w17"
+  },
+  {
+    "text": "the",
+    "start": 5.22,
+    "end": 5.38,
+    "id": "w18"
+  },
+  {
+    "text": "last",
+    "start": 5.38,
+    "end": 5.68,
+    "id": "w19"
+  },
+  {
+    "text": "bill",
+    "start": 5.68,
+    "end": 5.99,
+    "id": "w20"
+  },
+  {
+    "text": "and",
+    "start": 5.99,
+    "end": 6.18,
+    "id": "w21"
+  },
+  {
+    "text": "when",
+    "start": 6.18,
+    "end": 6.34,
+    "id": "w22"
+  },
+  {
+    "text": "you",
+    "start": 6.47,
+    "end": 6.6,
+    "id": "w23"
+  },
+  {
+    "text": "paid",
+    "start": 6.6,
+    "end": 6.74,
+    "id": "w24"
+  },
+  {
+    "text": "it.",
+    "start": 6.84,
+    "end": 7,
+    "id": "w25"
+  },
+  {
+    "text": "In",
+    "start": 7,
+    "end": 7.21,
+    "id": "w26"
+  },
+  {
+    "text": "profile",
+    "start": 7.21,
+    "end": 7.57,
+    "id": "w27"
+  },
+  {
+    "text": "you",
+    "start": 7.62,
+    "end": 7.76,
+    "id": "w28"
+  },
+  {
+    "text": "list",
+    "start": 7.76,
+    "end": 8.01,
+    "id": "w29"
+  },
+  {
+    "text": "your",
+    "start": 8.01,
+    "end": 8.26,
+    "id": "w30"
+  },
+  {
+    "text": "own",
+    "start": 8.26,
+    "end": 8.45,
+    "id": "w31"
+  },
+  {
+    "text": "accounts.",
+    "start": 8.45,
+    "end": 9,
+    "id": "w32"
+  },
+  {
+    "text": "So",
+    "start": 9,
+    "end": 9.21,
+    "id": "w33"
+  },
+  {
+    "text": "someone",
+    "start": 9.21,
+    "end": 9.63,
+    "id": "w34"
+  },
+  {
+    "text": "else's",
+    "start": 9.69,
+    "end": 10.05,
+    "id": "w35"
+  },
+  {
+    "text": "account",
+    "start": 10.05,
+    "end": 10.54,
+    "id": "w36"
+  },
+  {
+    "text": "number",
+    "start": 10.54,
+    "end": 10.96,
+    "id": "w37"
+  },
+  {
+    "text": "in",
+    "start": 10.96,
+    "end": 11.1,
+    "id": "w38"
+  },
+  {
+    "text": "an",
+    "start": 11.1,
+    "end": 11.24,
+    "id": "w39"
+  },
+  {
+    "text": "alert",
+    "start": 11.24,
+    "end": 11.59,
+    "id": "w40"
+  },
+  {
+    "text": "never",
+    "start": 11.59,
+    "end": 11.93,
+    "id": "w41"
+  },
+  {
+    "text": "shows",
+    "start": 11.93,
+    "end": 12.29,
+    "id": "w42"
+  },
+  {
+    "text": "up",
+    "start": 12.29,
+    "end": 12.47,
+    "id": "w43"
+  },
+  {
+    "text": "as",
+    "start": 12.47,
+    "end": 12.57,
+    "id": "w44"
+  },
+  {
+    "text": "yours.",
+    "start": 12.57,
+    "end": 13,
+    "id": "w45"
+  }
+]

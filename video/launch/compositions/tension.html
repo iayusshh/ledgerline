@@ -1,0 +1,77 @@
+<template>
+  <style>
+    #root { position: absolute; inset: 0; background: var(--paper); overflow: hidden; color: var(--paper-ink); }
+    #tension-copy { position: absolute; left: 150px; top: 300px; width: 860px; }
+    #tension-num { font-family: var(--display); font-weight: 700; font-size: 220px; line-height: 1; letter-spacing: -0.04em; }
+    #tension-label { margin-top: 18px; font-size: 44px; font-weight: 600; letter-spacing: -0.01em; }
+    #tension-q { margin-top: 70px; font-family: var(--display); font-weight: 700; font-size: 64px; letter-spacing: -0.02em; color: #5b3df5; }
+    #tension-box { position: absolute; left: 1100px; top: 0; width: 680px; height: 1080px; overflow: hidden;
+      background: #fff; border-left: 1px solid rgba(20,15,32,.1); border-right: 1px solid rgba(20,15,32,.1); }
+    #tension-list { position: absolute; left: 0; top: 0; width: 100%; }
+    .tension-row { height: 108px; padding: 22px 32px; border-bottom: 1px solid rgba(20,15,32,.08); }
+    .tension-row .from { display: flex; font-size: 22px; font-weight: 700; }
+    .tension-row .from i { margin-left: auto; font-style: normal; font-weight: 500; font-size: 18px; color: #5e5672; }
+    .tension-row .sub { margin-top: 6px; font-size: 20px; color: #5e5672; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    #tension-fade { position: absolute; left: 1100px; width: 680px; bottom: 0; height: 220px;
+      background: linear-gradient(transparent, var(--paper)); }
+    #tension-square { position: absolute; left: 870px; top: 450px; width: 180px; height: 180px; border-radius: 52px; background: var(--lime); }
+  </style>
+  <div id="root" data-composition-id="tension" data-width="1920" data-height="1080">
+    <div id="tension-box"><div id="tension-list">
+      <div class="tension-row"><div class="from">HDFC Bank<i>8:32 pm</i></div><div class="sub">Sent Rs.412.00 From HDFC Bank A/C *4821 To SWIGGY</div></div>
+      <div class="tension-row"><div class="from">HDFC Bank InstaAlerts<i>8:33 pm</i></div><div class="sub">You have done a UPI txn. Check details!</div></div>
+      <div class="tension-row"><div class="from">UPI app<i>8:32 pm</i></div><div class="sub">Paid ₹412.00 to Swiggy</div></div>
+      <div class="tension-row"><div class="from">Card alerts<i>7:10 pm</i></div><div class="sub">Transaction alert on your credit card</div></div>
+      <div class="tension-row"><div class="from">Account alerts<i>6:02 pm</i></div><div class="sub">Your A/c XX0937 is debited for INR 349.00</div></div>
+      <div class="tension-row"><div class="from">InstaAlerts<i>2:15 pm</i></div><div class="sub">Rs.1,785.00 debited towards electricity bill</div></div>
+      <div class="tension-row"><div class="from">Card statements<i>11:40 am</i></div><div class="sub">Your credit card statement is ready</div></div>
+      <div class="tension-row"><div class="from">Account alerts<i>Yesterday</i></div><div class="sub">Amount credited to your account XX0937</div></div>
+      <div class="tension-row"><div class="from">UPI app<i>Yesterday</i></div><div class="sub">Paid ₹180.00 to Chai Point</div></div>
+      <div class="tension-row"><div class="from">InstaAlerts<i>Yesterday</i></div><div class="sub">You have done a UPI txn. Check details!</div></div>
+      <div class="tension-row"><div class="from">Card alerts<i>Thu</i></div><div class="sub">Rs.649.00 spent on your card ending 7712</div></div>
+      <div class="tension-row"><div class="from">Account alerts<i>Thu</i></div><div class="sub">IMPS transfer of Rs.15,000.00 successful</div></div>
+      <div class="tension-row"><div class="from">InstaAlerts<i>Wed</i></div><div class="sub">Rs.229.00 debited from account **4821</div></div>
+      <div class="tension-row"><div class="from">UPI app<i>Wed</i></div><div class="sub">Paid ₹96.00 to Metro card recharge</div></div>
+      <div class="tension-row"><div class="from">Card alerts<i>Tue</i></div><div class="sub">Transaction alert on your credit card</div></div>
+      <div class="tension-row"><div class="from">Account alerts<i>Tue</i></div><div class="sub">Your A/c XX0937 is debited for INR 2,638.00</div></div>
+      <div class="tension-row"><div class="from">InstaAlerts<i>Mon</i></div><div class="sub">You have done a UPI txn. Check details!</div></div>
+      <div class="tension-row"><div class="from">Card statements<i>Mon</i></div><div class="sub">Minimum amount due reminder</div></div>
+      <div class="tension-row"><div class="from">UPI app<i>Sun</i></div><div class="sub">Paid ₹119.00 to Spotify</div></div>
+      <div class="tension-row"><div class="from">Account alerts<i>Sun</i></div><div class="sub">Rs.32,000.00 debited via NEFT</div></div>
+      <div class="tension-row"><div class="from">InstaAlerts<i>Sat</i></div><div class="sub">Rs.1,243.00 has been debited from account **4821</div></div>
+      <div class="tension-row"><div class="from">Card alerts<i>Sat</i></div><div class="sub">Rs.4,398.00 spent on your card ending 7712</div></div>
+      <div class="tension-row"><div class="from">Account alerts<i>Fri</i></div><div class="sub">Amount credited to your account XX0937</div></div>
+      <div class="tension-row"><div class="from">InstaAlerts<i>Fri</i></div><div class="sub">You have done a UPI txn. Check details!</div></div>
+      <div class="tension-row"><div class="from">UPI app<i>Fri</i></div><div class="sub">Paid ₹60.00 to Parking</div></div>
+      <div class="tension-row"><div class="from">Card alerts<i>Thu</i></div><div class="sub">Transaction alert on your credit card</div></div>
+      <div class="tension-row"><div class="from">Account alerts<i>Thu</i></div><div class="sub">Your A/c XX0937 is debited for INR 599.00</div></div>
+      <div class="tension-row"><div class="from">InstaAlerts<i>Wed</i></div><div class="sub">Rs.10,000.00 debited for SIP</div></div>
+      <div class="tension-row"><div class="from">UPI app<i>Wed</i></div><div class="sub">Paid ₹247.00 to Swiggy</div></div>
+      <div class="tension-row"><div class="from">Card statements<i>Tue</i></div><div class="sub">Your credit card statement is ready</div></div>
+      <div class="tension-row"><div class="from">InstaAlerts<i>Tue</i></div><div class="sub">You have done a UPI txn. Check details!</div></div>
+      <div class="tension-row"><div class="from">Account alerts<i>Mon</i></div><div class="sub">Rs.1,684.00 debited from account **4821</div></div>
+    </div></div>
+    <div id="tension-fade"></div>
+    <div id="tension-copy">
+      <div id="tension-num">0</div>
+      <div id="tension-label">bank emails in one year.</div>
+      <div id="tension-q">Where did the money go?</div>
+    </div>
+    <div id="tension-square"></div>
+  </div>
+  <script>
+    const tl = gsap.timeline({ paused: true });
+    // the inbox keeps filling: rows scroll away faster and faster
+    tl.fromTo("#tension-list", { y: 0 }, { y: -2400, duration: 5.2, ease: "power2.in" }, 0.2);
+    const n = { v: 0 };
+    tl.fromTo(n, { v: 0 }, { v: 1953, duration: 2.4, ease: "power2.out",
+      onUpdate: () => { document.querySelector("#tension-num").textContent = Math.round(n.v).toLocaleString("en-IN"); } }, 0.15);
+    tl.fromTo("#tension-num", { y: 40, opacity: 0 }, { y: 0, opacity: 1, duration: 0.5, ease: "expo.out" }, 0.05);
+    tl.fromTo("#tension-label", { y: 40, opacity: 0 }, { y: 0, opacity: 1, duration: 0.5, ease: "expo.out" }, 0.2);
+    tl.fromTo("#tension-q", { y: 40, opacity: 0 }, { y: 0, opacity: 1, duration: 0.5, ease: "expo.out" }, 3.0);
+    // everything squeezes into one lime square
+    tl.to(["#tension-copy", "#tension-box", "#tension-fade"], { scale: 0.2, opacity: 0, transformOrigin: "50% 50%", duration: 0.5, ease: "power3.in" }, 5.2);
+    tl.fromTo("#tension-square", { scale: 0, rotate: -30 }, { scale: 1, rotate: 0, duration: 0.45, ease: "back.out(1.6)" }, 5.5);
+    window.__timelines["tension"] = tl;
+  </script>
+</template>

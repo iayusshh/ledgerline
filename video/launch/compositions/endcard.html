@@ -1,0 +1,31 @@
+<template>
+  <style>
+    #root { position: absolute; inset: 0; background: var(--ground); overflow: hidden; }
+    #endcard-field { position: absolute; inset: 0; background: var(--lime); }
+    #endcard-lockup { position: absolute; left: 0; right: 0; top: 330px; display: flex; justify-content: center; align-items: center; gap: 40px; }
+    #endcard-mark { width: 168px; height: 168px; }
+    #endcard-word { font-family: var(--display); font-weight: 700; font-size: 128px; letter-spacing: -0.03em; color: var(--on-lime); }
+    #endcard-cta { position: absolute; left: 0; right: 0; top: 610px; display: flex; justify-content: center; }
+    #endcard-button { display: flex; align-items: center; gap: 18px; padding: 26px 48px; border-radius: 999px; background: var(--on-lime);
+      color: var(--lime); font-size: 44px; font-weight: 600; }
+    #endcard-url { position: absolute; left: 0; right: 0; top: 760px; text-align: center; font-size: 38px; font-weight: 500; color: var(--on-lime); }
+  </style>
+  <div id="root" data-composition-id="endcard" data-width="1920" data-height="1080">
+    <div id="endcard-field"></div>
+    <div id="endcard-lockup">
+      <svg id="endcard-mark" viewBox="0 0 48 48"><rect width="48" height="48" rx="14" fill="#12100a"/><path d="M15.5 12.5v23h17" fill="none" stroke="#c6ff3d" stroke-width="4.4" stroke-linecap="round" stroke-linejoin="round"/><circle cx="32" cy="16" r="4.6" fill="#8b6cff"/></svg>
+      <div id="endcard-word">Ledgerline</div>
+    </div>
+    <div id="endcard-cta"><div id="endcard-button">Try the demo <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#c6ff3d" stroke-width="2.4" stroke-linecap="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></div></div>
+    <div id="endcard-url">ledgerline.openinvestor.in</div>
+  </div>
+  <script>
+    const tl = gsap.timeline({ paused: true });
+    tl.fromTo("#endcard-field", { clipPath: "circle(0% at 50% 50%)" }, { clipPath: "circle(75% at 50% 50%)", duration: 0.55, ease: "power3.inOut" }, 0);
+    tl.fromTo("#endcard-mark", { scale: 0, rotate: -40 }, { scale: 1, rotate: 0, duration: 0.5, ease: "back.out(1.6)" }, 0.4);
+    tl.fromTo("#endcard-word", { x: -40, clipPath: "inset(0 100% 0 0)" }, { x: 0, clipPath: "inset(0 0% 0 0)", duration: 0.7, ease: "expo.out" }, 0.65);
+    tl.fromTo("#endcard-button", { y: 40, scale: 0.9, opacity: 0 }, { y: 0, scale: 1, opacity: 1, duration: 0.5, ease: "back.out(1.6)" }, 1.4);
+    tl.fromTo("#endcard-url", { y: 30, opacity: 0 }, { y: 0, opacity: 1, duration: 0.5, ease: "expo.out" }, 1.7);
+    window.__timelines["endcard"] = tl;
+  </script>
+</template>

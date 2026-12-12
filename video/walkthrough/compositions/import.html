@@ -1,0 +1,44 @@
+<template>
+  <style>
+    #root { position:absolute; inset:0; background:var(--ground); overflow:hidden; }
+    #import-v0 { position:absolute; inset:0; width:1920px; height:1080px; }
+    .cursor { position:absolute; left:0; top:0; margin:-4px 0 0 -6px; filter:drop-shadow(0 6px 10px rgba(0,0,0,.45)); }
+    .ring { position:absolute; left:-36px; top:-36px; width:72px; height:72px; border-radius:50%; border:4px solid var(--lime); opacity:0; }
+    .chip { position:absolute; left:0; right:0; top:22px; margin:0 auto; width:max-content; display:flex; align-items:center; gap:14px;
+      padding:12px 26px; border-radius:999px; background:var(--raised); border:1px solid rgba(244,241,251,.14);
+      box-shadow:0 24px 60px -20px rgba(0,0,0,.8); font-size:28px; font-weight:600; color:var(--ink); white-space:nowrap; }
+    .chip em { font-style:normal; color:var(--lime); }
+    .chip code { font-family:"Geist Mono", monospace; font-size:28px; font-weight:500; color:var(--muted); padding-left:14px; border-left:1px solid rgba(244,241,251,.18); }
+  </style>
+  <div id="root" data-composition-id="import" data-width="1920" data-height="1080">
+    <video id="import-v0" class="clip" src="assets/ui/w6-import.mp4" data-start="0" data-duration="25.275" data-media-start="1.9" data-playback-rate="1.0" data-track-index="0" muted playsinline></video>
+    <div id="import-ring0" class="ring"></div><div id="import-cursor0" class="cursor"><svg width="40" height="51" viewBox="0 0 22 28"><path d="M2 2v21l5.5-5 3.6 8.2 3.6-1.6-3.5-8H19z" fill="#fff" stroke="#0b0814" stroke-width="1.6" stroke-linejoin="round"/></svg></div>
+    <div id="import-chip" class="chip"><em>05</em>Import, five ways<code>services/ingest.ts</code></div>
+  </div>
+  <script>
+    const tl = gsap.timeline({ paused: true });
+    tl.fromTo("#import-v0", { opacity: 0 }, { opacity: 1, duration: 0.35, ease: "power2.out" }, 0);
+    tl.fromTo("#import-cursor0", { x: 1075, y: 439, opacity: 0 }, { opacity: 1, duration: 0.25 }, 0.00);
+    tl.fromTo("#import-cursor0", { x: 1075, y: 439 }, { x: 935, y: 349, duration: 0.46, ease: "power3.inOut", immediateRender: false }, 0.05);
+    tl.fromTo("#import-ring0", { x: 935, y: 349, scale: 0.3, opacity: 0.9 }, { scale: 1.6, opacity: 0, duration: 0.45, ease: "expo.out", immediateRender: false }, 0.51);
+    tl.fromTo("#import-cursor0", { x: 935, y: 349 }, { x: 492, y: 721, duration: 0.55, ease: "power3.inOut", immediateRender: false }, 1.39);
+    tl.fromTo("#import-ring0", { x: 492, y: 721, scale: 0.3, opacity: 0.9 }, { scale: 1.6, opacity: 0, duration: 0.45, ease: "expo.out", immediateRender: false }, 1.94);
+    tl.fromTo("#import-cursor0", { x: 492, y: 721 }, { x: 492, y: 721, duration: 0.55, ease: "power3.inOut", immediateRender: false }, 5.31);
+    tl.fromTo("#import-ring0", { x: 492, y: 721, scale: 0.3, opacity: 0.9 }, { scale: 1.6, opacity: 0, duration: 0.45, ease: "expo.out", immediateRender: false }, 5.86);
+    tl.fromTo("#import-cursor0", { x: 492, y: 721 }, { x: 714, y: 553, duration: 0.55, ease: "power3.inOut", immediateRender: false }, 8.73);
+    tl.fromTo("#import-ring0", { x: 714, y: 553, scale: 0.3, opacity: 0.9 }, { scale: 1.6, opacity: 0, duration: 0.45, ease: "expo.out", immediateRender: false }, 9.28);
+    tl.fromTo("#import-cursor0", { x: 714, y: 553 }, { x: 492, y: 721, duration: 0.55, ease: "power3.inOut", immediateRender: false }, 10.05);
+    tl.fromTo("#import-ring0", { x: 492, y: 721, scale: 0.3, opacity: 0.9 }, { scale: 1.6, opacity: 0, duration: 0.45, ease: "expo.out", immediateRender: false }, 10.60);
+    tl.fromTo("#import-cursor0", { x: 492, y: 721 }, { x: 751, y: 246, duration: 0.55, ease: "power3.inOut", immediateRender: false }, 13.24);
+    tl.fromTo("#import-ring0", { x: 751, y: 246, scale: 0.3, opacity: 0.9 }, { scale: 1.6, opacity: 0, duration: 0.45, ease: "expo.out", immediateRender: false }, 13.79);
+    tl.fromTo("#import-cursor0", { x: 751, y: 246 }, { x: 514, y: 827, duration: 0.55, ease: "power3.inOut", immediateRender: false }, 15.61);
+    tl.fromTo("#import-ring0", { x: 514, y: 827, scale: 0.3, opacity: 0.9 }, { scale: 1.6, opacity: 0, duration: 0.45, ease: "expo.out", immediateRender: false }, 16.16);
+    tl.fromTo("#import-cursor0", { x: 514, y: 827 }, { x: 612, y: 246, duration: 0.55, ease: "power3.inOut", immediateRender: false }, 19.33);
+    tl.fromTo("#import-ring0", { x: 612, y: 246, scale: 0.3, opacity: 0.9 }, { scale: 1.6, opacity: 0, duration: 0.45, ease: "expo.out", immediateRender: false }, 19.88);
+    tl.fromTo("#import-cursor0", { x: 612, y: 246 }, { x: 495, y: 843, duration: 0.55, ease: "power3.inOut", immediateRender: false }, 21.69);
+    tl.fromTo("#import-ring0", { x: 495, y: 843, scale: 0.3, opacity: 0.9 }, { scale: 1.6, opacity: 0, duration: 0.45, ease: "expo.out", immediateRender: false }, 22.24);
+    tl.to("#import-cursor0", { opacity: 0, duration: 0.25 }, 24.98);
+    tl.fromTo("#import-chip", { y: -30, opacity: 0 }, { y: 0, opacity: 1, duration: 0.45, ease: "back.out(1.6)" }, 0.2);
+    window.__timelines["import"] = tl;
+  </script>
+</template>

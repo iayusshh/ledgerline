@@ -1,0 +1,49 @@
+<template>
+  <style>
+    #root { position: absolute; inset: 0; background: var(--ground); overflow: hidden; }
+    #sms-frame { position: absolute; inset: 0; }
+    #sms-frame video, #sms-frame .ui-still { position: absolute; inset: 0; width: 1920px; height: 1080px; }
+    #sms-cursor { position: absolute; left: 0; top: 0; width: 44px; height: 56px; margin: -4px 0 0 -6px; filter: drop-shadow(0 6px 10px rgba(0,0,0,.45)); }
+    #sms-cursor svg { transform-origin: 4px 4px; }
+    #sms-ring { position: absolute; left: -40px; top: -40px; width: 80px; height: 80px; border-radius: 50%; border: 4px solid var(--lime); opacity: 0; }
+    .ui-pill { position: absolute; left: 50%; top: 26px; transform: translateX(-50%); }
+    #sms-pills { position: absolute; left: 0; right: 0; top: 0; height: 120px; }
+    #sms-pills .ui-pill { left: 0; right: 0; margin: 0 auto; width: max-content; transform: none; padding: 16px 30px; border-radius: 999px;
+      background: var(--raised); border: 1px solid rgba(244,241,251,.14); box-shadow: 0 24px 60px -20px rgba(0,0,0,.8);
+      font-size: 34px; font-weight: 600; letter-spacing: -0.01em; color: var(--ink); white-space: nowrap; }
+    #sms-pills em { font-style: normal; color: var(--lime); margin-right: 6px; }
+    #sms-flyer { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+    #sms-flyer .ui-note { width: 520px; margin: -80px 0 0 -260px; padding: 22px 24px; border-radius: 26px; background: #2a2340;
+      color: #fff; box-shadow: 0 40px 80px rgba(0,0,0,.55); }
+    #sms-flyer .head { font-size: 20px; font-weight: 600; color: rgba(255,255,255,.75); }
+    #sms-flyer p { margin-top: 8px; font-size: 24px; line-height: 1.3; }
+    #sms-flyer .file { display: inline-block; margin-top: 12px; padding: 6px 12px; border-radius: 10px; background: rgba(255,255,255,.12); font-size: 18px; }
+    #sms-flyer .ui-receipt { width: 360px; margin: -180px 0 0 -180px; border-radius: 18px; box-shadow: 0 40px 80px rgba(0,0,0,.55); }
+  </style>
+  <div id="root" data-composition-id="sms" data-width="1920" data-height="1080">
+    <div id="sms-frame">
+      <video id="sms-video" class="clip" src="assets/ui/c1-sms.mp4" data-start="0" data-duration="3.600" data-media-start="1.7" data-track-index="0" muted playsinline></video>
+      <img id="sms-still" class="clip ui-still" src="assets/ui/c1-sms-end.png" data-start="3.5" data-duration="2.402" data-track-index="1" alt="" />
+      <div id="sms-ring"></div><div id="sms-cursor"><svg width="44" height="56" viewBox="0 0 22 28"><path d="M2 2v21l5.5-5 3.6 8.2 3.6-1.6-3.5-8H19z" fill="#fff" stroke="#0b0814" stroke-width="1.6" stroke-linejoin="round"/></svg></div>
+    </div>
+    <div id="sms-flyer" class="ui-flyer"><div class="ui-note"><div class="head">Messages · HDFC Bank</div><p>Sent <b>Rs.412.00</b> From HDFC Bank A/C *4821 To SWIGGY On 12/12/26 Ref 612340000412</p></div></div>
+    <div id="sms-pills"><div id="sms-pill0" class="ui-pill"><em>01</em> Paste the SMS</div><div id="sms-pill1" class="ui-pill"><em>Created</em> one ledger row</div></div>
+  </div>
+  <script>
+    const tl = gsap.timeline({ paused: true });
+    tl.fromTo("#sms-frame", { scale: 1.05, opacity: 0.4 }, { scale: 1, opacity: 1, duration: 0.5, ease: "expo.out", transformOrigin: "50% 50%" }, 0);
+    tl.fromTo("#sms-pill0", { y: -30, opacity: 0 }, { y: 0, opacity: 1, duration: 0.45, ease: "back.out(1.6)" }, 0.15);
+    tl.to("#sms-pill0", { y: -30, opacity: 0, duration: 0.25, ease: "power2.in" }, 3.35);
+    tl.fromTo("#sms-pill1", { y: 30, opacity: 0 }, { y: 0, opacity: 1, duration: 0.45, ease: "back.out(1.6)" }, 3.6);
+    tl.fromTo("#sms-frame", { scale: 1 }, { scale: 1.8, duration: 0.6, ease: "power2.inOut", transformOrigin: "1303px 560px", immediateRender: false }, 3.5);
+    tl.fromTo("#sms-cursor", { x: 714, y: 553, opacity: 0 }, { opacity: 1, duration: 0.2 }, 0.09999999999999998);
+    tl.fromTo("#sms-cursor", { x: 714, y: 553 }, { x: 492, y: 721, duration: 0.45, ease: "power3.inOut", immediateRender: false }, 2.1);
+    tl.fromTo("#sms-cursor svg", { scale: 1 }, { scale: 0.82, duration: 0.08, ease: "power2.out", yoyo: true, repeat: 1, immediateRender: false }, 2.55);
+    tl.fromTo("#sms-ring", { x: 492, y: 721, scale: 0.3, opacity: 0.9 }, { scale: 1.6, opacity: 0, duration: 0.45, ease: "expo.out", immediateRender: false }, 2.55);
+    tl.to("#sms-cursor", { opacity: 0, duration: 0.2 }, 3.3);
+    tl.fromTo("#sms-flyer", { x: 1480, y: 260, scale: 1, opacity: 0 }, { opacity: 1, duration: 0.12 }, 0);
+    tl.fromTo("#sms-flyer", { x: 1480, y: 260, scale: 1 }, { x: 714, y: 470, scale: 0.45, duration: 0.32, ease: "power3.in", immediateRender: false }, 0.0);
+    tl.to("#sms-flyer", { opacity: 0, duration: 0.1 }, 0.27);
+    window.__timelines["sms"] = tl;
+  </script>
+</template>

@@ -1,0 +1,122 @@
+[
+  {
+    "text": "It's",
+    "start": 0.16,
+    "end": 0.32,
+    "id": "w0"
+  },
+  {
+    "text": "tested",
+    "start": 0.32,
+    "end": 0.8,
+    "id": "w1"
+  },
+  {
+    "text": "with",
+    "start": 0.8,
+    "end": 1.01,
+    "id": "w2"
+  },
+  {
+    "text": "302",
+    "start": 1.17,
+    "end": 1.81,
+    "id": "w3"
+  },
+  {
+    "text": "automated",
+    "start": 1.85,
+    "end": 2.55,
+    "id": "w4"
+  },
+  {
+    "text": "tests",
+    "start": 2.55,
+    "end": 3,
+    "id": "w5"
+  },
+  {
+    "text": "and",
+    "start": 3,
+    "end": 3.23,
+    "id": "w6"
+  },
+  {
+    "text": "on",
+    "start": 3.23,
+    "end": 3.38,
+    "id": "w7"
+  },
+  {
+    "text": "a",
+    "start": 3.38,
+    "end": 3.45,
+    "id": "w8"
+  },
+  {
+    "text": "year",
+    "start": 3.45,
+    "end": 3.74,
+    "id": "w9"
+  },
+  {
+    "text": "of",
+    "start": 3.75,
+    "end": 3.9,
+    "id": "w10"
+  },
+  {
+    "text": "real-bank",
+    "start": 3.9,
+    "end": 4.57,
+    "id": "w11"
+  },
+  {
+    "text": "email,",
+    "start": 4.57,
+    "end": 5.15,
+    "id": "w12"
+  },
+  {
+    "text": "built",
+    "start": 5.19,
+    "end": 5.56,
+    "id": "w13"
+  },
+  {
+    "text": "with",
+    "start": 5.56,
+    "end": 5.92,
+    "id": "w14"
+  },
+  {
+    "text": "MongoDB,",
+    "start": 5.92,
+    "end": 6.68,
+    "id": "w15"
+  },
+  {
+    "text": "Express,",
+    "start": 6.68,
+    "end": 7.2,
+    "id": "w16"
+  },
+  {
+    "text": "React",
+    "start": 7.27,
+    "end": 7.54,
+    "id": "w17"
+  },
+  {
+    "text": "and",
+    "start": 7.66,
+    "end": 7.72,
+    "id": "w18"
+  },
+  {
+    "text": "Node.",
+    "start": 7.72,
+    "end": 8.24,
+    "id": "w19"
+  }
+]
