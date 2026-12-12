@@ -183,3 +183,15 @@ into feat/v2 and audit (tests + live browser run) before the next wave. Append a
 - Re-audit: fixes hold. Also fixed: a date-only email alert takes the email's send time that IST day (ingest), a
   card's own alert digits no longer make a Self transfer (pre-existing), Profile shows an unmapped error next to
   field errors. 259 tests.
+- Demo (2026-12-12, feat/demo): POST /api/auth/demo (10/IP/h) creates a user with demoExpiresAt = now+24h and
+  seeds demoLedger(now) (services/demo.ts): 6 months of Asha Rao dated back from now in IST, Profile accounts
+  (HDFC 4821, SBI 0937, Axis card 4417, HDFC card 9942), statements = sum of each cycle's spends paid 10 days
+  later, budgets sized from this month's spend (Food ok, Shopping warn, Entertainment over), review rows, USD
+  OpenAI spend, merged email+screenshot rows. Everyday spends swing ±40% and shift a few days so only bills are
+  recurring. DELETE /api/auth/demo deletes it (sign-out), hourly sweepDemos in index.ts. Gmail connect 403.
+  Client: Try the demo on sign-in, Demo chip, Gmail tab note. 268 tests; browser-checked desktop + 375 px.
+- Demo audit: fixed: requireAuth now checks the user exists and isn't an expired demo (a deleted demo's 7-day
+  token could write orphan rows); the auth limiters answer JSON { error } (was plain text → "Request failed
+  (429)"); demo error shows in the danger colour; Profile shows "Demo account" instead of the generated email;
+  demo sign-out doesn't wait for the DELETE; sign-in form disabled while a demo starts. Kept: budgets only hold
+  from the 3rd; a demo started on a month's last day rolls into a near-empty month. 270 tests.

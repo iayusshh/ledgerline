@@ -6,7 +6,7 @@ card issuer, from RBI's lists), or drop in UPI payment screenshots (GPay, PhoneP
 categorises each payment, and shows where your money went this month. No bank login.
 
 > **Live demo:** https://ledgerline-web-delta.vercel.app · **API:** https://ledgerline-api-zz3c.onrender.com/api/health
-> Create an account, then **Import → Try sample alerts**. The API is on Render's free tier, so the first request after idle can take ~30–50s.
+> **Try the demo** on the sign-in screen: a private account with six months of sample payments, deleted when you sign out or after 24 hours. Or create an account, then **Import → Try sample alerts**. The API is on Render's free tier, so the first request after idle can take ~30–50s.
 
 ## The problem
 Indian spending is spread across UPI apps, credit cards, debit cards and NEFT/IMPS. Every bank sends an alert
@@ -45,6 +45,10 @@ payment. An email and a screenshot of the same payment become **one** transactio
 - **Foreign-currency spends:** `USD 12.99 spent…` is converted at that day's ECB rate (Frankfurter API), keeps the
   original currency and amount, and is flagged for review so you can correct it to the statement's figure. Dirham,
   riyal and the other dollar-pegged Gulf currencies convert through the USD rate.
+- **One-click demo:** "Try the demo" on the sign-in screen makes a private throwaway account ("Asha Rao", six
+  months of salary, rent, SIP, subscriptions and everyday spends, two bank accounts, two cards with bills and
+  payments, three budgets). Everything but Gmail works; it's deleted on sign-out or after 24 hours. Details:
+  `docs/research-demo.md`.
 - **Profile:** tap your avatar to list your bank accounts (bank, last 4 digits, today's balance) and credit cards.
   Accounts then shows only these, so a beneficiary's or debit card's digits in an alert never become an account,
   and transfers to them count as your own. Details: `docs/research-profile.md`.
@@ -143,7 +147,7 @@ says linking isn't set up. The OAuth redirect URI is `<CLIENT_ORIGIN>/import`.
 
 ### Test
 ```bash
-npm test               # 259 tests: parsers (real bank/app formats), OCR, API, de-duplication, insights, Gmail (Google faked at fetch)
+npm test               # 270 tests: parsers (real bank/app formats), OCR, API, de-duplication, insights, Gmail (Google faked at fetch)
 npm run typecheck
 ```
 
@@ -151,7 +155,8 @@ npm run typecheck
 | Method | Path | Purpose |
 |---|---|---|
 | POST | `/api/auth/register`, `/api/auth/login` | Create account / sign in → `{ token, user }` |
-| GET | `/api/auth/me` | Current user |
+| GET | `/api/auth/me` | Current user (`demo: true` for a demo account) |
+| POST / DELETE | `/api/auth/demo` | Start a seeded demo account (10 per IP per hour) / end it, deleting it and its data |
 | GET | `/api/transactions?month=YYYY-MM&category&mode&direction&q&review=true` | List with filters (no month = all time) → `{ transactions (≤500), count, spentPaise }` |
 | POST | `/api/transactions` | Manual entry (amount in ₹) |
 | PATCH / DELETE | `/api/transactions/:id` | Edit (category edits teach the merchant rule; `share` in ₹ splits it, `null` clears) / delete |

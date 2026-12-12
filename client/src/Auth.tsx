@@ -174,7 +174,7 @@ export function Auth() {
               {' '}
               <button
                 type="button"
-                disabled={auth.isPending}
+                disabled={auth.isPending || demo.isPending}
                 onClick={() => {
                   haptic();
                   auth.reset();
