@@ -180,3 +180,6 @@ into feat/v2 and audit (tests + live browser run) before the next wave. Append a
   only with one card per issuer, never one naming another card's digits; payments from the cycle start; duplicate
   ids 400; Profile field errors wired with aria-describedby. Kept: a late payment of the previous bill after a new
   statement counts towards the new one. 257 tests; real receipt re-checked at 5 widths.
+- Re-audit: fixes hold. Also fixed: a date-only email alert takes the email's send time that IST day (ingest), a
+  card's own alert digits no longer make a Self transfer (pre-existing), Profile shows an unmapped error next to
+  field errors. 259 tests.
