@@ -1,7 +1,7 @@
 import sharp from 'sharp';
 import { afterAll, describe, expect, it } from 'vitest';
 import { parseAlert } from '../src/parsers/extract.ts';
-import { fromScreenshot, stopOcr } from '../src/parsers/sources.ts';
+import { fromScreenshot, restoreRupeeSign, stopOcr } from '../src/parsers/sources.ts';
 
 // Renders a receipt like a UPI app's "payment successful" screen, then runs the real OCR pipeline on it.
 async function renderReceipt(lines: string[]): Promise<Buffer> {
@@ -42,5 +42,25 @@ describe('screenshot OCR', () => {
       bank: 'HDFC Bank',
     });
     expect(parsed.alert.occurredAt?.toISOString()).toBe('2026-12-10T15:02:00.000Z');
+  });
+});
+
+// Symbol boxes and confidences as Tesseract reported them for a real Paytm receipt at 1179 px (₹1,00,000).
+function page(word: string, first: { confidence: number; height: number }) {
+  const symbols = [...word].map((ch, i) => ({
+    text: ch,
+    confidence: i === 0 ? first.confidence : 98,
+    bbox: { x0: 0, y0: 0, x1: 60, y1: i === 0 ? first.height : ch === ',' ? 32 : 84 },
+  }));
+  return { text: `Amount\n${word}\nRupees\n`, blocks: [{ paragraphs: [{ lines: [{ words: [{ text: word, symbols }] }] }] }] } as never;
+}
+
+describe('rupee sign read as "2"', () => {
+  it('turns an unsure, short leading 2 back into ₹', () => {
+    expect(restoreRupeeSign(page('21,00,000', { confidence: 85, height: 78 }))).toBe('Amount\n₹1,00,000\nRupees\n');
+  });
+  it('keeps a real 2: as tall as the digits, or read with confidence', () => {
+    expect(restoreRupeeSign(page('2,500', { confidence: 85, height: 84 }))).toContain('\n2,500\n');
+    expect(restoreRupeeSign(page('2,500', { confidence: 97, height: 78 }))).toContain('\n2,500\n');
   });
 });
