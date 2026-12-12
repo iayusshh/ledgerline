@@ -165,4 +165,4 @@ into feat/v2 and audit (tests + live browser run) before the next wave. Append a
   /opt/ledgerline clone, Node 24 tarball in /opt/node-v24 beside the system Node 12). Secrets in
   /etc/ledgerline/api.env (root 0600), same JWT_SECRET/GMAIL_TOKEN_KEY as Render. scripts/deploy-vm.sh [host]
   [branch]. syncDueLinks now logs `Scheduled Gmail sync: N mailbox(es) due`. Vercel VITE_API_URL → the new URL.
-  Then Render retired: service suspended, render.yaml removed, Atlas network access narrowed to 161.118.185.249/32.
+  Then Render retired: service suspended, render.yaml removed, Atlas network access narrowed to 161.118.185.249/32 (plus the auto-setup IP; 0.0.0.0/0 removed).

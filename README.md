@@ -162,8 +162,9 @@ npm run typecheck
 | GET / PUT / DELETE | `/api/budgets` | Per-category monthly limits |
 
 ## Deployment
-- **Database:** MongoDB Atlas free M0 cluster. Network access allows only the VM (`161.118.185.249/32`); local dev uses
-  `MONGODB_URI=memory`, so it needs no entry. Add your own IP in Atlas → Network Access to reach the cluster from elsewhere.
+- **Database:** MongoDB Atlas free M0 cluster. Network access allows the VM (`161.118.185.249/32`) and the IP Atlas added
+  at setup, no longer `0.0.0.0/0`. Local dev uses `MONGODB_URI=memory`, so it needs no entry; add your current IP in
+  Atlas → Network Access to reach the cluster from elsewhere.
 - **API:** an always-on Oracle Cloud VM (Ubuntu 22.04, arm64), so the 3-hourly Gmail sync timer keeps running.
   `https://ledgerline-api.openinvestor.in` → Caddy (automatic TLS, one site block in `/etc/caddy/Caddyfile`) →
   `localhost:4000` → the `ledgerline-api` systemd service ([deploy/ledgerline-api.service](deploy/ledgerline-api.service)).
