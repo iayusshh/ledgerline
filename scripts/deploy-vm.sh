@@ -21,6 +21,6 @@ sudo systemctl daemon-reload
 sudo systemctl enable -q ledgerline-api
 sudo systemctl restart ledgerline-api
 for _ in $(seq 1 30); do curl -fsS localhost:4000/api/health >/dev/null 2>&1 && break; sleep 1; done
-echo "deployed $REF at $(git log --oneline -1)"
+echo "deployed $REF at $(sudo -u ledgerline git log --oneline -1)"
 curl -fsS localhost:4000/api/health; echo
 REMOTE
