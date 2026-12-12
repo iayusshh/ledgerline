@@ -200,6 +200,18 @@ describe('GET /api/accounts', () => {
 const saveProfile = (h: Record<string, string>, accounts: unknown[]) => request(app).put('/api/profile/accounts').set(h).send({ accounts });
 
 describe('profile accounts', () => {
+  it('works for a user saved before Profile existed (no accounts field)', async () => {
+    const { h, userId } = await signUp();
+    await mongoose.connection.collection('users').updateOne({ _id: new mongoose.Types.ObjectId(userId) }, { $unset: { accounts: '' } });
+    const profile = await request(app).get('/api/profile').set(h);
+    expect(profile.status).toBe(200);
+    expect(profile.body.accounts).toEqual([]);
+    // ingest looks the user's accounts up when an alert names the other side's last 4
+    const text = 'Rs.500.00 debited from A/c XX1234 to A/c XX5678 on 10-12-26. UPI Ref 434512345678. HDFC Bank';
+    const [result] = (await request(app).post('/api/imports/text').set(h).send({ text })).body.results;
+    expect(result.outcome).toBe('created');
+  });
+
   it('lists the banks alerts report and validates what is saved', async () => {
     const { h } = await signUp();
     const profile = (await request(app).get('/api/profile').set(h)).body;

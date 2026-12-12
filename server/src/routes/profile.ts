@@ -48,7 +48,8 @@ export function profileRouter(): Router {
   router.get('/', async (req, res) => {
     const user = await User.findById(req.userId, { accounts: 1 }).lean();
     if (!user) throw new HttpError(401, 'Account no longer exists');
-    res.json({ accounts: user.accounts.map(toAccount), banks: BANKS } satisfies Profile);
+    // lean() skips schema defaults: users saved before Profile existed have no accounts field
+    res.json({ accounts: (user.accounts ?? []).map(toAccount), banks: BANKS } satisfies Profile);
   });
 
   router.put('/accounts', async (req, res) => {
