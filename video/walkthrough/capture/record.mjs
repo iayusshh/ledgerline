@@ -1,5 +1,5 @@
 // Records the walkthrough's real UI on a fresh demo account (local dev). Run from video/walkthrough: node capture/record.mjs
-import { chromium } from 'playwright';
+import { chromium } from 'playwright'; // npm i -D playwright (not a dependency of the app)
 import { writeFileSync, renameSync, mkdirSync } from 'node:fs';
 const DIR = new URL('.', import.meta.url).pathname; const B = 'http://localhost:5173';
 const SAMPLES = new URL('../../../docs/samples/', import.meta.url).pathname;

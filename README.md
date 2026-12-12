@@ -5,7 +5,7 @@ Connect Gmail, paste the alert emails or SMS your bank already sends (any Indian
 lists), upload `.eml` files, or drop in UPI payment screenshots (GPay, PhonePe, Paytm). Ledgerline reads them,
 files each payment by category, and shows where your money went this month. No bank login.
 
-> **Live app:** https://ledgerline-web-delta.vercel.app · **API health:** https://ledgerline-api.openinvestor.in/api/health
+> **Live app:** https://ledgerline.openinvestor.in · **API health:** https://ledgerline-api.openinvestor.in/api/health
 > **Reviewing this?** Click **Try the demo** on the sign-in screen: a private account with six months of sample
 > payments, deleted when you sign out or after 24 hours. [SUBMISSION.md](SUBMISSION.md) has a 5-minute tour and maps
 > each evaluation criterion to where it is in the code.
@@ -244,7 +244,8 @@ npm run typecheck
     lands on the web app, so moving the API doesn't touch it.
 
   </details>
-- **Client:** Vercel project at the repo root. [vercel.json](vercel.json) builds only the `client` workspace (so the `shared` package resolves) and adds the SPA rewrite. Set `VITE_API_URL=https://ledgerline-api.openinvestor.in` for Production.
+- **Client:** Vercel project at the repo root. [vercel.json](vercel.json) builds only the `client` workspace (so the `shared` package resolves) and adds the SPA rewrite. Set `VITE_API_URL=https://ledgerline-api.openinvestor.in` for Production. Domain:
+  `ledgerline.openinvestor.in` (Cloudflare CNAME to Vercel, DNS only); `ledgerline-web-delta.vercel.app` still works.
 
 ## Testing and debugging
 **Automated:** `npm test` runs 302 server tests (Vitest + Supertest) against an in-memory MongoDB, with Google faked at

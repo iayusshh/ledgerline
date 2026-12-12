@@ -16,7 +16,7 @@ payment arriving as an email and a screenshot is stored once, matched on the 12-
 - Privacy: only parsed fields + a sha256 of the source are stored. Raw email text and images are never stored.
 - Months are Indian calendar months (IST, +05:30).
 - Shared vocabulary/types live in `shared/index.ts` (`@ledgerline/shared`) — client imports them too.
-- Hosting: MongoDB Atlas + Oracle VM `<ssh-host>` (API, systemd + Caddy, since 2026-12-12; Render retired) + Vercel (client). Local dev: `MONGODB_URI=memory`.
+- Hosting: MongoDB Atlas + Oracle VM (API, systemd + Caddy, since 2026-12-12; Render retired) + Vercel (client). Local dev: `MONGODB_URI=memory`.
 - Tests: Vitest + Supertest + mongodb-memory-server. No E2E.
 - Gmail import (2026-12-11): server-side OAuth with an encrypted refresh token, Google Testing mode, manual
   "Sync now", 90-day first lookback, whole backlog per sync in the background with a progress bar (owner's call,
@@ -159,7 +159,7 @@ into feat/v2 and audit (tests + live browser run) before the next wave. Append a
   400px), Overview AccountsSummary right after the statement card. 226 tests, typecheck + build green. Not verified:
   browser run, real statement emails beyond the doc's wording, whether every issuer's PDF stays under Gmail's
   `smaller:1M` query filter.
-- 2026-12-12 deploy/oracle-vm: API moved off Render's free tier to the Oracle VM (ssh host `<ssh-host>`, Ubuntu 22.04
+- 2026-12-12 deploy/oracle-vm: API moved off Render's free tier to the Oracle VM (Ubuntu 22.04
   arm64) so the Gmail timer runs. https://ledgerline-api.openinvestor.in (Cloudflare A record, DNS
   only) → Caddy site block → :4000 → systemd `ledgerline-api` (deploy/ledgerline-api.service, user `ledgerline`,
   /opt/ledgerline clone, Node 24 tarball in /opt/node-v24 beside the system Node 12). Secrets in
@@ -219,5 +219,9 @@ into feat/v2 and audit (tests + live browser run) before the next wave. Append a
   found and fixed, anonymised real-inbox numbers (12-month scan: 1,953 bank emails, 509 rejects reviewed, 165
   marketing rows caught), test coverage by area. Screenshots from the demo account only (Asha Rao), never real
   data. Code0 section stays as written. Videos after docs: a 1-minute public launch video (3D + real UI, user's
-  hyperframes/3D skills, the animatedshorts project) and a 2-3 minute walkthrough with AI voiceover +
+  hyperframes/3D skills, and the animatedshorts project) and a 2-3 minute walkthrough with AI voiceover +
   captions, script in docs/walkthrough-script.md.
+- 2026-12-12 domain: web moved to https://ledgerline.openinvestor.in (Cloudflare CNAME `ledgerline` ->
+  Vercel's per-project target, DNS only; the domain was already attached in the Vercel project). The vercel.app
+  address still serves. VM `CLIENT_ORIGIN` lists both; the first entry sets the Gmail redirect
+  (`<first>/import`), so the new domain goes first only once Google's client lists its /import URI.

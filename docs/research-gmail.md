@@ -112,7 +112,8 @@ is `<first CLIENT_ORIGIN>/import`.
 3. Google Auth Platform → Branding: app name, support email. Audience: **External**, keep
    **Testing**, add your own Gmail under **Test users**. Data access: add scope `.../auth/gmail.readonly`.
 4. Clients → Create client → **Web application**. Authorised redirect URIs:
-   `http://localhost:5173/import` and `https://ledgerline-web-delta.vercel.app/import`.
+   `http://localhost:5173/import`, `https://ledgerline.openinvestor.in/import` and
+   `https://ledgerline-web-delta.vercel.app/import`.
 5. Copy the client ID and secret into `server/.env` (local) and `/etc/ledgerline/api.env` on the VM (live), plus
    `GMAIL_TOKEN_KEY` from `node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"`.
 

@@ -1,5 +1,5 @@
 // Records the real app (local dev, demo account) for the launch film. Run: node capture/record.mjs
-import { chromium } from 'playwright';
+import { chromium } from 'playwright'; // npm i -D playwright (not a dependency of the app)
 import { writeFileSync, renameSync, mkdirSync } from 'node:fs';
 const DIR = new URL('.', import.meta.url).pathname; const B = 'http://localhost:5173';
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));

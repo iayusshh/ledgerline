@@ -3,7 +3,7 @@
 Software Developer Intern challenge, Frigga Cloud Labs. MERN application, built and documented by Ayush Anand.
 
 - **Repository:** https://github.com/iayusshh/ledgerline
-- **Live app:** https://ledgerline-web-delta.vercel.app
+- **Live app:** https://ledgerline.openinvestor.in
 - **API health:** https://ledgerline-api.openinvestor.in/api/health
 - **Architecture:** [docs/architecture.md](docs/architecture.md) · **README:** [README.md](README.md)
 

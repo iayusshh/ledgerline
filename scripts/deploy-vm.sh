@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 # Deploy a branch (default main) to the Oracle VM: fetch, install server deps, refresh the systemd unit,
 # restart, health check.
-# Usage: scripts/deploy-vm.sh [ssh-host] [branch]   (defaults: <ssh-host> from ~/.ssh/config, main)
+# Usage: scripts/deploy-vm.sh <ssh-host> [branch]   (the host as named in ~/.ssh/config; branch defaults to main)
 # One-time VM setup (Node 24 in /opt/node-v24, the ledgerline user, /etc/ledgerline/api.env, the Caddy site)
 # is described in README → Deployment.
 set -euo pipefail
-HOST="${1:-<ssh-host>}"
+HOST="${1:?usage: scripts/deploy-vm.sh <ssh-host> [branch]}"
 REF="${2:-main}"
 
 ssh "$HOST" "REF='$REF' bash -s" <<'REMOTE'
