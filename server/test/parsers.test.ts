@@ -166,6 +166,13 @@ const FIXTURES: [string, string, Expect][] = [
   ['Paytm "Sent Successfully", real OCR: ₹ dropped, badge read as "I" [V]',
     '< Sent Successfully Share Help\nAmount\n1,00,000\nRupees One Lakh Only\n£s1 Money Transfer Edit\nTo\nRiya Sen I\nUPI ID: ******1234@ptsbi on PAYTIM\nFrom\nMr Asha Rao -~\nUPI ID: asha@ptyes\nIndian Bank - 1234 ©\nPaid at 01:49 PM, 10 Dec 2026\nUPI Ref No: 534912345678 Copy\nPayment Details Vv\nView Payment Location\nEy\nPaytm | ~: LJP | ~/ YES BANK',
     { amountPaise: 10000000, direction: 'debit', mode: 'upi', merchant: 'Riya Sen', accountLast4: '1234', utr: '534912345678', at: '2026-12-10 13:49' }],
+  // Same receipt OCR'd at 1179px wide (an iPhone screenshot): "₹" read as "2", avatar initials kept on the name line
+  ['Paytm "Sent Successfully", real OCR: ₹ read as 2, amount in words wins, avatar initials [V]',
+    '< Sent Successfully Share Help\nAmount\n21,00,000 &\nRupees One Lakh Only\n£s2 Money Transfer Edit\nTo\nRiya Sen RS\nUPI ID: ******1234@ptsbi on PayY\'m\nFrom\nMr Asha Rao ry\nUPI ID: asha@ptyes\nIndian Bank - 1234 ©\nPaid at 01:49 PM, 10 Dec 2026\nUPI Ref No: 534912345678 Copy',
+    { amountPaise: 10000000, merchant: 'Riya Sen', utr: '534912345678' }],
+  ['Paytm at 828px: badge read as "{2 -" after the name [V]',
+    'Sent Successfully\nAmount\n21,00,000 &\nRupees One Lakh Twenty Three Thousand Four Hundred Fifty and Fifty Paise Only\nTo\nRiya Sen {2 -\nUPI ID: ******1234@ptsbi on PAYTM\nIndian Bank - 1234 ©\nUPI Ref No: 534912345678 Copy',
+    { amountPaise: 12345050, merchant: 'Riya Sen' }],
 ];
 
 const NOT_PAYMENTS: [string, string][] = [
