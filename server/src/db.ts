@@ -14,7 +14,7 @@ export async function connectDb(uri: string): Promise<void> {
     // Atlas answers a non-allowlisted IP with a TLS "internal error" alert, which looks unrelated.
     const hint = /bad auth|authentication failed/i.test(String(err))
       ? 'Wrong database username or password in MONGODB_URI.'
-      : "Can't reach MongoDB. On Atlas, check Network Access allows this server's IP (0.0.0.0/0 for Render).";
+      : "Can't reach MongoDB. On Atlas, check Network Access allows this server's IP.";
     console.error(`MongoDB connection failed: ${hint}\n${(err as Error).message}`);
     process.exit(1);
   }

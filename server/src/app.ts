@@ -33,7 +33,7 @@ export function createApp(env: AppEnv) {
   const app = express();
   const origins = originsOf(env);
   const gmail = gmailConfig(env);
-  app.set('trust proxy', 1); // behind Render's proxy: rate limiting needs the real client IP
+  app.set('trust proxy', 1); // behind one reverse proxy (Caddy on the VM): rate limiting needs the real client IP
   app.use(helmet());
   app.use(cors({ origin: origins }));
   app.use(express.json({ limit: '100kb' }));

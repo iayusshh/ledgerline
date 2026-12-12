@@ -54,14 +54,14 @@ download: the sender's address must be a bank's (`isBankSender`), and not one of
 - One sync takes the whole backlog (listing stops at 2,000 ids). It runs **in the background**: `POST /sync`
   answers 202 at once, and the web app polls `GET /api/gmail` every second for `sync` progress
   (`total`, `done`, outcome counts, up to 100 failed emails, `error`) to draw a progress bar. ~200 emails took
-  about 145 s on Render's free instance, too long to hold one HTTP request open.
+  about 145 s on Render's free instance (the API's first host), too long to hold one HTTP request open.
 - Google calls retry on 429, a 403 rate-limit reason, 5xx and timeouts (backoff 0.5 s → 8 s, honours
   `Retry-After`). Before this, a rescan of mostly already-imported mail fetched fast enough to hit Gmail's
   per-user quota and stopped at 130 of 479.
 - Emails are processed **oldest first** and `syncedThrough` moves forward after each batch of 10, so a sync
   cut short by a restart or deploy resumes where it stopped on the next press.
 - Progress lives in process memory per user, which also stops a second sync from starting while one runs
-  (single Render instance). A restart forgets it; the cursor keeps the work.
+  (a single API process on the Oracle VM). A restart forgets it; the cursor keeps the work.
 
 ## What counts as spending
 Real inboxes showed money moving between the user's own accounts and cards, and it was inflating spend:
@@ -112,7 +112,7 @@ is `<first CLIENT_ORIGIN>/import`.
    **Testing**, add your own Gmail under **Test users**. Data access: add scope `.../auth/gmail.readonly`.
 4. Clients → Create client → **Web application**. Authorised redirect URIs:
    `http://localhost:5173/import` and `https://ledgerline-web-delta.vercel.app/import`.
-5. Copy the client ID and secret into `server/.env` (local) and Render's environment (live), plus
+5. Copy the client ID and secret into `server/.env` (local) and `/etc/ledgerline/api.env` on the VM (live), plus
    `GMAIL_TOKEN_KEY` from `node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"`.
 
 ## FAQ
@@ -126,8 +126,11 @@ taken from the owner's inbox and confirmed before they're added.
 "Sync now" works without a Google popup each time.
 
 **Does it sync automatically?** Since v2, yes: every 3 hours (`AUTO_SYNC_MS`), from a server timer
-(`syncDueLinks`, one mailbox at a time) and from the web app on open, because Render's free tier sleeps through
-the timer. "Sync now" stays. See docs/research-v2.md "Automatic sync".
+(`syncDueLinks`, checked every 15 minutes, one mailbox at a time) and from the web app on open. The API first ran
+on Render's free tier, which sleeps through the timer, hence the on-open sync. Since 2026-12-12 it runs on an
+always-on Oracle VM (README → Deployment), so the timer fires on schedule and each run with due mailboxes logs
+`Scheduled Gmail sync: N mailbox(es) due` (`journalctl -u ledgerline-api`). The on-open sync stays as a backstop
+for restarts. "Sync now" stays. See docs/research-v2.md "Automatic sync".
 
 **Why does Gmail ask me to reconnect every week?** Testing-mode apps get 7-day refresh tokens. Only a
 verified production app avoids that.

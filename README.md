@@ -5,8 +5,8 @@ Connect Gmail, or paste the transaction alert emails your bank already sends you
 card issuer, from RBI's lists), or drop in UPI payment screenshots (GPay, PhonePe, Paytm). Ledgerline reads them,
 categorises each payment, and shows where your money went this month. No bank login.
 
-> **Live demo:** https://ledgerline-web-delta.vercel.app · **API:** https://ledgerline-api-zz3c.onrender.com/api/health
-> Create an account, then **Import → Try sample alerts**. The API is on Render's free tier, so the first request after idle can take ~30–50s.
+> **Live demo:** https://ledgerline-web-delta.vercel.app · **API:** https://ledgerline-api.openinvestor.in/api/health
+> Create an account, then **Import → Try sample alerts**.
 
 ## The problem
 Indian spending is spread across UPI apps, credit cards, debit cards and NEFT/IMPS. Every bank sends an alert
@@ -70,7 +70,7 @@ payment. An email and a screenshot of the same payment become **one** transactio
 | Parsing | mailparser (.eml), Tesseract.js + sharp (screenshots), custom field extractors |
 | Auth | bcrypt-hashed passwords, JWT bearer tokens, rate-limited login |
 | Tests | Vitest, Supertest, mongodb-memory-server; GitHub Actions CI |
-| Hosting | Vercel (client), Render (API), MongoDB Atlas |
+| Hosting | Vercel (client), Oracle Cloud VM behind Caddy (API), MongoDB Atlas |
 
 ## Architecture
 ```
@@ -162,11 +162,27 @@ npm run typecheck
 | GET / PUT / DELETE | `/api/budgets` | Per-category monthly limits |
 
 ## Deployment
-- **Database:** MongoDB Atlas free M0 cluster. Allow access from anywhere (`0.0.0.0/0`), since Render's IPs aren't fixed.
-- **API:** Render → New → Blueprint → this repo. The service is defined in [render.yaml](render.yaml). Set `MONGODB_URI` and
-  `CLIENT_ORIGIN`; `JWT_SECRET` is generated. For Gmail linking also set `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`
-  and `GMAIL_TOKEN_KEY`, and add `https://<vercel-domain>/import` as a redirect URI on the Google OAuth client.
-- **Client:** Vercel project at the repo root. [vercel.json](vercel.json) builds only the `client` workspace (so the `shared` package resolves) and adds the SPA rewrite. Set `VITE_API_URL=<Render URL>` for Production.
+- **Database:** MongoDB Atlas free M0 cluster. Network access allows the VM (`161.118.185.249/32`) and the IP Atlas added
+  at setup, no longer `0.0.0.0/0`. Local dev uses `MONGODB_URI=memory`, so it needs no entry; add your current IP in
+  Atlas → Network Access to reach the cluster from elsewhere.
+- **API:** an always-on Oracle Cloud VM (Ubuntu 22.04, arm64), so the 3-hourly Gmail sync timer keeps running.
+  `https://ledgerline-api.openinvestor.in` → Caddy (automatic TLS, one site block in `/etc/caddy/Caddyfile`) →
+  `localhost:4000` → the `ledgerline-api` systemd service ([deploy/ledgerline-api.service](deploy/ledgerline-api.service)).
+  - Deploy: `scripts/deploy-vm.sh` (fetches `main` into `/opt/ledgerline`, `npm ci` for the server workspace,
+    installs the unit, restarts, prints `/api/health`). `scripts/deploy-vm.sh tradescan <branch>` deploys a branch.
+  - Logs: `ssh tradescan journalctl -u ledgerline-api -f`. A timer run logs `Scheduled Gmail sync: N mailbox(es) due`.
+  - Secrets: `/etc/ledgerline/api.env` (root, 0600): `NODE_ENV=production`, `PORT=4000`, `MONGODB_URI`, `JWT_SECRET`,
+    `CLIENT_ORIGIN`, and for Gmail `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GMAIL_TOKEN_KEY`. Edit with
+    `ssh -t tradescan sudoedit /etc/ledgerline/api.env`, then `sudo systemctl restart ledgerline-api`.
+    `JWT_SECRET` and `GMAIL_TOKEN_KEY` must not change between hosts: one signs sessions, the other decrypts the
+    stored Gmail refresh tokens.
+  - One-time setup, already done: Node 24 from the official arm64 tarball in `/opt/node-v24` (the system Node stays
+    as it is), a `ledgerline` system user owning a clone of this repo in `/opt/ledgerline`, the env file, the
+    Caddy site, and a DNS-only (grey cloud) Cloudflare A record. Ports 80/443 were already open in the OCI
+    security list and iptables for the VM's other Caddy site.
+  - Gmail linking: add `https://<vercel-domain>/import` as a redirect URI on the Google OAuth client. The redirect
+    lands on the web app, so moving the API doesn't touch it.
+- **Client:** Vercel project at the repo root. [vercel.json](vercel.json) builds only the `client` workspace (so the `shared` package resolves) and adds the SPA rewrite. Set `VITE_API_URL=https://ledgerline-api.openinvestor.in` for Production.
 
 ## Testing and known limitations
 What's covered, and what's known not to work yet:
@@ -175,7 +191,6 @@ In short:
 - PhonePe and Paytm receipt layouts are reconstructed, not checked against real screenshots.
 - Foreign-currency amounts use the ECB reference rate without the card's markup (flagged for review).
 - SMS formats are built from documented bank wording, not real messages.
-- The Render free tier sleeps, so the first request after idle takes ~30s.
 - The JWT is kept in `localStorage` (simpler cross-site hosting; an httpOnly cookie would be safer against XSS).
 - Gmail linking runs in Google's **Testing** mode: only test users added in Google Cloud can connect, Google shows an
   "unverified app" screen, and access expires after 7 days (the app then asks you to connect again). Opening it to
