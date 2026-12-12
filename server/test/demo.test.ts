@@ -2,7 +2,11 @@ import { MongoMemoryServer } from 'mongodb-memory-server';
 import mongoose from 'mongoose';
 import request from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import express from 'express';
 import { createApp } from '../src/app.ts';
+import { errorHandler } from '../src/lib/errors.ts';
+import { authRouter } from '../src/routes/auth.ts';
+import { signToken } from '../src/middleware/auth.ts';
 import { Transaction } from '../src/models/transaction.ts';
 import { User } from '../src/models/user.ts';
 import { createDemoUser, demoLedger, sweepDemos } from '../src/services/demo.ts';
@@ -123,6 +127,25 @@ describe('ending a demo', () => {
     const real = await request(app).post('/api/auth/register').send({ name: 'Ravi', email: 'ravi@example.com', password: 'correct-horse' });
     expect(real.body.user.demo).toBe(false);
     expect((await request(app).delete('/api/auth/demo').set({ Authorization: `Bearer ${real.body.token}` })).status).toBe(403);
+  });
+
+  it('turns away a deleted or expired demo\'s token, so it can\'t write rows nothing would clean up', async () => {
+    const { h } = await startDemo();
+    await request(app).delete('/api/auth/demo').set(h).expect(204);
+    expect((await request(app).post('/api/transactions').set(h).send({ amount: 100, direction: 'debit', merchant: 'X', occurredAt: new Date().toISOString() })).status).toBe(401);
+    expect((await request(app).put('/api/budgets').set(h).send({ budgets: [] })).status).toBe(401);
+
+    const old = await createDemoUser(new Date(Date.now() - 25 * 3_600_000)); // expired, not yet swept
+    expect((await request(app).get('/api/transactions').set({ Authorization: `Bearer ${signToken(old._id.toString(), 'x'.repeat(32))}` })).status).toBe(401);
+    expect(await Transaction.countDocuments({ userId: { $nin: [old._id] } })).toBe(0);
+  });
+
+  it('answers the 11th demo in an hour with a JSON error the app can show', async () => {
+    const limited = express().use('/api/auth', authRouter('x'.repeat(32))).use(errorHandler);
+    for (let i = 0; i < 10; i++) await request(limited).post('/api/auth/demo').expect(201);
+    const res = await request(limited).post('/api/auth/demo');
+    expect(res.status).toBe(429);
+    expect(res.body.error).toMatch(/Too many demos/);
   });
 
   it('sweeps only demos past their 24 hours', async () => {

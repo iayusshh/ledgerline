@@ -70,7 +70,7 @@ function SessionLayout() {
             type="button"
             aria-label={me.data.demo ? 'Sign out and delete the demo' : 'Sign out'}
             title={me.data.demo ? 'Sign out and delete the demo' : 'Sign out'}
-            onClick={() => { haptic(); void signOut(me.data.demo); }}
+            onClick={() => { haptic(); signOut(me.data.demo); }}
           >
             <LogOut size={17} aria-hidden="true" />
           </button>

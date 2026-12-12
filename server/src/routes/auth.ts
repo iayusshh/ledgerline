@@ -23,8 +23,12 @@ const toUser = (u: { _id: { toString(): string }; name: string; email: string; d
 
 export function authRouter(secret: string, limitAttempts = true): Router {
   const router = Router();
+  // The limiter's own reply is plain text; this keeps the { error } shape the app shows.
+  const limited = (message: string) => () => { throw new HttpError(429, message); };
   // Slow down password guessing: 20 attempts per 15 minutes per IP.
-  if (limitAttempts) router.use(['/login', '/register'], rateLimit({ windowMs: 15 * 60_000, limit: 20 }));
+  if (limitAttempts) {
+    router.use(['/login', '/register'], rateLimit({ windowMs: 15 * 60_000, limit: 20, handler: limited('Too many attempts. Try again in a few minutes.') }));
+  }
 
   router.post('/register', async (req, res) => {
     const { name, email, password } = registration.parse(req.body);
@@ -44,7 +48,7 @@ export function authRouter(secret: string, limitAttempts = true): Router {
   });
 
   // One-click demo: a fresh, seeded, throwaway user per visitor (docs/research-demo.md). 10 per IP per hour.
-  if (limitAttempts) router.use('/demo', rateLimit({ windowMs: 60 * 60_000, limit: 10, skip: (req) => req.method !== 'POST' }));
+  if (limitAttempts) router.use('/demo', rateLimit({ windowMs: 60 * 60_000, limit: 10, skip: (req) => req.method !== 'POST', handler: limited('Too many demos from this network. Try again in an hour, or create an account.') }));
   router.post('/demo', async (_req, res) => {
     const user = await createDemoUser();
     res.status(201).json({ token: signToken(user._id.toString(), secret), user: toUser(user) });
