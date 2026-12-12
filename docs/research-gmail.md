@@ -48,10 +48,11 @@ download: the sender's address must be a bank's (`isBankSender`), and not one of
 (`isMarketingSender`), since Gmail's `from:` also matches display names. Spam and trash are excluded by default.
 
 ## Sync window and progress
-- First sync looks back **90 days**. Later syncs start at `syncedThrough`, the newest Gmail
-  `internalDate` already processed. `POST /api/gmail/sync {rescan: true}` resets it to the 90-day window
+- First sync looks back **12 months** (90 days while the API was on Render's free tier, whose idle spin-down cut
+  long background syncs short; the always-on VM doesn't). Later syncs start at `syncedThrough`, the newest Gmail
+  `internalDate` already processed. `POST /api/gmail/sync {rescan: true}` resets it to the 12-month window
   (already-imported emails come back as duplicates by hash).
-- One sync takes the whole backlog (listing stops at 2,000 ids). It runs **in the background**: `POST /sync`
+- One sync takes the whole backlog (listing stops at 5,000 ids; a busy inbox had ~470 matches in 90 days). It runs **in the background**: `POST /sync`
   answers 202 at once, and the web app polls `GET /api/gmail` every second for `sync` progress
   (`total`, `done`, outcome counts, up to 100 failed emails, `error`) to draw a progress bar. ~200 emails took
   about 145 s on Render's free instance, too long to hold one HTTP request open.
