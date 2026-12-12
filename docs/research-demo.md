@@ -12,7 +12,7 @@ anything.
 - **A fresh private demo per click.** "Try the demo" on the sign-in screen calls `POST /api/auth/demo`. That
   creates a throwaway user (`demoExpiresAt` = now + 24 h, an unusable password), seeds it and returns a session
   like sign-up does. Visitors never see each other's edits.
-- **Seeded, same every time.** Six months of "Asha Rao", a salaried Bengaluru user: salary, rent, SIP, bills,
+- **Seeded, same every time.** Six months (about 180 rows) of "Asha Rao", a salaried Bengaluru user: salary, rent, SIP, bills,
   subscriptions, food, transport, shopping. Amounts and merchants are fixed and dates count back from today
   (IST), so screenshots and the video are reproducible and the data never looks stale. Mixed sources (email,
   screenshot, manual), a few email + screenshot merges sharing a UPI reference, two screenshot reads in the
@@ -22,10 +22,13 @@ anything.
   paid from the HDFC account; the HDFC card gets its own "payment received" credit. The latest bill is unpaid
   until 10 days after its statement, so the due chip shows.
 - **Budgets:** Food on track, Shopping near its limit, Entertainment over. Limits are set from this month's
-  seeded spend, so the three states hold on any day of the month.
+  seeded spend, so the three states hold from the 3rd of the month on. On the 1st and 2nd too little of the month
+  is seeded yet; a demo started on the last day of a month rolls into a near-empty month (older months still fill
+  Overview's trends).
 - **Everything works except Gmail.** Connecting returns 403 for a demo user, and the Gmail tab says so.
-- **Abuse:** 10 demos per IP per hour. A 24-hour cleanup timer (`index.ts`) deletes expired demo users and
-  everything they own. Signing out of a demo deletes it at once (`DELETE /api/auth/demo`).
+- **Abuse:** 10 demos per IP per hour. An hourly sweep (`index.ts`) deletes demo users past their 24 hours and
+  everything they own. `requireAuth` also checks the user still exists and isn't an expired demo, so a token
+  (valid 7 days) stops working the moment its demo ends and can't write rows that nothing would clean up. Signing out of a demo deletes it at once (`DELETE /api/auth/demo`).
 - A small "Demo" chip sits by the avatar.
 
 ## FAQ

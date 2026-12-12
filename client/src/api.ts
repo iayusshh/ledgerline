@@ -120,9 +120,10 @@ export function useStartDemo() {
   return useMutation({ mutationFn: () => api<Session>('/auth/demo', { method: 'POST', public: true }) });
 }
 
-/** Signing out of a demo deletes it; if that call fails, the server's 24-hour cleanup removes it. */
-export async function signOut(demo: boolean) {
-  if (demo) await api<void>('/auth/demo', { method: 'DELETE' }).catch(() => undefined);
+/** Signing out of a demo deletes it; if that call fails, the server's cleanup removes it. Doesn't wait: api()
+ * reads the token before its first await, so clearing the session right after still sends it. */
+export function signOut(demo: boolean) {
+  if (demo) api<void>('/auth/demo', { method: 'DELETE' }).catch(() => undefined);
   setSession(null);
 }
 

@@ -121,7 +121,7 @@ export function Auth() {
               onSubmit={submit}
               onChange={() => { if (auth.isError) auth.reset(); }}
             >
-              <fieldset className="form-stack" disabled={auth.isPending}>
+              <fieldset className="form-stack" disabled={auth.isPending || demo.isPending}>
                 {registering && (
                   <Field label="Name" htmlFor="name" error={nameError}>
                     <input {...fieldProps('name')} autoComplete="name" maxLength={80} required />
@@ -166,7 +166,7 @@ export function Auth() {
                 <Sparkles size={17} aria-hidden="true" />
                 {demo.isPending ? 'Setting up your demo…' : 'Try the demo, no sign-up'}
               </button>
-              <p>Six months of sample payments, yours alone. Deleted when you sign out, or after 24 hours.</p>
+              <p className="auth-demo-note">Six months of sample payments, yours alone. Deleted when you sign out, or after 24 hours.</p>
               {demo.isError && <p className="inline-error" role="alert">{errorMessage(demo.error)}</p>}
             </div>
             <p className="auth-switch">

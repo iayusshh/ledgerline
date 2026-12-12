@@ -149,7 +149,7 @@ export function ProfileSheet({ user, onClose }: { user: UserDTO; onClose: () => 
   return (
     <Sheet
       title={user.name}
-      description={user.email}
+      description={user.demo ? 'Demo account: deleted when you sign out, or after 24 hours' : user.email}
       art={<div className="transaction-sheet-art"><CategoryArt category="Transfers" size={96} /></div>}
       onClose={onClose}
     >
