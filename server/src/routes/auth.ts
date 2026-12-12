@@ -6,6 +6,7 @@ import type { UserDTO } from '@ledgerline/shared';
 import { HttpError } from '../lib/errors.ts';
 import { requireAuth, signToken } from '../middleware/auth.ts';
 import { User } from '../models/user.ts';
+import { createDemoUser, deleteUserData } from '../services/demo.ts';
 
 const credentials = z.object({
   email: z.email().trim().toLowerCase(),
@@ -13,10 +14,11 @@ const credentials = z.object({
 });
 const registration = credentials.extend({ name: z.string().trim().min(1, 'Enter your name').max(80) });
 
-const toUser = (u: { _id: { toString(): string }; name: string; email: string }): UserDTO => ({
+const toUser = (u: { _id: { toString(): string }; name: string; email: string; demoExpiresAt?: Date | null }): UserDTO => ({
   id: u._id.toString(),
   name: u.name,
   email: u.email,
+  demo: Boolean(u.demoExpiresAt),
 });
 
 export function authRouter(secret: string, limitAttempts = true): Router {
@@ -39,6 +41,20 @@ export function authRouter(secret: string, limitAttempts = true): Router {
       throw new HttpError(401, 'Incorrect email or password');
     }
     res.json({ token: signToken(user._id.toString(), secret), user: toUser(user) });
+  });
+
+  // One-click demo: a fresh, seeded, throwaway user per visitor (docs/research-demo.md). 10 per IP per hour.
+  if (limitAttempts) router.use('/demo', rateLimit({ windowMs: 60 * 60_000, limit: 10, skip: (req) => req.method !== 'POST' }));
+  router.post('/demo', async (_req, res) => {
+    const user = await createDemoUser();
+    res.status(201).json({ token: signToken(user._id.toString(), secret), user: toUser(user) });
+  });
+
+  // Signing out of a demo deletes it at once; real accounts can't be deleted here.
+  router.delete('/demo', requireAuth(secret), async (req, res) => {
+    if (!(await User.exists({ _id: req.userId, demoExpiresAt: { $ne: null } }))) throw new HttpError(403, 'Not a demo account');
+    await deleteUserData(req.userId);
+    res.status(204).end();
   });
 
   router.get('/me', requireAuth(secret), async (req, res) => {

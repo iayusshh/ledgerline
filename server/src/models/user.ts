@@ -16,6 +16,7 @@ const userSchema = new Schema(
     email: { type: String, required: true, unique: true, lowercase: true, trim: true },
     passwordHash: { type: String, required: true },
     accounts: { type: [accountSchema], default: [] },
+    demoExpiresAt: { type: Date, default: null, index: true }, // a one-click demo user (services/demo.ts); null = real
   },
   { timestamps: true },
 );
