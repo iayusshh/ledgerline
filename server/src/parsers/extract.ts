@@ -159,7 +159,7 @@ export function extractBalance(text: string, after: number): number | null {
   return null;
 }
 
-const DEBIT_WORDS = /\b(debited|debit|spent|sent|paid|withdrawn|used|using your|using card|done at|done on|completed|purchase|charged|transferred to|payment of|outward remittance)\b/i;
+const DEBIT_WORDS = /\b(debited|debit|spent|sent|paid|withdrawn|used|using your|using card|done at|has been done on|completed|purchase|charged|transferred to|payment of|outward remittance transaction)\b/i;
 const CREDIT_WORDS = /\b(credited|credit|received|deposited|refund(ed)?|reversed|reversal|cashback|inward remittance)\b/i;
 
 export function extractDirection(text: string): Direction | null {
@@ -390,6 +390,11 @@ export function parseAlert(rawText: string, sender = ''): ParseResult {
   if (PROMOTION.test(text.slice(0, sentenceEnd < 0 ? undefined : amountEnd + sentenceEnd + 1))) {
     return { ok: false, reason: NOT_A_PAYMENT_REASON };
   }
+  // Further down, a promotion word still rejects a mail with nothing that ties it to a real transaction:
+  // every alert names a card or account, a reference or a date; offers and loan adverts name none.
+  if (PROMOTION.test(text) && !extractLast4(text) && !extractUtr(text) && !extractDate(text)) {
+    return { ok: false, reason: NOT_A_PAYMENT_REASON };
+  }
   const direction = extractDirection(text);
   if (!direction) return { ok: false, reason: "Couldn't tell if money went out or came in" };
   const utr = extractUtr(text);
@@ -401,7 +406,7 @@ export function parseAlert(rawText: string, sender = ''): ParseResult {
       amountPaise: amount?.paise ?? 0,
       direction,
       mode,
-      merchant: mode === 'atm' ? 'ATM withdrawal' : /\boutward remittance\b/i.test(text) ? 'Outward remittance' : extractMerchant(text),
+      merchant: mode === 'atm' ? 'ATM withdrawal' : direction === 'debit' && /\boutward remittance\b/i.test(text) ? 'Outward remittance' : extractMerchant(text),
       occurredAt: extractDate(text),
       bank: extractBank(text, sender),
       accountLast4: extractLast4(text),
