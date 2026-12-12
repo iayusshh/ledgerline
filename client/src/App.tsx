@@ -2,7 +2,7 @@ import { ChartNoAxesColumn, Import as ImportIcon, Landmark, LogOut, ReceiptText,
 import { motion } from 'motion/react';
 import { lazy, Suspense, useEffect, useState } from 'react';
 import { Link, Navigate, NavLink, Outlet, Route, Routes, useLocation, useSearchParams } from 'react-router';
-import { autoSyncGmail, errorMessage, setSession, useMe, useSessionToken } from './api';
+import { autoSyncGmail, errorMessage, setSession, signOut, useMe, useSessionToken } from './api';
 import { Accounts } from './Accounts';
 import { Auth } from './Auth';
 import { Budgets } from './Budgets';
@@ -60,11 +60,18 @@ function SessionLayout() {
         <Link to={{ pathname: '/', search }} aria-label="Ledgerline overview" className="brand"><BrandMark />Ledgerline</Link>
         <div className="topbar-actions">
           <ThemeToggle />
+          {me.data.demo && <span className="chip demo-chip" title="A demo account: deleted when you sign out, or after 24 hours">Demo</span>}
           <button type="button" className="avatar" title={`${me.data.name}: profile and accounts`} aria-haspopup="dialog" onClick={openProfile}>
             <span aria-hidden="true">{Array.from(me.data.name.trim())[0]?.toUpperCase()}</span>
             <span className="sr-only">Profile and accounts for {me.data.name}</span>
           </button>
-          <button className="icon-button" type="button" aria-label="Sign out" title="Sign out" onClick={() => setSession(null)}>
+          <button
+            className="icon-button"
+            type="button"
+            aria-label={me.data.demo ? 'Sign out and delete the demo' : 'Sign out'}
+            title={me.data.demo ? 'Sign out and delete the demo' : 'Sign out'}
+            onClick={() => { haptic(); void signOut(me.data.demo); }}
+          >
             <LogOut size={17} aria-hidden="true" />
           </button>
         </div>

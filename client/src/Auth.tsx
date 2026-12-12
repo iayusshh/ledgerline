@@ -1,8 +1,8 @@
 import { useRef, useEffect, useState, type FormEvent } from 'react';
-import { ArrowRight } from 'lucide-react';
+import { ArrowRight, Sparkles } from 'lucide-react';
 import { motion } from 'motion/react';
 import { haptic } from './haptics';
-import { ApiError, errorMessage, setSession, useAuthenticate } from './api';
+import { ApiError, errorMessage, setSession, useAuthenticate, useStartDemo } from './api';
 import { money } from './format';
 import { Brand, Field, ThemeToggle } from './ui';
 import './auth.css';
@@ -48,6 +48,7 @@ function HeroArt() {
 export function Auth() {
   const [registering, setRegistering] = useState(false);
   const auth = useAuthenticate();
+  const demo = useStartDemo();
   const form = useRef<HTMLFormElement>(null);
   const details = auth.error instanceof ApiError ? auth.error.details : [];
 
@@ -148,6 +149,26 @@ export function Auth() {
                 </button>
               </fieldset>
             </form>
+            <div className="auth-demo">
+              <span className="auth-or">or</span>
+              <button
+                type="button"
+                className="button auth-demo-button"
+                disabled={auth.isPending || demo.isPending}
+                onClick={() => {
+                  haptic();
+                  demo.mutate(undefined, {
+                    onSuccess: (session) => { haptic('success'); setSession(session); },
+                    onError: () => haptic('error'),
+                  });
+                }}
+              >
+                <Sparkles size={17} aria-hidden="true" />
+                {demo.isPending ? 'Setting up your demo…' : 'Try the demo, no sign-up'}
+              </button>
+              <p>Six months of sample payments, yours alone. Deleted when you sign out, or after 24 hours.</p>
+              {demo.isError && <p className="inline-error" role="alert">{errorMessage(demo.error)}</p>}
+            </div>
             <p className="auth-switch">
               {registering ? 'Already have an account?' : 'New to Ledgerline?'}
               {' '}

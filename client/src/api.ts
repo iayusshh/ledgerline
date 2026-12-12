@@ -115,6 +115,17 @@ export function useMe() {
   });
 }
 
+/** A fresh demo account with six months of sample data (docs/research-demo.md). */
+export function useStartDemo() {
+  return useMutation({ mutationFn: () => api<Session>('/auth/demo', { method: 'POST', public: true }) });
+}
+
+/** Signing out of a demo deletes it; if that call fails, the server's 24-hour cleanup removes it. */
+export async function signOut(demo: boolean) {
+  if (demo) await api<void>('/auth/demo', { method: 'DELETE' }).catch(() => undefined);
+  setSession(null);
+}
+
 export function useAuthenticate() {
   return useMutation({
     mutationFn: ({ name, email, password }: { name?: string; email: string; password: string }) =>
