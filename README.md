@@ -6,7 +6,7 @@ card issuer, from RBI's lists), or drop in UPI payment screenshots (GPay, PhoneP
 categorises each payment, and shows where your money went this month. No bank login.
 
 > **Live demo:** https://ledgerline-web-delta.vercel.app · **API:** https://ledgerline-api.openinvestor.in/api/health
-> Create an account, then **Import → Try sample alerts**.
+> **Try the demo** on the sign-in screen: a private account with six months of sample payments, deleted when you sign out or after 24 hours. Or create an account, then **Import → Try sample alerts**.
 
 ## The problem
 Indian spending is spread across UPI apps, credit cards, debit cards and NEFT/IMPS. Every bank sends an alert
@@ -19,14 +19,17 @@ payment. An email and a screenshot of the same payment become **one** transactio
 - **Import alerts:** paste one or many alert emails (separated by `---`) or bank SMS (one per line), or upload `.eml` files.
 - **Gmail linking:** connect Gmail (read-only) to pull bank alerts straight from the inbox. It syncs every 3 hours
   (server timer, plus on open when the server slept) and on **Sync now**.
-  The first sync looks back 90 days and takes the whole backlog in the background with a progress bar;
-  the next sync resumes where the last one stopped (or rescans the 90 days on request).
+  The first sync looks back 12 months and takes the whole backlog in the background with a progress bar;
+  the next sync resumes where the last one stopped (or rescans the 12 months on request).
   Gmail messages go through the same pipeline as `.eml` uploads, so an email you already uploaded is not counted twice.
   Only mail from a bank's own address is read: any `.bank.in` domain (RBI requires it of every Indian bank) or a
   known card issuer's older domain. Banks' marketing addresses are skipped. Bank and card-issuer list from RBI:
   `docs/research-banks.md`. Gmail's rate limits and slow responses are retried with backoff.
 - **Email files:** step-by-step instructions on the tab for saving an alert as `.eml` from Gmail, Outlook or Apple Mail.
-- **Import UPI screenshots:** OCR with Tesseract, preprocessed with sharp.
+- **Import UPI screenshots:** OCR with Tesseract, preprocessed with sharp. Tesseract has no "₹" and sometimes reads a
+  receipt's big rupee sign as "2" (₹1,00,000 → 21,00,000). A leading "2" that is both the one unsure symbol and
+  shorter than the digits is read as ₹, and when the receipt spells the amount out ("Rupees One Lakh Only") the
+  words win. Avatar initials and badge noise next to the payee's name are dropped.
 - **No double counting:**
   - re-imports of the same email or image are skipped (content hash);
   - an email and a screenshot of one payment are merged (unique UPI reference per user, safe under concurrent imports).
@@ -42,8 +45,17 @@ payment. An email and a screenshot of the same payment become **one** transactio
 - **Foreign-currency spends:** `USD 12.99 spent…` is converted at that day's ECB rate (Frankfurter API), keeps the
   original currency and amount, and is flagged for review so you can correct it to the statement's figure. Dirham,
   riyal and the other dollar-pegged Gulf currencies convert through the USD rate.
-- **Accounts tab:** each bank account's latest balance (read from the "Avl Bal" in its alerts) and each credit card's
-  current cycle: spend since the last statement, payments, and the statement's amount and due date. Statements come
+- **One-click demo:** "Try the demo" on the sign-in screen makes a private throwaway account ("Asha Rao", six
+  months of salary, rent, SIP, subscriptions and everyday spends, two bank accounts, two cards with bills and
+  payments, three budgets). Everything but Gmail works; it's deleted on sign-out or after 24 hours. Details:
+  `docs/research-demo.md`.
+- **Profile:** tap your avatar to list your bank accounts (bank, last 4 digits, today's balance) and credit cards.
+  Accounts then shows only these, so a beneficiary's or debit card's digits in an alert never become an account,
+  and transfers to them count as your own. Details: `docs/research-profile.md`.
+- **Accounts tab:** each bank account's balance, kept up to date: the newer of the balance you typed and the last
+  "Avl Bal" an alert printed, plus every credit and debit on that account since. Each credit card shows its
+  current cycle (spend since the last statement, payments) and its last bill: amount, due date, and when it was
+  paid (the card's own "payment received" alert, or a bill payment from your bank account). Statements come
   from the issuers' statement emails (Axis, HDFC, ICICI, Kotak, SBI Card); HDFC and ICICI put the amount only in the
   password-protected PDF, so those cards show the due date alone.
 - **Split payments:** mark a payment as split equally or with a custom share; only your share counts in spending,
@@ -135,7 +147,7 @@ says linking isn't set up. The OAuth redirect URI is `<CLIENT_ORIGIN>/import`.
 
 ### Test
 ```bash
-npm test               # 231 tests: parsers (real bank/app formats), OCR, API, de-duplication, insights, Gmail (Google faked at fetch)
+npm test               # 270 tests: parsers (real bank/app formats), OCR, API, de-duplication, insights, Gmail (Google faked at fetch)
 npm run typecheck
 ```
 
@@ -143,7 +155,8 @@ npm run typecheck
 | Method | Path | Purpose |
 |---|---|---|
 | POST | `/api/auth/register`, `/api/auth/login` | Create account / sign in → `{ token, user }` |
-| GET | `/api/auth/me` | Current user |
+| GET | `/api/auth/me` | Current user (`demo: true` for a demo account) |
+| POST / DELETE | `/api/auth/demo` | Start a seeded demo account (10 per IP per hour) / end it, deleting it and its data |
 | GET | `/api/transactions?month=YYYY-MM&category&mode&direction&q&review=true` | List with filters (no month = all time) → `{ transactions (≤500), count, spentPaise }` |
 | POST | `/api/transactions` | Manual entry (amount in ₹) |
 | PATCH / DELETE | `/api/transactions/:id` | Edit (category edits teach the merchant rule; `share` in ₹ splits it, `null` clears) / delete |
@@ -151,13 +164,15 @@ npm run typecheck
 | POST | `/api/imports/text` · `/emails` · `/screenshots` | Import pasted alerts / `.eml` files / images |
 | GET | `/api/gmail` | Gmail link status `{ configured, connected, email, lastSyncedAt, sync }` (`sync` = progress) |
 | POST | `/api/gmail/connect` · `/callback` | Get Google's consent URL / finish with `{ code, state }` |
-| POST | `/api/gmail/sync` | Start a background sync (`{ rescan: true }` = back to 90 days) → 202 with progress |
+| POST | `/api/gmail/sync` | Start a background sync (`{ rescan: true }` = back to 12 months) → 202 with progress |
 | DELETE | `/api/gmail` | Disconnect: revoke at Google, keep transactions |
 | GET | `/api/rules` | Learned merchant → category rules, newest first |
 | DELETE | `/api/rules/:merchantKey` | Forget one rule (future imports only; 404 if there is none) |
 | GET | `/api/summary?month=` | Month overview with budget status |
 | GET | `/api/trends?months=6&category=` | Monthly spending, oldest first, zero-filled |
-| GET | `/api/accounts` | Bank accounts with latest balance, credit cards with cycle and latest statement |
+| GET | `/api/accounts` | Bank accounts with tracked balance, credit cards with cycle, latest statement and last payment |
+| GET | `/api/profile` | Your registered accounts and cards, plus the bank names alerts report |
+| PUT | `/api/profile/accounts` | Replace them: `{ accounts: [{ id?, kind: bank\|card, bank, last4, balance? (₹) }] }` |
 | GET | `/api/recurring` | Detected recurring payments |
 | GET / PUT / DELETE | `/api/budgets` | Per-category monthly limits |
 

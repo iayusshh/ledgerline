@@ -214,7 +214,15 @@ input[type="checkbox"] { accent-color: var(--violet); width: 18px; height: 18px;
   background: linear-gradient(135deg, var(--violet), #b9a8ff);
   color: #fff;
   font: 600 .85rem/1 var(--display);
+  border: 0;
+  margin-inline: 4px;
+  cursor: pointer;
+  transition: box-shadow 200ms ease, transform 200ms var(--ease-out);
 }
+.demo-chip { margin-right: 4px; background: var(--accent-soft); color: var(--accent); font-weight: 650; }
+.avatar:hover { box-shadow: 0 0 0 3px var(--accent-soft); }
+.avatar:active { transform: scale(.94); }
+.avatar:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 .page-body {
   width: min(100%, 1240px);
   margin-inline: auto;

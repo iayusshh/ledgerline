@@ -1,6 +1,7 @@
 import { createApp, gmailConfig } from './app.ts';
 import { loadEnv } from './config/env.ts';
 import { connectDb } from './db.ts';
+import { sweepDemos } from './services/demo.ts';
 import { syncDueLinks } from './services/gmail.ts';
 
 const env = loadEnv();
@@ -19,3 +20,10 @@ if (gmail) {
   setTimeout(tick, 60_000).unref();
   setInterval(tick, 15 * 60_000).unref(); // a link is due AUTO_SYNC_MS after its last sync, not on this beat
 }
+
+// Demo users last 24 hours (docs/research-demo.md); this removes them and their data.
+const sweep = () => {
+  sweepDemos().catch((err) => console.error('Demo cleanup failed', err));
+};
+sweep();
+setInterval(sweep, 60 * 60_000).unref();

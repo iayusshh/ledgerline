@@ -1,0 +1,25 @@
+.profile-section { display: grid; gap: 12px; }
+.profile-section-head h3 { display: flex; align-items: center; gap: 8px; font: 500 1.05rem/1.2 var(--display); letter-spacing: -.02em; }
+.profile-section-head p { margin-top: 4px; font-size: .86rem; }
+.profile-list { display: grid; gap: 10px; list-style: none; margin: 0; padding: 0; }
+.profile-list:empty { display: none; }
+.profile-entry {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) minmax(0, .8fr) minmax(0, 1fr);
+  align-items: start;
+  gap: 12px;
+  padding: 16px 52px 16px 16px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+}
+.profile-entry[data-kind="card"] { grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); }
+.profile-entry .field :is(input) { background: var(--raised); }
+.profile-remove { position: absolute; top: 8px; right: 6px; color: var(--muted); }
+.profile-remove:not(:disabled):hover { color: var(--danger); }
+.profile-add { justify-self: start; padding-inline: 4px; }
+
+@media (max-width: 620px) {
+  .profile-entry { grid-template-columns: 1fr 1fr; }
+  .profile-entry .field:first-child { grid-column: 1 / -1; }
+}
