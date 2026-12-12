@@ -1,0 +1,24 @@
+# systemd unit for the API on the Oracle VM. Installed by scripts/deploy-vm.sh to
+# /etc/systemd/system/ledgerline-api.service. Secrets live in /etc/ledgerline/api.env (root, 0600).
+[Unit]
+Description=Ledgerline API (Express on Node 24)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=ledgerline
+WorkingDirectory=/opt/ledgerline/server
+EnvironmentFile=/etc/ledgerline/api.env
+# Node 24 lives beside the system Node in /opt/node-v24, so nothing else on the VM changes.
+ExecStart=/opt/node-v24/bin/node src/index.ts
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectHome=true
+ProtectSystem=strict
+# Tesseract downloads eng.traineddata into the working directory on first OCR.
+ReadWritePaths=/opt/ledgerline/server
+
+[Install]
+WantedBy=multi-user.target

@@ -222,6 +222,7 @@ export async function syncDueLinks(cfg: GmailConfig, now = new Date()): Promise<
     { $or: [{ lastSyncedAt: null }, { lastSyncedAt: { $lt: new Date(now.getTime() - AUTO_SYNC_MS) } }] },
     { userId: 1 },
   ).sort({ lastSyncedAt: 1, _id: 1 }).lean();
+  if (due.length) console.log(`Scheduled Gmail sync: ${due.length} mailbox(es) due`);
   for (const { userId } of due) {
     const id = String(userId);
     if (progress.get(id)?.running) continue; // the user started one; it moves the cursor all the same
