@@ -77,6 +77,9 @@ describe('card statement imports', () => {
         dueDate: ist('2026-11-06T00:00:00').toISOString(),
       },
       cycle: { since: ist('2026-10-19T00:00:00').toISOString(), spentPaise: 0, creditsPaise: 0 },
+      profileId: null,
+      paidSinceStatementPaise: 0,
+      lastPayment: null,
     });
   });
 
@@ -89,7 +92,7 @@ describe('card statement imports', () => {
 });
 
 describe('GET /api/accounts', () => {
-  it("gives each bank account the newest alert's balance", async () => {
+  it("tracks each bank account's balance from the newest alert that printed one", async () => {
     const { h, userId } = await signUp();
     await tx(userId, { bank: 'HDFC Bank', accountLast4: '1234', occurredAt: ist('2026-12-01T10:00:00'), balancePaise: 500000 });
     await tx(userId, { bank: 'HDFC Bank', accountLast4: '1234', occurredAt: ist('2026-12-05T10:00:00'), balancePaise: 300000 });
@@ -100,10 +103,10 @@ describe('GET /api/accounts', () => {
 
     expect((await accounts(h)).accounts).toEqual([
       {
-        bank: 'HDFC Bank', last4: '1234', balancePaise: 300000,
-        balanceAt: ist('2026-12-05T10:00:00').toISOString(), lastActivityAt: ist('2026-12-08T10:00:00').toISOString(),
+        profileId: null, bank: 'HDFC Bank', last4: '1234', balancePaise: 290000, // ₹100 spent after the ₹3,000 alert
+        balanceAt: ist('2026-12-08T10:00:00').toISOString(), lastActivityAt: ist('2026-12-08T10:00:00').toISOString(),
       },
-      { bank: 'SBI', last4: '5678', balancePaise: null, balanceAt: null, lastActivityAt: ist('2026-11-02T10:00:00').toISOString() },
+      { profileId: null, bank: 'SBI', last4: '5678', balancePaise: null, balanceAt: null, lastActivityAt: ist('2026-11-02T10:00:00').toISOString() },
     ]);
   });
 
@@ -136,7 +139,7 @@ describe('GET /api/accounts', () => {
     await tx(userId, { ...card, amountPaise: 99900, occurredAt: ist('2026-11-20T23:50:00') }); // last cycle
     await tx(userId, { ...card, amountPaise: 20000, occurredAt: ist('2026-11-21T00:10:00') });
     await tx(userId, { ...card, amountPaise: 90000, sharePaise: 30000, occurredAt: ist('2026-12-02T12:00:00') }); // split
-    await tx(userId, { ...card, amountPaise: 481075, direction: 'credit', occurredAt: ist('2026-12-03T09:00:00') }); // bill paid
+    await tx(userId, { ...card, amountPaise: 481075, direction: 'credit', category: 'Card repayment', occurredAt: ist('2026-12-03T09:00:00') }); // bill paid
 
     const { cards } = await accounts(h);
     expect(cards).toEqual([{
@@ -144,6 +147,9 @@ describe('GET /api/accounts', () => {
       digits: '9942',
       latestStatement: expect.objectContaining({ statementDate: ist('2026-11-20T00:00:00').toISOString(), totalDuePaise: 481075, dueDate: ist('2026-12-08T00:00:00').toISOString() }),
       cycle: { since: ist('2026-11-21T00:00:00').toISOString(), spentPaise: 110000, creditsPaise: 481075 },
+      profileId: null,
+      paidSinceStatementPaise: 481075,
+      lastPayment: { amountPaise: 481075, paidAt: ist('2026-12-03T09:00:00').toISOString() },
     }]);
   });
 
@@ -156,7 +162,10 @@ describe('GET /api/accounts', () => {
     await tx(userId, { ...card, amountPaise: 12500, occurredAt: new Date(monthStart.getTime() + 60_000) });
 
     expect((await accounts(h)).cards).toEqual([
-      { bank: 'ICICI Bank', digits: '7310', latestStatement: null, cycle: { since: monthStart.toISOString(), spentPaise: 12500, creditsPaise: 0 } },
+      {
+        bank: 'ICICI Bank', digits: '7310', latestStatement: null, cycle: { since: monthStart.toISOString(), spentPaise: 12500, creditsPaise: 0 },
+        profileId: null, paidSinceStatementPaise: 0, lastPayment: null,
+      },
     ]);
   });
 
@@ -185,5 +194,86 @@ describe('GET /api/accounts', () => {
 
     expect(await accounts(ravi.h)).toEqual({ accounts: [], cards: [] });
     expect((await request(app).get('/api/accounts')).status).toBe(401);
+  });
+});
+
+const saveProfile = (h: Record<string, string>, accounts: unknown[]) => request(app).put('/api/profile/accounts').set(h).send({ accounts });
+
+describe('profile accounts', () => {
+  it('lists the banks alerts report and validates what is saved', async () => {
+    const { h } = await signUp();
+    const profile = (await request(app).get('/api/profile').set(h)).body;
+    expect(profile.accounts).toEqual([]);
+    expect(profile.banks).toEqual(expect.arrayContaining(['HDFC Bank', 'Indian Bank', 'SBI']));
+
+    const bad = await saveProfile(h, [
+      { kind: 'bank', bank: 'HDFC', last4: '1234' },
+      { kind: 'card', bank: 'Axis Bank', last4: '99', balance: null },
+      { kind: 'card', bank: 'Axis Bank', last4: '9942', balance: 100 },
+    ]);
+    expect(bad.status).toBe(400);
+    expect(bad.body.details.map((d: { path: string }) => d.path).sort()).toEqual(['accounts.0.bank', 'accounts.1.last4', 'accounts.2.balance']);
+    const dup = await saveProfile(h, [{ kind: 'bank', bank: 'SBI', last4: '1234' }, { kind: 'bank', bank: 'SBI', last4: '1234' }]);
+    expect(dup.body.details).toEqual([{ path: 'accounts.1.last4', message: 'Already in the list' }]);
+    expect((await request(app).put('/api/profile/accounts').send({ accounts: [] })).status).toBe(401);
+  });
+
+  it("keeps a balance's anchor time until the balance changes", async () => {
+    const { h } = await signUp();
+    const [saved] = (await saveProfile(h, [{ kind: 'bank', bank: 'HDFC Bank', last4: '1234', balance: 25000.5 }])).body.accounts;
+    expect(saved).toMatchObject({ kind: 'bank', bank: 'HDFC Bank', last4: '1234', balancePaise: 2500050 });
+
+    const [kept] = (await saveProfile(h, [{ id: saved.id, kind: 'bank', bank: 'HDFC Bank', last4: '1234', balance: 25000.5 }])).body.accounts;
+    expect(kept).toEqual(saved);
+    await new Promise((r) => setTimeout(r, 5));
+    const [moved] = (await saveProfile(h, [{ id: saved.id, kind: 'bank', bank: 'HDFC Bank', last4: '1234', balance: 100 }])).body.accounts;
+    expect(moved.id).toBe(saved.id);
+    expect(moved.balanceAt > saved.balanceAt).toBe(true);
+  });
+
+  it('lists only registered accounts and tracks the typed balance until a newer alert prints one', async () => {
+    const { h, userId } = await signUp();
+    await tx(userId, { bank: 'Indian Bank', accountLast4: '9553', occurredAt: ist('2026-12-01T10:00:00'), balancePaise: 999999 }); // before the typed balance
+    await tx(userId, { bank: 'HDFC Bank', accountLast4: '4321', occurredAt: ist('2026-12-01T10:00:00') }); // a beneficiary's digits
+    const [mine] = (await saveProfile(h, [{ kind: 'bank', bank: 'Indian Bank', last4: '9553', balance: 150000 }])).body.accounts;
+    const later = new Date(Date.parse(mine.balanceAt) + 60_000);
+    await tx(userId, { bank: null, accountLast4: '9553', amountPaise: 2500000, occurredAt: later }); // no bank named: digits decide
+    await tx(userId, { bank: 'Indian Bank', accountLast4: '9553', direction: 'credit', amountPaise: 500000, occurredAt: new Date(later.getTime() + 1000) });
+
+    expect((await accounts(h)).accounts).toEqual([{
+      profileId: mine.id, bank: 'Indian Bank', last4: '9553',
+      balancePaise: 15000000 - 2500000 + 500000, balanceAt: new Date(later.getTime() + 1000).toISOString(),
+      lastActivityAt: new Date(later.getTime() + 1000).toISOString(),
+    }]);
+
+    await tx(userId, { bank: 'Indian Bank', accountLast4: '9553', amountPaise: 100, balancePaise: 7777700, occurredAt: new Date(later.getTime() + 2000) });
+    expect((await accounts(h)).accounts[0].balancePaise).toBe(7777700);
+  });
+
+  it("shows a registered card's last bill and when it was paid from a bank account", async () => {
+    const { h, userId } = await signUp();
+    await saveProfile(h, [{ kind: 'card', bank: 'Axis Bank', last4: '9942' }, { kind: 'card', bank: 'Kotak Bank', last4: '2718' }]);
+    await tx(userId, { bank: 'Axis Bank', accountLast4: '7777', mode: 'credit_card', occurredAt: ist('2026-12-01T10:00:00') }); // not registered
+    await statement(userId, { bank: 'Axis Bank', cardHint: '42', statementDate: ist('2026-11-20T00:00:00'), totalDuePaise: 481075, dueDate: ist('2026-12-08T00:00:00') });
+    const repay = { bank: 'HDFC Bank', accountLast4: '1234', category: 'Card repayment', mode: 'netbanking' };
+    await tx(userId, { ...repay, merchant: 'A/c ••9942', amountPaise: 300000, occurredAt: ist('2026-12-02T10:00:00') }); // names the digits
+    await tx(userId, { ...repay, merchant: 'CRED', amountPaise: 181075, occurredAt: ist('2026-12-05T10:00:00') }); // doesn't
+    await tx(userId, { ...repay, merchant: 'CRED', amountPaise: 481075, occurredAt: ist('2026-11-01T10:00:00') }); // the bill before
+
+    const { cards } = await accounts(h);
+    expect(cards.map((c: { digits: string }) => c.digits)).toEqual(['9942', '2718']);
+    expect(cards[0]).toMatchObject({
+      paidSinceStatementPaise: 300000,
+      lastPayment: { amountPaise: 300000, paidAt: ist('2026-12-02T10:00:00').toISOString() },
+    });
+    expect(cards[1]).toMatchObject({ latestStatement: null, paidSinceStatementPaise: 0, lastPayment: null });
+  });
+
+  it('marks a transfer to a registered account as a self transfer', async () => {
+    const { h } = await signUp();
+    await saveProfile(h, [{ kind: 'bank', bank: 'SBI', last4: '4455' }]);
+    const text = 'Rs.5000.00 debited from A/c XX1234 on 05-12-26 and credited to A/c XX4455 via IMPS. Ref 534912345678.';
+    const [result] = (await request(app).post('/api/imports/text').set(h).send({ text })).body.results;
+    expect(result.transaction).toMatchObject({ category: 'Self transfer' });
   });
 });

@@ -123,11 +123,13 @@ async function mergeIntoExisting(
 
 /** The user's name when the other side is the user: their own name as payee, or one of their accounts. */
 async function ownAccountName(userId: string, a: ParsedAlert): Promise<string | null> {
-  const user = await User.findById(userId, { name: 1 }).lean();
+  const user = await User.findById(userId, { name: 1, accounts: 1 }).lean();
   if (!user) return null;
   if (a.merchant && isOwnName(a.merchant, user.name)) return user.name;
+  if (!a.counterpartyLast4) return null;
   // ponytail: last-4 only; a payee account sharing the last 4 digits of one of the user's own would be misread
-  if (a.counterpartyLast4 && (await Transaction.exists({ userId, accountLast4: a.counterpartyLast4 }))) return user.name;
+  if (user.accounts.some((own) => own.last4 === a.counterpartyLast4)) return user.name; // registered in Profile
+  if (await Transaction.exists({ userId, accountLast4: a.counterpartyLast4 })) return user.name;
   return null;
 }
 
