@@ -63,7 +63,12 @@ const EVERYDAY: Row[] = [
   [28, '20:30', 'Swiggy', 'Food', 'upi', 389, SBI, 'email'],
 ];
 
-const vary = (rupees: number, month: number, i: number) => Math.round(rupees * (0.85 + ((month * 3 + i) % 7) * 0.05));
+// Everyday spends swing more than 20% month to month and move a few days, so only the real bills and
+// subscriptions read as recurring. Any 6 consecutive steps of the cycle include 0.6 or 1.45.
+const SWING = [0.6, 1, 1.45, 0.8, 1.3, 0.7, 1.15];
+const vary = (rupees: number, month: number, i: number) => Math.round(rupees * SWING[(month * 3 + i) % 7]);
+// Days 1-2 stay put: this month's budgets need those spends from the first days on.
+const shift = (day: number, month: number, i: number) => (day <= 2 ? day : Math.min(28, day + ((month * 5 + i) % 5) - 2));
 
 type Seed = {
   amountPaise: number; direction: 'debit' | 'credit'; mode: Mode; merchant: string; category: Category; occurredAt: Date;
@@ -90,7 +95,7 @@ export function demoLedger(now: Date) {
       bank: account.bank, accountLast4: account.last4, utr: mode === 'upi' ? upiRef(k, i, d) : null, needsReview: false, sources,
     });
     EVERY_MONTH.forEach((row, i) => fromRow(row, 50 + i, row[2] === 'BESCOM' ? row[5] + k * 45 : row[5]));
-    EVERYDAY.forEach((row, i) => fromRow(row, i, vary(row[5], k, i)));
+    EVERYDAY.forEach((row, i) => fromRow([shift(row[0], k, i), ...row.slice(1)] as Row, i, vary(row[5], k, i)));
     // Moving money to the SBI account: both sides, both a transfer to yourself.
     add({ amountPaise: 1500000, direction: 'debit', mode: 'imps', merchant: 'Asha Rao', category: 'Self transfer', occurredAt: at(y, m, 16, '13:00'), bank: HDFC.bank, accountLast4: HDFC.last4, utr: null, needsReview: false, sources: 'email' });
     add({ amountPaise: 1500000, direction: 'credit', mode: 'imps', merchant: 'Asha Rao', category: 'Self transfer', occurredAt: at(y, m, 16, '13:01'), bank: SBI.bank, accountLast4: SBI.last4, utr: null, needsReview: false, sources: 'email' });

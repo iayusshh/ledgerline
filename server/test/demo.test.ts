@@ -73,6 +73,7 @@ describe('POST /api/auth/demo', () => {
 
     const { recurring } = (await request(app).get('/api/recurring').set(h)).body;
     expect(recurring.map((r: { merchant: string }) => r.merchant)).toEqual(expect.arrayContaining(['Netflix', 'Spotify']));
+    expect(recurring.map((r: { merchant: string }) => r.merchant)).not.toEqual(expect.arrayContaining(['Swiggy'])); // everyday spends aren't bills
 
     const { accounts, cards } = (await request(app).get('/api/accounts').set(h)).body;
     expect(accounts.map((a: { last4: string; profileId: string | null; balancePaise: number | null }) => [a.last4, a.profileId !== null, a.balancePaise !== null]))

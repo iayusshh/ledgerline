@@ -219,6 +219,7 @@ input[type="checkbox"] { accent-color: var(--violet); width: 18px; height: 18px;
   cursor: pointer;
   transition: box-shadow 200ms ease, transform 200ms var(--ease-out);
 }
+.demo-chip { margin-right: 4px; background: var(--accent-soft); color: var(--accent); font-weight: 650; }
 .avatar:hover { box-shadow: 0 0 0 3px var(--accent-soft); }
 .avatar:active { transform: scale(.94); }
 .avatar:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }

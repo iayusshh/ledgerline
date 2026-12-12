@@ -6,7 +6,7 @@ import {
 } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import type { GmailSync, ImportOutcome, ImportResult } from '@ledgerline/shared';
-import { errorMessage, useImport } from './api';
+import { errorMessage, useImport, useMe } from './api';
 import { dayKey, money } from './format';
 import { GmailImport, isGoogleRedirect } from './GmailImport';
 import { SAMPLE_ALERTS } from './sample-alerts';
@@ -297,6 +297,7 @@ function EmlSteps() {
 }
 
 export function Import() {
+  const demoUser = useMe().data?.demo ?? false;
   const [month] = useMonth();
   const [params] = useSearchParams();
   const [mode, setMode] = useState<ImportMode>(() => (isGoogleRedirect(params) ? 'gmail' : 'text'));
@@ -362,7 +363,16 @@ export function Import() {
         {mode === 'gmail' ? (
           <div className="import-form card">
             <motion.div className="import-pane" initial={{ opacity: 0, x: 16 }} animate={{ opacity: 1, x: 0 }} transition={spring}>
-              <GmailImport onSynced={(sync) => { setResults([]); setGmailSync(sync); }} />
+              {demoUser ? (
+                <>
+                  <h2 className="panel-title">Gmail isn’t part of the demo</h2>
+                  <p className="gmail-note">
+                    With your own account, Ledgerline connects to Gmail read-only, pulls the last 12 months of bank
+                    alerts and card statements, and syncs every 3 hours. Try the other tabs here: paste, email files
+                    and screenshots all work in the demo.
+                  </p>
+                </>
+              ) : <GmailImport onSynced={(sync) => { setResults([]); setGmailSync(sync); }} />}
             </motion.div>
           </div>
         ) : (
