@@ -50,6 +50,10 @@ due) count anywhere, while promotion and safety words (SmartEMI, convert … EMI
 beware) count only up to the end of the sentence holding the amount, a full stop or line break, since an offer
 asks ("Rs.5,000 spent? Convert it…"). The same scan added "outward/inward remittance" as a direction (Axis
 forex, in USD) and HDFC's pre-2026 statement PDF name, which has no trailing counter.
+Running the new rules over the scan's 509 rejected emails then caught what fixtures missed: an ICICI promo
+("convert them into EMIs", plural), Kotak's "has been done on" with an "available Credit Limit" read as a credit,
+support replies quoting a disputed fee ("Re: … Formal Complaint"), and six more marketing domains (offers,
+loans, safety notes only). Those are fixed and covered; the Gmail sync skips "Re:" and "<Auto>" subjects.
 
 ### 4. Gotchas handled
 - **Balance or limit before the amount:** amounts in a sentence that mentions `Avl Bal`, `Available balance` or `Avl Limit` are skipped.

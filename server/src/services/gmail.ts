@@ -271,7 +271,10 @@ async function runSync(cfg: GmailConfig, userId: string, state: GmailSync): Prom
           ? { name, outcome: 'failed', message: 'Not sent from a bank’s email address' }
           : isMarketingSender(src.sender)
             ? { name, outcome: 'failed', message: 'From the bank’s marketing address, not an alert' }
-            : await ingest(userId, name, 'email', src);
+            // A support thread quotes the fee being disputed; it isn't an alert. Forwarded alerts (Fwd:) still count.
+            : /^\s*(re|aw)\s*:|^\s*<auto>/i.test(src.subject ?? '')
+              ? { name, outcome: 'failed', message: 'A reply from the bank’s support, not an alert' }
+              : await ingest(userId, name, 'email', src);
       } catch (err) {
         console.error('Gmail message import failed', err);
         result = { name: 'Gmail message', outcome: 'failed', message: "Couldn't read this email" };

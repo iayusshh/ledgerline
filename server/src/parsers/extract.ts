@@ -159,15 +159,15 @@ export function extractBalance(text: string, after: number): number | null {
   return null;
 }
 
-const DEBIT_WORDS = /\b(debited|debit|spent|sent|paid|withdrawn|used|using your|using card|done at|completed|purchase|charged|transferred to|payment of|outward remittance)\b/i;
+const DEBIT_WORDS = /\b(debited|debit|spent|sent|paid|withdrawn|used|using your|using card|done at|done on|completed|purchase|charged|transferred to|payment of|outward remittance)\b/i;
 const CREDIT_WORDS = /\b(credited|credit|received|deposited|refund(ed)?|reversed|reversal|cashback|inward remittance)\b/i;
 
 export function extractDirection(text: string): Direction | null {
   // A card bill payment seen from the card side: "payment of Rs X has been received on your card". The card
   // must follow in the same sentence: "NEFT payment … credited to the beneficiary" is money going out.
   if (/\bpayment\s+(?:of\s+(?:rs\.?|inr|₹)\s*[\d,.]+\s+)?(?:has\s+been\s+)?(?:received|credited|posted)\b[^.\n]{0,60}\bcard\b/i.test(text)) return 'credit';
-  // "credit card" / "debit card" describe the instrument, not the money flow.
-  const t = text.replace(/\b(credit|debit)\s+card\b/gi, 'card');
+  // "credit card" / "debit card" describe the instrument, not the money flow; nor does Kotak's "available Credit Limit".
+  const t = text.replace(/\b(credit|debit)\s+card\b/gi, 'card').replace(/\bcredit\s+limit\b/gi, 'limit');
   const d = t.search(DEBIT_WORDS);
   const c = t.search(CREDIT_WORDS);
   if (d === -1 && c === -1) return null;
@@ -371,7 +371,7 @@ const NOT_A_PAYMENT =
   /(?<!without )\b(otp|one[- ]time password)\b[^.]{0,60}?\b(is|for)\b|will be (debited|charged)|upcoming|e-?mandate|\bdeclined\b|unsuccessful|minimum amount due/i;
 // Promotions and safety notes. Real alerts carry these as footers ("convert your transaction into EMI",
 // HDFC's SmartEMI tip), so they only count up to the end of the sentence holding the amount.
-const PROMOTION = /smart ?emi|limited[- ]time offer|offer details|\bfraudsters\b|\bbeware\b|\bconvert\b[^.]{0,40}\b(emi|spent)\b/i;
+const PROMOTION = /smart ?emi|limited[- ]time offer|offer details|\bfraudsters\b|\bbeware\b|\bconvert\b[^.]{0,40}\b(emis?|spent)\b/i;
 const NOT_A_PAYMENT_REASON = 'Looks like an OTP, reminder or declined payment, not a completed transaction';
 
 export type ParseResult = { ok: true; alert: ParsedAlert } | { ok: false; reason: string };

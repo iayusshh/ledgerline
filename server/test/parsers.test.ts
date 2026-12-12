@@ -130,6 +130,9 @@ const FIXTURES: [string, string, Expect][] = [
   ['Kotak card alert with an EMI offer in the footer [V]',
     'Kotak Bank Credit Card Transaction Alert\nDear Customer,\nA Transaction of INR 427 has been done on your Kotak Bank Credit Card No.xx1234 at X CORP. PAID FEATURES on 21-Feb-2026. The available Credit Limit in your Card Account is Rs.25973.00.\nYou can convert your Credit Card transactions of Rs.2500 or above into easy EMIs of 3/6/9/12/24/36 and 48 months.\nTo convert your transaction into EMI\nSMS EMI to 5676788.',
     { amountPaise: 42700, direction: 'debit', mode: 'credit_card', accountLast4: '1234', at: '2026-02-21 00:00' }],
+  ['Kotak card alert: "has been done on", and "Credit Limit" is not a credit [V]',
+    'Kotak Bank Credit Card Transaction Alert\nDear Customer,\nA Transaction of INR 299 has been done on your Kotak Bank Credit Card No.xx1234 at YOUTUBEGOOGLE on 14-Feb-2026. The available Credit Limit in your Card Account is Rs.26400.00.',
+    { amountPaise: 29900, direction: 'debit', mode: 'credit_card', merchant: 'Youtubegoogle', at: '2026-02-14 00:00' }],
   ['Axis forex outward remittance in USD [V]',
     'Axis Bank Forex Services : 0000RI00000000 - Outward Remittance\nUntitled Document\n01-09-2026\nDear Customer,\nThank you for choosing Axis Bank for your outward remittance transaction of USD 22.43.\nPlease find a copy of the SWIFT message pertaining to this transaction.',
     { amountPaise: 0, foreignCurrency: 'USD', foreignAmountMinor: 2243, direction: 'debit', merchant: 'Outward remittance', at: '2026-09-01 00:00' }],
@@ -203,6 +206,7 @@ const NOT_PAYMENTS: [string, string][] = [
   ['declined', 'Transaction of Rs.5,000.00 on your ICICI Bank Credit Card XX1234 has been declined due to incorrect PIN.'],
   ['EMI promotion', 'Convert Rs.3619 spent on your HDFC Bank Credit Card into SmartEMI at low interest.'],
   ['declined, with a SmartEMI footer', 'Transaction of Rs.1,200.00 on your Axis Bank Credit Card XX1234 has been declined. Convert big spends into EMI with SmartEMI.'],
+  ['EMI promotion that says "EMIs" (ICICI) [V]', 'Make big spends easier, convert them into EMIs!\nDid you know? Rs 54,938 was debited from a customer\'s account in one scam.\nStay alert to fraudsters.'],
   ['EMI offer naming the amount first', 'Rs.5,000 spent at Croma? Convert your purchase into SmartEMI today.'],
   ['no amount', 'Your HDFC Bank NetBanking password was changed successfully.'],
 ];
@@ -329,6 +333,14 @@ describe('banks and card issuers (RBI lists, docs/research-banks.md)', () => {
     ['ICICI Bank <services@customer.icici.bank.in>', true],
     ['ICICI Bank <services@custcomm.icici.bank.in>', true],
     ['promotional@communications.bankofindia.bank.in', true],
+    // marketing addresses seen in the owner's 12-month scan: offers, loans, safety notices, never alerts
+    ['ICICI Bank <customercare@custcomm.icicibank.com>', true],
+    ['ICICI Bank <customer.care@customercomm.icicibank.com>', true],
+    ['HDFC Bank <emailers@mailers.hdfcbank.bank.in>', true],
+    ['HDFC Bank <emailers@mailers.hdfcbank.net>', true],
+    ['HDFC Bank <info@updates.hdfcbank.bank.in>', true],
+    ['Axis Bank <info@digital.axisbankmail.bank.in>', true],
+    ['HDFC Bank InstaAlerts <alerts@hdfcbank.bank.in>', false],
     // real alert senders from the owner's inbox
     ['ICICI Bank <credit_cards@icici.bank.in>', false],
     ['Kotak Bank <creditcardalerts@kotak.bank.in>', false],

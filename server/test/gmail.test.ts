@@ -51,7 +51,22 @@ const USD_ALERT = eml(
   'Wed, 09 Dec 2026 12:00:00 +0530',
   'USD 12.99 spent on your HDFC Bank Credit Card XX1234 at NETFLIX.COM on 09-12-26.',
 );
+// The bank's support answering a complaint: it quotes a fee, but it isn't an alert.
+const SUPPORT_REPLY = eml(
+  "Re: '1234567890' Formal Complaint: Wrongful ₹500 Annual Fee Charged",
+  'Mon, 07 Dec 2026 10:00:00 +0530',
+  'Dear Customer, the annual fee of Rs.500.00 debited from your card on 01-12-26 is under review.',
+  'HDFC Bank <support@hdfc.bank.in>',
+);
+const SUPPORT_ACK = eml(
+  "<Auto> '1234567890' Request for Reversal of Service Charges (INR 590)",
+  'Mon, 07 Dec 2026 10:05:00 +0530',
+  'Dear Customer, we have received your request. Rs.590.00 credited back once approved.',
+  'HDFC Bank <support@hdfc.bank.in>',
+);
 const MESSAGES: Record<string, { raw: string; internalDate: string }> = {
+  m5: { raw: Buffer.from(SUPPORT_REPLY).toString('base64url'), internalDate: String(Date.parse('2026-12-07T04:30:00Z')) },
+  m6: { raw: Buffer.from(SUPPORT_ACK).toString('base64url'), internalDate: String(Date.parse('2026-12-07T04:35:00Z')) },
   m4: { raw: Buffer.from(USD_ALERT).toString('base64url'), internalDate: String(Date.parse('2026-12-09T06:30:00Z')) },
   m0: { raw: Buffer.from(LOOKALIKE).toString('base64url'), internalDate: String(Date.parse('2026-12-10T04:30:00Z')) },
   m1: { raw: Buffer.from(UPI_ALERT).toString('base64url'), internalDate: String(Date.parse('2026-12-10T15:03:00Z')) },
@@ -225,6 +240,15 @@ describe('gmail linking', () => {
     expect(sync.counts).toMatchObject({ created: 1, failed: 1 });
     expect(sync.failed).toEqual([{ name: 'Alert: transaction on your credit card', message: "Couldn't get the exchange rate, try again" }]);
     expect((await GmailLink.findOne().lean())!.syncedThrough).toBeNull();
+  });
+
+  it("skips replies from the bank's support, which quote amounts but aren't alerts", async () => {
+    const h = await signUp();
+    await connectGmail(h);
+    google.listed = ['m6', 'm5'];
+    const sync = await syncAndWait(h);
+    expect(sync).toMatchObject({ done: 2, counts: { created: 0, failed: 2 } });
+    expect(sync.failed.map((f: { message: string }) => f.message)).toEqual(['A reply from the bank’s support, not an alert', 'A reply from the bank’s support, not an alert']);
   });
 
   it("waits out Gmail's rate limit instead of stopping the sync", async () => {

@@ -77,7 +77,12 @@ export const LEGACY_DOMAINS = ISSUERS.flatMap((issuer) => issuer.domains);
 
 // Seen in a real inbox (Dec 2026): offers, scam-awareness quizzes and advisories whose example amounts
 // ("Maximum Transfer Amount: ₹3,00,000") parsed as spends. These addresses never sent a transaction alert.
-export const MARKETING_DOMAINS = ['customer.icici.bank.in', 'custcomm.icici.bank.in', 'communications.bankofindia.bank.in'];
+// Offers, loans and safety notices, never alerts (the owner's 12-month scan, docs/research-ingestion.md).
+export const MARKETING_DOMAINS = [
+  'customer.icici.bank.in', 'custcomm.icici.bank.in', 'custcomm.icicibank.com', 'customercomm.icicibank.com',
+  'communications.bankofindia.bank.in', 'mailers.hdfcbank.bank.in', 'mailers.hdfcbank.net', 'updates.hdfcbank.bank.in',
+  'digital.axisbankmail.bank.in',
+];
 
 export function isMarketingSender(from: string): boolean {
   const m = from.match(/([a-z0-9._%+\-]+)@([a-z0-9.\-]+)/i);
