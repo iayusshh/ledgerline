@@ -185,8 +185,9 @@ export async function createDemoUser(now = new Date()) {
   return user;
 }
 
-/** Everything a user owns, then the user. */
+/** The user first, so requireAuth turns away writes racing this delete; then everything it owned. */
 export async function deleteUserData(userId: Types.ObjectId | string): Promise<void> {
+  await User.deleteOne({ _id: userId });
   await Promise.all([
     Transaction.deleteMany({ userId }),
     Budget.deleteMany({ userId }),
@@ -194,7 +195,6 @@ export async function deleteUserData(userId: Types.ObjectId | string): Promise<v
     CardStatement.deleteMany({ userId }),
     GmailLink.deleteMany({ userId }),
   ]);
-  await User.deleteOne({ _id: userId });
 }
 
 /** The cleanup timer: demo users past their 24 hours, and their data. */
