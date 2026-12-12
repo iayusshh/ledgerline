@@ -123,6 +123,17 @@ const FIXTURES: [string, string, Expect][] = [
     'Rs.2199.00 spent on HDFC Bank Card x9876 at AMAZON on 2026-12-07',
     { amountPaise: 219900, direction: 'debit', mode: 'credit_card', merchant: 'Amazon', accountLast4: '9876', utr: null, bank: 'HDFC Bank', at: '2026-12-07 00:00' }],
 
+  // Promo and safety footers after the payment sentence don't make it a promotion (owner's inbox, 2026) [V]
+  ['HDFC card alert with a SmartEMI tip in the footer [V]',
+    'Rs.222.00 debited via Credit Card **1234\nDear Customer,\nGreetings from HDFC Bank!\nRs.222.00 is debited from your HDFC Bank Credit Card ending 1234 towards PYU*Swiggy Food on 11 Apr, 2026 at 21:32:13.\nIf you did not authorize this transaction, please report it immediately.\nSmart Spend Tip: All your recent HDFC Bank Credit Card spends may be eligible for conversion into SmartEMI, allowing you to pay in smaller monthly amounts.',
+    { amountPaise: 22200, direction: 'debit', mode: 'credit_card', accountLast4: '1234', at: '2026-04-11 21:32' }],
+  ['Kotak card alert with an EMI offer in the footer [V]',
+    'Kotak Bank Credit Card Transaction Alert\nDear Customer,\nA Transaction of INR 427 has been done on your Kotak Bank Credit Card No.xx1234 at X CORP. PAID FEATURES on 21-Feb-2026. The available Credit Limit in your Card Account is Rs.25973.00.\nYou can convert your Credit Card transactions of Rs.2500 or above into easy EMIs of 3/6/9/12/24/36 and 48 months.\nTo convert your transaction into EMI\nSMS EMI to 5676788.',
+    { amountPaise: 42700, direction: 'debit', mode: 'credit_card', accountLast4: '1234', at: '2026-02-21 00:00' }],
+  ['Axis forex outward remittance in USD [V]',
+    'Axis Bank Forex Services : 0000RI00000000 - Outward Remittance\nUntitled Document\n01-09-2026\nDear Customer,\nThank you for choosing Axis Bank for your outward remittance transaction of USD 22.43.\nPlease find a copy of the SWIFT message pertaining to this transaction.',
+    { amountPaise: 0, foreignCurrency: 'USD', foreignAmountMinor: 2243, direction: 'debit', merchant: 'Outward remittance', at: '2026-09-01 00:00' }],
+
   // Foreign-currency card spends: the parser keeps the original; ingest converts it to rupees [R]
   ['USD card spend [R]',
     'USD 12.99 spent on your HDFC Bank Credit Card XX1234 at NETFLIX.COM on 05-12-26.',
@@ -191,6 +202,8 @@ const NOT_PAYMENTS: [string, string][] = [
   ['e-mandate reminder', 'Your e-mandate: Rs.649.00 will be debited from your account on 15-12-26 towards NETFLIX.'],
   ['declined', 'Transaction of Rs.5,000.00 on your ICICI Bank Credit Card XX1234 has been declined due to incorrect PIN.'],
   ['EMI promotion', 'Convert Rs.3619 spent on your HDFC Bank Credit Card into SmartEMI at low interest.'],
+  ['declined, with a SmartEMI footer', 'Transaction of Rs.1,200.00 on your Axis Bank Credit Card XX1234 has been declined. Convert big spends into EMI with SmartEMI.'],
+  ['EMI offer naming the amount first', 'Rs.5,000 spent at Croma? Convert your purchase into SmartEMI today.'],
   ['no amount', 'Your HDFC Bank NetBanking password was changed successfully.'],
 ];
 

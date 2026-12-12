@@ -34,6 +34,14 @@ const STATEMENTS: [string, Fixture, Expect][] = [
       attachments: ['4893XXXXXXXXXX57_03-11-2026_212.pdf'],
     },
     { bank: 'HDFC Bank', cardHint: '57', statementDate: '2026-11-03 00:00', totalDuePaise: null, minDuePaise: null, dueDate: null }],
+  ['HDFC 2025: PDF name without the counter, totals as a row under their labels',
+    {
+      from: 'HDFC Bank Credit Cards <InstaEmailstatements.cards@hdfcbank.net>',
+      subject: 'Your HDFC Bank - Swiggy HDFC Bank Credit Card Statement - December-2025',
+      body: 'HDFC Bank\nHere is your E-statement for your\nSwiggy HDFC Bank Credit Card\nTotal amount\ndue (Rs.) Minimum amountdue (Rs.) Payment due date\n(DD-MM-YYYY)\n8,179.00 410.00 06-01-2026\nYour latest e-statement is attached with this mail.',
+      attachments: ['5268XXXXXXXXXX51_17-12-2025.PDF'],
+    },
+    { bank: 'HDFC Bank', cardHint: '51', statementDate: '2025-12-17 00:00', totalDuePaise: 817900, dueDate: '2026-01-06 00:00' }],
   ['ICICI: period in the subject, due date and card in the body',
     {
       from: 'ICICI Bank <credit_cards@icici.bank.in>',

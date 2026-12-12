@@ -15,8 +15,8 @@ export interface ParsedStatement {
   dueDate: Date | null;
 }
 
-// HDFC's attachment: card mask, statement date, a counter. "4000XXXXXXXXXX12_01-12-2026_584.pdf"
-const PDF_NAME = /^\d{4,6}X+(\d{2,4})_(\d{2}-\d{2}-\d{4})_/i;
+// HDFC's attachment: card mask, statement date, a counter (none before 2026). "4000XXXXXXXXXX12_01-12-2026_584.pdf"
+const PDF_NAME = /^\d{4,6}X+(\d{2,4})_(\d{2}-\d{2}-\d{4})(?:_|\.pdf$)/i;
 // "ending XX17", "ending with XXXX XXXX XXXX XX38", "Credit Card X5260", "Credit Card | XX4410"
 const CARD_HINT = /(?:\bending(?:\s+with|\s+in)?|\bcard(?:\s+no\.?)?\s*\|?)\s*(?:[X*]+\s?)+(\d{2,4})\b/i;
 const PERIOD = /\bperiod\s+(?:from\s+)?(.+?)\s+to\s+(.+)$/i;

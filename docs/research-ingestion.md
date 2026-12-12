@@ -43,6 +43,14 @@ added more: balance-transfer offers ("Maximum Transfer Amount: ₹3,00,000"), fr
 a victim's loss, and offers whose only date is an expiry after the email was sent. Banks send these from
 separate marketing addresses, which the Gmail sync skips (`docs/research-banks.md`).
 
+Real alerts carry promotions too, as footers: HDFC's card alert ends with a "SmartEMI" tip, Kotak's with "To
+convert your transaction into EMI". A 12-month scan of the owner's inbox (2026-12-12) found 19 card spends
+rejected that way. So the hard signals (OTP, declined, unsuccessful, will be debited, e-mandate, minimum amount
+due) count anywhere, while promotion and safety words (SmartEMI, convert … EMI, offer details, fraudsters,
+beware) count only up to the end of the sentence holding the amount, a full stop or line break, since an offer
+asks ("Rs.5,000 spent? Convert it…"). The same scan added "outward/inward remittance" as a direction (Axis
+forex, in USD) and HDFC's pre-2026 statement PDF name, which has no trailing counter.
+
 ### 4. Gotchas handled
 - **Balance or limit before the amount:** amounts in a sentence that mentions `Avl Bal`, `Available balance` or `Avl Limit` are skipped.
 - **The payee "credited" inside a debit:** ICICI/IDFC UPI debits say "…; NAME credited". The direction comes from the earliest verb, so `debited` wins.

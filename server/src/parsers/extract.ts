@@ -159,8 +159,8 @@ export function extractBalance(text: string, after: number): number | null {
   return null;
 }
 
-const DEBIT_WORDS = /\b(debited|debit|spent|sent|paid|withdrawn|used|using your|using card|done at|completed|purchase|charged|transferred to|payment of)\b/i;
-const CREDIT_WORDS = /\b(credited|credit|received|deposited|refund(ed)?|reversed|reversal|cashback)\b/i;
+const DEBIT_WORDS = /\b(debited|debit|spent|sent|paid|withdrawn|used|using your|using card|done at|completed|purchase|charged|transferred to|payment of|outward remittance)\b/i;
+const CREDIT_WORDS = /\b(credited|credit|received|deposited|refund(ed)?|reversed|reversal|cashback|inward remittance)\b/i;
 
 export function extractDirection(text: string): Direction | null {
   // A card bill payment seen from the card side: "payment of Rs X has been received on your card". The card
@@ -368,18 +368,28 @@ export function isPlaceholderMerchant(name: string): boolean {
 
 // Messages that mention an amount but are not a completed payment.
 const NOT_A_PAYMENT =
-  /(?<!without )\b(otp|one[- ]time password)\b[^.]{0,60}?\b(is|for)\b|will be (debited|charged)|upcoming|e-?mandate|\bdeclined\b|unsuccessful|minimum amount due|smart ?emi|limited[- ]time offer|offer details|\bfraudsters\b|\bbeware\b|\bconvert\b[^.]{0,40}\b(emi|spent)\b/i;
+  /(?<!without )\b(otp|one[- ]time password)\b[^.]{0,60}?\b(is|for)\b|will be (debited|charged)|upcoming|e-?mandate|\bdeclined\b|unsuccessful|minimum amount due/i;
+// Promotions and safety notes. Real alerts carry these as footers ("convert your transaction into EMI",
+// HDFC's SmartEMI tip), so they only count up to the end of the sentence holding the amount.
+const PROMOTION = /smart ?emi|limited[- ]time offer|offer details|\bfraudsters\b|\bbeware\b|\bconvert\b[^.]{0,40}\b(emi|spent)\b/i;
+const NOT_A_PAYMENT_REASON = 'Looks like an OTP, reminder or declined payment, not a completed transaction';
 
 export type ParseResult = { ok: true; alert: ParsedAlert } | { ok: false; reason: string };
 
 export function parseAlert(rawText: string, sender = ''): ParseResult {
   const text = normalize(rawText);
-  if (NOT_A_PAYMENT.test(text)) {
-    return { ok: false, reason: 'Looks like an OTP, reminder or declined payment, not a completed transaction' };
-  }
+  if (NOT_A_PAYMENT.test(text)) return { ok: false, reason: NOT_A_PAYMENT_REASON };
   const amount = findAmount(text);
   const foreign = amount ? null : extractForeignAmount(text);
-  if (!amount && !foreign) return { ok: false, reason: "Couldn't find an amount. Is this a transaction alert?" };
+  if (!amount && !foreign) {
+    return { ok: false, reason: PROMOTION.test(text) ? NOT_A_PAYMENT_REASON : "Couldn't find an amount. Is this a transaction alert?" };
+  }
+  const amountEnd = (amount ?? foreign)!.end;
+  // Alerts state, promotions ask and exclaim: "Rs.5,000 spent? Convert it into SmartEMI!" is one sentence here.
+  const sentenceEnd = text.slice(amountEnd).search(/\.(?=\s|$)|\n/);
+  if (PROMOTION.test(text.slice(0, sentenceEnd < 0 ? undefined : amountEnd + sentenceEnd + 1))) {
+    return { ok: false, reason: NOT_A_PAYMENT_REASON };
+  }
   const direction = extractDirection(text);
   if (!direction) return { ok: false, reason: "Couldn't tell if money went out or came in" };
   const utr = extractUtr(text);
@@ -391,7 +401,7 @@ export function parseAlert(rawText: string, sender = ''): ParseResult {
       amountPaise: amount?.paise ?? 0,
       direction,
       mode,
-      merchant: mode === 'atm' ? 'ATM withdrawal' : extractMerchant(text),
+      merchant: mode === 'atm' ? 'ATM withdrawal' : /\boutward remittance\b/i.test(text) ? 'Outward remittance' : extractMerchant(text),
       occurredAt: extractDate(text),
       bank: extractBank(text, sender),
       accountLast4: extractLast4(text),
