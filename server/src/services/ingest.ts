@@ -57,7 +57,11 @@ export async function ingest(userId: string, name: string, kind: SourceKind, src
   const named = ownName ?? a.merchant ?? (repayment && a.direction === 'credit' ? 'Card bill payment' : null);
   const merchant = named ?? fallbackMerchant(a);
   const key = merchantKey(merchant);
-  const occurredAt = a.occurredAt ?? src.sentAt;
+  // A date-only alert ("on 05-12-26") reads as IST midnight. The email was sent the same IST day, after the payment,
+  // so its time is the closer one: balances typed in Profile are compared against it (routes/accounts.ts).
+  const istDay = (d: Date) => Math.floor((d.getTime() + IST_OFFSET_MS) / DAY_MS);
+  const dateOnly = a.occurredAt !== null && (a.occurredAt.getTime() + IST_OFFSET_MS) % DAY_MS === 0;
+  const occurredAt = dateOnly && src.sentAt && istDay(src.sentAt) === istDay(a.occurredAt!) ? src.sentAt : a.occurredAt ?? src.sentAt;
   const category: Category = ownName
     ? 'Self transfer'
     : repayment
@@ -123,11 +127,14 @@ async function mergeIntoExisting(
 
 /** The user's name when the other side is the user: their own name as payee, or one of their accounts. */
 async function ownAccountName(userId: string, a: ParsedAlert): Promise<string | null> {
-  const user = await User.findById(userId, { name: 1 }).lean();
+  const user = await User.findById(userId, { name: 1, accounts: 1 }).lean();
   if (!user) return null;
   if (a.merchant && isOwnName(a.merchant, user.name)) return user.name;
+  if (!a.counterpartyLast4) return null;
   // ponytail: last-4 only; a payee account sharing the last 4 digits of one of the user's own would be misread
-  if (a.counterpartyLast4 && (await Transaction.exists({ userId, accountLast4: a.counterpartyLast4 }))) return user.name;
+  // A registered card's digits are a bill payment, not a transfer: only bank accounts count here.
+  if (user.accounts.some((own) => own.kind === 'bank' && own.last4 === a.counterpartyLast4)) return user.name;
+  if (await Transaction.exists({ userId, accountLast4: a.counterpartyLast4, mode: { $ne: 'credit_card' } })) return user.name;
   return null;
 }
 

@@ -3,6 +3,7 @@ import jwt from 'jsonwebtoken';
 import { z } from 'zod';
 import { HttpError } from '../lib/errors.ts';
 import { GmailLink } from '../models/gmailLink.ts';
+import { User } from '../models/user.ts';
 import { connect, consentUrl, disconnect, startSync, statusOf, type GmailConfig } from '../services/gmail.ts';
 
 const STATE_AUDIENCE = 'gmail-connect';
@@ -25,7 +26,11 @@ export function gmailRouter(cfg: GmailConfig | null, jwtSecret: string): Router 
     res.json(statusOf(cfg, req.userId, await GmailLink.findOne({ userId: req.userId })));
   });
 
-  router.post('/connect', (req, res) => {
+  router.post('/connect', async (req, res) => {
+    // Google's Testing mode only lets listed users in, and a demo is deleted within a day anyway.
+    if (await User.exists({ _id: req.userId, demoExpiresAt: { $ne: null } })) {
+      throw new HttpError(403, 'Gmail isn’t part of the demo. Create an account to connect your inbox.');
+    }
     const state = jwt.sign({}, jwtSecret, { subject: req.userId, audience: STATE_AUDIENCE, expiresIn: '10m' });
     res.json({ url: consentUrl(configured(), state) });
   });

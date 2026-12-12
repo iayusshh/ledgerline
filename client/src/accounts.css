@@ -33,6 +33,16 @@
 .accounts-due[data-tone="overdue"] { color: color-mix(in srgb, var(--danger) 80%, var(--ink)); background: color-mix(in srgb, var(--danger) 14%, var(--surface)); }
 .accounts-due[data-tone="paid"] { color: color-mix(in srgb, var(--credit) 80%, var(--ink)); background: color-mix(in srgb, var(--credit) 14%, var(--surface)); }
 
+/* Last bill payment */
+.accounts-paid { display: inline-flex; align-items: center; gap: 6px; color: color-mix(in srgb, var(--credit) 80%, var(--ink)); font-size: .86rem; font-weight: 550; }
+.accounts-paid[data-none] { color: var(--muted); font-weight: 500; }
+.accounts-paid time { font-variant-numeric: tabular-nums; }
+
+/* Detected (not registered) accounts */
+.accounts-nudge { display: flex; align-items: center; gap: 14px; padding: 14px 16px; box-shadow: none; border-color: color-mix(in srgb, var(--accent) 35%, transparent); }
+.accounts-nudge > svg { flex: none; color: var(--accent); }
+.accounts-nudge p { flex: 1; font-size: .92rem; }
+
 /* Overview summary */
 .accounts-summary {
   display: flex;
@@ -53,6 +63,7 @@
 
 @media (max-width: 520px) {
   .accounts-list { grid-template-columns: 1fr; }
+  .accounts-nudge { flex-wrap: wrap; }
   .accounts-summary { padding-left: 16px; }
   .accounts-summary .cat-art { display: none; }
 }

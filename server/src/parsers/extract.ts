@@ -59,6 +59,17 @@ const BALANCE_CONTEXT = /\b(bal(ance)?|limit|lmt|avl|avb|available|outstanding|d
 
 /** The transaction amount and where it ends in the text (a balance is only read after it). */
 function findAmount(text: string): { paise: number; end: number } | null {
+  const digits = findDigitAmount(text);
+  const spelled = amountInWords(text);
+  if (!spelled) return digits;
+  if (!digits) return spelled;
+  // The words only correct the ₹-read-as-2 slip (21,00,000 next to "One Lakh"); anything else is boilerplate
+  // like "limited to Rupees One Lakh Only per day", and the digits stand.
+  const misread = String(digits.paise).startsWith('2') && Number(String(digits.paise).slice(1)) === spelled.paise;
+  return misread ? { paise: spelled.paise, end: digits.end } : digits;
+}
+
+function findDigitAmount(text: string): { paise: number; end: number } | null {
   for (const m of text.matchAll(MONEY)) {
     const before = text.slice(Math.max(0, m.index - 40), m.index);
     if (BALANCE_CONTEXT.test(before)) continue; // "Avl Bal Rs 12,000" is not the transaction
@@ -72,6 +83,39 @@ function findAmount(text: string): { paise: number; end: number } | null {
     text.match(/\bamount\s*:?\s*\n?\s*([0-9][0-9,]*(?:\.[0-9]{1,2})?)(?![\d,])/i);
   const paise = m && toPaise(m[1]);
   return paise ? { paise, end: m.index! + m[0].length } : null;
+}
+
+const NUMBER_WORDS: Record<string, number> = Object.fromEntries([
+  ...'zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen'
+    .split(' ').map((w, i) => [w, i]),
+  ...'twenty thirty forty fifty sixty seventy eighty ninety'.split(' ').map((w, i) => [w, (i + 2) * 10]),
+]);
+const SCALE_WORDS: Record<string, number> = { thousand: 1e3, lakh: 1e5, lakhs: 1e5, lac: 1e5, lacs: 1e5, crore: 1e7, crores: 1e7 };
+
+/** "One Lakh Twenty Three Thousand Four Hundred Fifty" -> 123450; null if any word isn't a number word. */
+function wordsToNumber(words: string): number | null {
+  let total = 0;
+  let current = 0;
+  for (const w of words.toLowerCase().split(/[\s-]+/).filter((x) => x && x !== 'and')) {
+    if (w in NUMBER_WORDS) current += NUMBER_WORDS[w];
+    else if (w === 'hundred') current *= 100;
+    else if (w in SCALE_WORDS) { total += current * SCALE_WORDS[w]; current = 0; }
+    else return null;
+  }
+  return total + current || null;
+}
+
+// Paytm and bank advices spell the amount out ("Rupees One Lakh Only"). Letters survive OCR where a big "₹"
+// glyph doesn't (it comes out as "2", so ₹1,00,000 reads 21,00,000): findAmount uses them to undo that slip.
+const AMOUNT_IN_WORDS = /\b(?:rupees|rs\.?|inr)\s+([a-z][a-z\s-]*?)(?:\s+and\s+([a-z][a-z\s-]*?)\s+paise)?\s+only\b/i;
+
+function amountInWords(text: string): { paise: number; end: number } | null {
+  const m = text.match(AMOUNT_IN_WORDS);
+  if (!m || BALANCE_CONTEXT.test(text.slice(Math.max(0, m.index! - 40), m.index))) return null;
+  const rupees = wordsToNumber(m[1]);
+  const paise = m[2] ? wordsToNumber(m[2]) : 0;
+  if (rupees === null || paise === null || paise >= 100) return null;
+  return { paise: rupees * 100 + paise, end: m.index! + m[0].length };
 }
 
 export function extractAmount(text: string): number | null {
@@ -220,7 +264,7 @@ export function extractDate(text: string): Date | null {
   return istDate(y, mo, d, hh, mm, ss);
 }
 
-const VPA = /\b([a-z0-9][a-z0-9.\-_]{1,60}@[a-z]{2,20})\b(?!\.)/i;
+const VPA = /\b([a-z0-9][a-z0-9.\-_]{1,60}@[a-z]{2,20})\b(?!\.[a-z])/i; // "x@y." ends a sentence, "x@bank.net" is an email
 
 // Ordered from most to least specific. Each captures the counterparty in group 1.
 const MERCHANT_PATTERNS: RegExp[] = [
@@ -235,7 +279,8 @@ const MERCHANT_PATTERNS: RegExp[] = [
   /\b(?:at|towards|on account of)\s+\.*([A-Za-z0-9][\w &.'*\-/]{1,60}?)\s+on\b/i, // cards: at AMAZON on
   /\bon \d[\w\-/]+ on ([A-Za-z][\w &.'\-]{1,40}?)(?:\.(?:\s|$)|\s+Avl|$)/i, // ICICI card SMS: on 06-Sep-25 on Swiggy.
   /\bPaid to\s*\n?\s*([^\n]+)/i, // GPay / PhonePe receipts
-  /\b(?:Sent to|To|Received from|From)\s*:?\s*\n?\s*([A-Z][A-Za-z0-9 &.'\-]{1,50}?)(?: [Il|])?\s*\n/, // Paytm "To: Swiggy"; " I" = verified badge
+  // Paytm "To: Swiggy". After the name, OCR reads the verified badge as " I", "{2 -" or "&": skipped.
+  /\b(?:Sent to|To|Received from|From)\s*:?\s*\n?\s*([A-Z][A-Za-z0-9 &.'\-]{1,50}?)(?:\s+(?:[Il|]|[^\sA-Za-z0-9]\S{0,2}))*\s*\n/,
   /\bto\s+([A-Za-z][A-Za-z0-9 &.'\-]{1,50}?)\s+on\b/i, // "From A/C *1234 To NAME On 01/01/26"
   /\bfrom\s+([A-Za-z][A-Za-z0-9 &.'\-]{2,60}?)(?:\s*\.(?:\s|$)|\s+on\b|\n|$)/i, // credits: received from NAME
   /\bby\s+(?:a\/c linked to VPA\s+)?([A-Za-z][\w &.'\-]{2,50}?)(?:\s+on\b|\.|\n|$)/i, // credits: by ACME CORP
@@ -261,11 +306,20 @@ function vpaDisplay(vpa: string): string {
   return prettify(handle.replace(/[._\-]+/g, ' ').replace(/\d+/g, '').trim().toUpperCase()) || vpa;
 }
 
+// A receipt's avatar shows the payee's initials beside the name, and OCR reads them onto the name's line:
+// "Sneha Raj SR" -> "Sneha Raj".
+function dropAvatarInitials(name: string): string {
+  const m = name.match(/^(.+?)\s+([A-Z]{2,3})$/);
+  if (!m) return name;
+  const initials = m[1].split(/\s+/).map((w) => w[0]?.toUpperCase()).join('');
+  return initials.endsWith(m[2]) || initials.startsWith(m[2]) ? m[1] : name;
+}
+
 export function extractMerchant(text: string): string | null {
   for (const re of MERCHANT_PATTERNS) {
     const m = text.match(re);
     if (!m) continue;
-    const raw = m[1].trim();
+    const raw = dropAvatarInitials(m[1].trim());
     if (VPA.test(raw)) return vpaDisplay(raw.match(VPA)![1]);
     if (NOT_A_NAME.test(raw) || PROSE.test(raw)) continue;
     return prettify(raw.replace(/^(refund|reversal)\s+(from|of|for)\s+/i, ''));

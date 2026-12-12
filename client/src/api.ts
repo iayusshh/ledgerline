@@ -1,8 +1,8 @@
 import { keepPreviousData, QueryClient, useMutation, useQuery } from '@tanstack/react-query';
 import { useSyncExternalStore } from 'react';
 import {
-  type AccountsOverview, AUTO_SYNC_MS, type Category, type Direction, type GmailStatus, type GmailSync, type ImportResult, type Mode,
-  type MonthSummary, type RecurringItem, type TransactionDTO, type TransactionList, type Trends, type UserDTO,
+  type AccountKind, type AccountsOverview, AUTO_SYNC_MS, type Category, type Direction, type GmailStatus, type GmailSync, type ImportResult,
+  type Mode, type MonthSummary, type Profile, type ProfileAccount, type RecurringItem, type TransactionDTO, type TransactionList, type Trends, type UserDTO,
 } from '@ledgerline/shared';
 
 const apiBase = (import.meta.env.VITE_API_URL || 'http://localhost:4000').replace(/\/+$/, '');
@@ -115,6 +115,18 @@ export function useMe() {
   });
 }
 
+/** A fresh demo account with six months of sample data (docs/research-demo.md). */
+export function useStartDemo() {
+  return useMutation({ mutationFn: () => api<Session>('/auth/demo', { method: 'POST', public: true }) });
+}
+
+/** Signing out of a demo deletes it; if that call fails, the server's cleanup removes it. Doesn't wait: api()
+ * reads the token before its first await, so clearing the session right after still sends it. */
+export function signOut(demo: boolean) {
+  if (demo) api<void>('/auth/demo', { method: 'DELETE' }).catch(() => undefined);
+  setSession(null);
+}
+
 export function useAuthenticate() {
   return useMutation({
     mutationFn: ({ name, email, password }: { name?: string; email: string; password: string }) =>
@@ -175,6 +187,26 @@ export function useAccounts() {
   return useQuery({
     queryKey: ['accounts'],
     queryFn: ({ signal }) => api<AccountsOverview>('/accounts', { signal }),
+  });
+}
+
+export function useProfile() {
+  return useQuery({
+    queryKey: ['profile'],
+    queryFn: ({ signal }) => api<Profile>('/profile', { signal }),
+  });
+}
+
+export type ProfileAccountInput = { id?: string; kind: AccountKind; bank: string; last4: string; balance: number | null }; // balance in ₹
+
+export function useSaveProfileAccounts() {
+  return useMutation({
+    mutationFn: (accounts: ProfileAccountInput[]) =>
+      api<{ accounts: ProfileAccount[] }>('/profile/accounts', { method: 'PUT', body: { accounts } }),
+    onSuccess: () => Promise.all([
+      queryClient.invalidateQueries({ queryKey: ['profile'] }),
+      queryClient.invalidateQueries({ queryKey: ['accounts'] }),
+    ]),
   });
 }
 

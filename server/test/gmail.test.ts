@@ -187,14 +187,14 @@ describe('gmail linking', () => {
     expect(google.queries[0]).toMatch(/^from:\(bank\.in OR .*\) \(\(\(debited OR .*\) smaller:1M\) OR subject:\(card statement\)\) after:\d+$/);
     for (const domain of [' hdfcbank.net ', ' sbicard.com ', ' aexp.com ']) expect(google.queries[0]).toContain(domain);
     const firstAfter = Number(google.queries[0].match(/after:(\d+)/)![1]);
-    expect(Date.now() / 1000 - firstAfter).toBeGreaterThan(89 * 86_400);
+    expect(Date.now() / 1000 - firstAfter).toBeGreaterThan(364 * 86_400);
 
     const second = await syncAndWait(h);
     expect(google.queries[1]).toContain(`after:${Math.floor(Number(MESSAGES.m2.internalDate) / 1000)}`);
     expect(second.counts.duplicate).toBe(1);
     expect((await request(app).get('/api/gmail').set(h)).body.lastSyncedAt).not.toBeNull();
 
-    // rescan goes back to the 90-day window
+    // rescan goes back to the 12-month window
     await syncAndWait(h, { rescan: true });
     expect(Number(google.queries[2].match(/after:(\d+)/)![1])).toBeLessThan(firstAfter + 60);
   });

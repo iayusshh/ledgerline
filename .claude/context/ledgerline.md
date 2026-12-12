@@ -166,3 +166,39 @@ into feat/v2 and audit (tests + live browser run) before the next wave. Append a
   /etc/ledgerline/api.env (root 0600), same JWT_SECRET/GMAIL_TOKEN_KEY as Render. scripts/deploy-vm.sh [host]
   [branch]. syncDueLinks now logs `Scheduled Gmail sync: N mailbox(es) due`. Vercel VITE_API_URL → the new URL.
   Then Render retired: service suspended, render.yaml removed, Atlas network access narrowed to 161.118.185.249/32 (plus the auto-setup IP; 0.0.0.0/0 removed).
+
+## 2026-12-12 Profile + fixes (branch feat/profile, off feat/v2)
+- Gmail first sync / rescan 12 months (FIRST_SYNC_DAYS 365, MAX_LISTED 5000): the API moved to an always-on VM.
+- OCR: `restoreRupeeSign` (sources.ts, Tesseract `blocks` output: unsure + short leading "2" = ₹), `amountInWords`
+  overrides digits when "Rupees … Only" is printed, `dropAvatarInitials`, Paytm "To" line skips badge noise, VPA may
+  end a sentence. The owner's Paytm receipt (₹1,00,000) now reads right at 828/1179/1290/1400/2000 px.
+- Profile (docs/research-profile.md): `User.accounts` embedded; GET /api/profile {accounts, banks}; PUT
+  /api/profile/accounts {accounts:[{id?, kind, bank, last4, balance?(₹)}]} replaces the list (bank must be an ISSUERS
+  name, 4 digits, cards no balance, ≤20, no duplicates; a balance keeps its anchor time unless it changes).
+  /accounts: registered-only per kind once any exist; balance = newer of typed anchor and newest alert Avl Bal +
+  credits − debits after; cards get profileId, paidSinceStatementPaise, lastPayment. Ingest: counterparty digits of
+  a registered account = Self transfer. Client: avatar opens ProfileSheet (Outlet context `openProfile`), Accounts
+  nudge when anything is detected-only, LastPayment line on cards. 247 tests. Browser-verified locally: all three
+  import methods (paste incl. SMS lines, .eml alert + statement, Paytm screenshots at 828/1179 merged by UTR),
+  Profile validation + save, registered-only Accounts, bill paid line, 375 px.
+- Audit (independent agent) found 8; fixed: words only undo the ₹→2 slip (boilerplate "Rupees One Lakh Only per
+  day" no longer overrides digits); restoreRupeeSign replaces only the standalone amount; same-day date-only alerts
+  imported after a typed balance count; registered cards' digits never make a Self transfer; issuer-name payments
+  only with one card per issuer, never one naming another card's digits; payments from the cycle start; duplicate
+  ids 400; Profile field errors wired with aria-describedby. Kept: a late payment of the previous bill after a new
+  statement counts towards the new one. 257 tests; real receipt re-checked at 5 widths.
+- Re-audit: fixes hold. Also fixed: a date-only email alert takes the email's send time that IST day (ingest), a
+  card's own alert digits no longer make a Self transfer (pre-existing), Profile shows an unmapped error next to
+  field errors. 259 tests.
+- Demo (2026-12-12, feat/demo): POST /api/auth/demo (10/IP/h) creates a user with demoExpiresAt = now+24h and
+  seeds demoLedger(now) (services/demo.ts): 6 months of Asha Rao dated back from now in IST, Profile accounts
+  (HDFC 4821, SBI 0937, Axis card 4417, HDFC card 9942), statements = sum of each cycle's spends paid 10 days
+  later, budgets sized from this month's spend (Food ok, Shopping warn, Entertainment over), review rows, USD
+  OpenAI spend, merged email+screenshot rows. Everyday spends swing ±40% and shift a few days so only bills are
+  recurring. DELETE /api/auth/demo deletes it (sign-out), hourly sweepDemos in index.ts. Gmail connect 403.
+  Client: Try the demo on sign-in, Demo chip, Gmail tab note. 268 tests; browser-checked desktop + 375 px.
+- Demo audit: fixed: requireAuth now checks the user exists and isn't an expired demo (a deleted demo's 7-day
+  token could write orphan rows); the auth limiters answer JSON { error } (was plain text → "Request failed
+  (429)"); demo error shows in the danger colour; Profile shows "Demo account" instead of the generated email;
+  demo sign-out doesn't wait for the DELETE; sign-in form disabled while a demo starts. Kept: budgets only hold
+  from the 3rd; a demo started on a month's last day rolls into a near-empty month. 270 tests.
