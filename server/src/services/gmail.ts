@@ -21,7 +21,7 @@ const GMAIL = 'https://gmail.googleapis.com/gmail/v1/users/me';
 const TOKEN_URL = 'https://oauth2.googleapis.com/token';
 const FIRST_SYNC_DAYS = 365; // an always-on VM: a year-long background sync is no longer cut short by a spun-down free instance
 const MAX_LISTED = 5000; // ponytail: ids beyond the newest 5000 matches are never seen; page by date if anyone gets close
-const BATCH = 10; // messages.get costs 5 of the 250 quota units/user/second
+const BATCH = 10; // a raw message with a PDF costs far more than the documented 5 units; google() waits out the limit
 
 // Old and new (.bank.in) sender domains. Missing one only means a missed email, never a wrong one.
 // `bank.in` covers every Indian bank (RBI's .bank.in mandate); the named .bank.in senders are ones seen in
@@ -69,7 +69,8 @@ export function consentUrl(cfg: GmailConfig, state: string): string {
 // The user revoked access, or a Testing-mode token hit its 7-day expiry.
 class AccessLost extends Error {}
 
-const RETRY_DELAYS_MS = [500, 1_000, 2_000, 4_000, 8_000];
+// The tail spans Gmail's per-user minute window (6,000 units/min): a 12-month sync hits it after ~100 messages.
+const RETRY_DELAYS_MS = [500, 1_000, 2_000, 4_000, 8_000, 15_000, 30_000, 60_000];
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 // Gmail's per-user quota answers 429, or 403 with a rate-limit reason; 5xx and timeouts are transient too.
 const isRetryable = (status: number, body: { error?: { errors?: { reason?: string }[] } }) =>
@@ -90,7 +91,7 @@ async function google<T>(url: string, init: RequestInit = {}): Promise<T> {
     if (body?.error === 'invalid_grant' || res.status === 401) throw new AccessLost();
     if (retry && isRetryable(res.status, body)) {
       const after = Number(res.headers.get('retry-after')) * 1000;
-      await sleep(Math.min(after || RETRY_DELAYS_MS[attempt], 30_000));
+      await sleep(Math.min(after || RETRY_DELAYS_MS[attempt], 60_000));
       continue;
     }
     console.error('Google API error', res.status, url.split('?')[0], body?.error);
