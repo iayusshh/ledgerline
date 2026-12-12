@@ -166,6 +166,12 @@ const FIXTURES: [string, string, Expect][] = [
   ['Paytm "Sent Successfully", real OCR: ₹ dropped, badge read as "I" [V]',
     '< Sent Successfully Share Help\nAmount\n1,00,000\nRupees One Lakh Only\n£s1 Money Transfer Edit\nTo\nRiya Sen I\nUPI ID: ******1234@ptsbi on PAYTIM\nFrom\nMr Asha Rao -~\nUPI ID: asha@ptyes\nIndian Bank - 1234 ©\nPaid at 01:49 PM, 10 Dec 2026\nUPI Ref No: 534912345678 Copy\nPayment Details Vv\nView Payment Location\nEy\nPaytm | ~: LJP | ~/ YES BANK',
     { amountPaise: 10000000, direction: 'debit', mode: 'upi', merchant: 'Riya Sen', accountLast4: '1234', utr: '534912345678', at: '2026-12-10 13:49' }],
+  ['amount in words in boilerplate does not replace the digits [R]',
+    'Rs 500.00 debited from A/c XX1234 on 05-12-26 to VPA shop@ybl. UPI transactions are limited to Rupees One Lakh Only per day.',
+    { amountPaise: 50000 }],
+  ['amount in words in a cash-limit note does not replace the digits [R]',
+    'Rs. 1,200 debited from A/c XX1234 on 05-12-26 to VPA shop@ybl. Note: cash withdrawals above Rs. Ten Thousand only need an OTP.',
+    { amountPaise: 120000 }],
   ['UPI SMS ending the sentence right after the VPA [R]',
     'Rs.1,500.00 debited from A/c XX9553 on 11-12-26 to VPA zomato@ybl. UPI Ref 534999912345. Avl Bal Rs.48,200.00 -Indian Bank',
     { amountPaise: 150000, merchant: 'Zomato', accountLast4: '9553', balancePaise: 4820000, bank: 'Indian Bank' }],
@@ -174,7 +180,7 @@ const FIXTURES: [string, string, Expect][] = [
     '< Sent Successfully Share Help\nAmount\n21,00,000 &\nRupees One Lakh Only\n£s2 Money Transfer Edit\nTo\nRiya Sen RS\nUPI ID: ******1234@ptsbi on PayY\'m\nFrom\nMr Asha Rao ry\nUPI ID: asha@ptyes\nIndian Bank - 1234 ©\nPaid at 01:49 PM, 10 Dec 2026\nUPI Ref No: 534912345678 Copy',
     { amountPaise: 10000000, merchant: 'Riya Sen', utr: '534912345678' }],
   ['Paytm at 828px: badge read as "{2 -" after the name [V]',
-    'Sent Successfully\nAmount\n21,00,000 &\nRupees One Lakh Twenty Three Thousand Four Hundred Fifty and Fifty Paise Only\nTo\nRiya Sen {2 -\nUPI ID: ******1234@ptsbi on PAYTM\nIndian Bank - 1234 ©\nUPI Ref No: 534912345678 Copy',
+    'Sent Successfully\nAmount\n21,23,450.50 &\nRupees One Lakh Twenty Three Thousand Four Hundred Fifty and Fifty Paise Only\nTo\nRiya Sen {2 -\nUPI ID: ******1234@ptsbi on PAYTM\nIndian Bank - 1234 ©\nUPI Ref No: 534912345678 Copy',
     { amountPaise: 12345050, merchant: 'Riya Sen' }],
 ];
 

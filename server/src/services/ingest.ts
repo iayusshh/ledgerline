@@ -128,7 +128,8 @@ async function ownAccountName(userId: string, a: ParsedAlert): Promise<string | 
   if (a.merchant && isOwnName(a.merchant, user.name)) return user.name;
   if (!a.counterpartyLast4) return null;
   // ponytail: last-4 only; a payee account sharing the last 4 digits of one of the user's own would be misread
-  if (user.accounts.some((own) => own.last4 === a.counterpartyLast4)) return user.name; // registered in Profile
+  // A registered card's digits are a bill payment, not a transfer: only bank accounts count here.
+  if (user.accounts.some((own) => own.kind === 'bank' && own.last4 === a.counterpartyLast4)) return user.name;
   if (await Transaction.exists({ userId, accountLast4: a.counterpartyLast4 })) return user.name;
   return null;
 }

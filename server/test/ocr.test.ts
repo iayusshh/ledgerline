@@ -59,6 +59,11 @@ describe('rupee sign read as "2"', () => {
   it('turns an unsure, short leading 2 back into ₹', () => {
     expect(restoreRupeeSign(page('21,00,000', { confidence: 85, height: 78 }))).toBe('Amount\n₹1,00,000\nRupees\n');
   });
+  it('changes the amount, not the same digits inside a reference number', () => {
+    const p = page('2500', { confidence: 85, height: 78 }) as unknown as { text: string };
+    p.text = 'UPI Ref No 425001234\n2500\n';
+    expect(restoreRupeeSign(p as never)).toBe('UPI Ref No 425001234\n₹500\n');
+  });
   it('keeps a real 2: as tall as the digits, or read with confidence', () => {
     expect(restoreRupeeSign(page('2,500', { confidence: 85, height: 84 }))).toContain('\n2,500\n');
     expect(restoreRupeeSign(page('2,500', { confidence: 97, height: 78 }))).toContain('\n2,500\n');

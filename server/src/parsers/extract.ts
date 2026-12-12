@@ -61,7 +61,12 @@ const BALANCE_CONTEXT = /\b(bal(ance)?|limit|lmt|avl|avb|available|outstanding|d
 function findAmount(text: string): { paise: number; end: number } | null {
   const digits = findDigitAmount(text);
   const spelled = amountInWords(text);
-  return spelled ? { paise: spelled.paise, end: digits?.end ?? spelled.end } : digits;
+  if (!spelled) return digits;
+  if (!digits) return spelled;
+  // The words only correct the ₹-read-as-2 slip (21,00,000 next to "One Lakh"); anything else is boilerplate
+  // like "limited to Rupees One Lakh Only per day", and the digits stand.
+  const misread = String(digits.paise).startsWith('2') && Number(String(digits.paise).slice(1)) === spelled.paise;
+  return misread ? { paise: spelled.paise, end: digits.end } : digits;
 }
 
 function findDigitAmount(text: string): { paise: number; end: number } | null {
@@ -101,7 +106,7 @@ function wordsToNumber(words: string): number | null {
 }
 
 // Paytm and bank advices spell the amount out ("Rupees One Lakh Only"). Letters survive OCR where a big "₹"
-// glyph doesn't (it comes out as "2", so ₹1,00,000 reads 21,00,000): when present, the words win.
+// glyph doesn't (it comes out as "2", so ₹1,00,000 reads 21,00,000): findAmount uses them to undo that slip.
 const AMOUNT_IN_WORDS = /\b(?:rupees|rs\.?|inr)\s+([a-z][a-z\s-]*?)(?:\s+and\s+([a-z][a-z\s-]*?)\s+paise)?\s+only\b/i;
 
 function amountInWords(text: string): { paise: number; end: number } | null {
