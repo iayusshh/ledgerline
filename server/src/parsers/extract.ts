@@ -259,7 +259,7 @@ export function extractDate(text: string): Date | null {
   return istDate(y, mo, d, hh, mm, ss);
 }
 
-const VPA = /\b([a-z0-9][a-z0-9.\-_]{1,60}@[a-z]{2,20})\b(?!\.)/i;
+const VPA = /\b([a-z0-9][a-z0-9.\-_]{1,60}@[a-z]{2,20})\b(?!\.[a-z])/i; // "x@y." ends a sentence, "x@bank.net" is an email
 
 // Ordered from most to least specific. Each captures the counterparty in group 1.
 const MERCHANT_PATTERNS: RegExp[] = [
