@@ -104,7 +104,7 @@ export function GmailImport({ onSynced }: { onSynced: (sync: GmailSync) => void 
         <h2 className="panel-title">Connect Gmail</h2>
         <p className="gmail-note">
           Ledgerline searches your inbox for transaction alerts from Indian banks and credit card
-          issuers. The first sync looks back 90 days.
+          issuers. The first sync looks back 12 months.
         </p>
         <p className="gmail-note muted">
           Ledgerline is in Google’s testing mode, so Google shows an “unverified app” screen and asks

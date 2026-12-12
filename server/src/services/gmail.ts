@@ -19,8 +19,8 @@ export interface GmailConfig {
 const SCOPE = 'https://www.googleapis.com/auth/gmail.readonly';
 const GMAIL = 'https://gmail.googleapis.com/gmail/v1/users/me';
 const TOKEN_URL = 'https://oauth2.googleapis.com/token';
-const FIRST_SYNC_DAYS = 90;
-const MAX_LISTED = 2000; // ponytail: ids beyond the newest 2000 matches are never seen; page by date if anyone gets close
+const FIRST_SYNC_DAYS = 365; // an always-on VM: a year-long background sync is no longer cut short by a spun-down free instance
+const MAX_LISTED = 5000; // ponytail: ids beyond the newest 5000 matches are never seen; page by date if anyone gets close
 const BATCH = 10; // messages.get costs 5 of the 250 quota units/user/second
 
 // Old and new (.bank.in) sender domains. Missing one only means a missed email, never a wrong one.
@@ -139,7 +139,7 @@ export async function connect(cfg: GmailConfig, userId: string, code: string): P
     {
       email: emailAddress,
       refreshToken: seal(tokens.refresh_token, cfg.tokenKey),
-      // A different mailbox starts its own 90-day window.
+      // A different mailbox starts its own 12-month window.
       ...(previous && previous.email !== emailAddress ? { syncedThrough: null, lastSyncedAt: null } : {}),
     },
     { upsert: true, returnDocument: 'after' },
@@ -172,7 +172,7 @@ const MAX_FAILED_LISTED = 100;
 
 export const syncProgress = (userId: string): GmailSync | null => progress.get(userId) ?? null;
 
-/** Starts a sync in the background, or returns the one already running. `rescan` restarts the 90-day window. */
+/** Starts a sync in the background, or returns the one already running. `rescan` restarts the 12-month window. */
 export async function startSync(cfg: GmailConfig, userId: string, rescan = false): Promise<GmailSync> {
   const current = progress.get(userId);
   if (current?.running) return current;
